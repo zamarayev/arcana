@@ -1,0 +1,261 @@
+import React, { useRef, useState } from 'react';
+import { Download, HardDrive, Trash2, Upload } from 'lucide-react';
+import type { Locale, UserSettings } from '../domain/types';
+import { UI_COPY } from '../i18n/translations';
+import { Modal } from '../components/Modal';
+import {
+  exportAllLocalData,
+  importLocalData,
+  requestPersistentStorage,
+} from '../infrastructure/storage';
+
+interface ProfileViewProps {
+  locale: Locale;
+  settings: UserSettings;
+  pendingSyncCount: number;
+  onUpdateSettings: (next: UserSettings) => Promise<void>;
+  onRefreshData: () => Promise<void>;
+  onWipeAllData: () => Promise<void>;
+}
+
+export const ProfileView: React.FC<ProfileViewProps> = ({
+  locale,
+  settings,
+  pendingSyncCount,
+  onUpdateSettings,
+  onRefreshData,
+  onWipeAllData,
+}) => {
+  const t = UI_COPY[locale];
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [persistMessage, setPersistMessage] = useState<string | null>(null);
+  const [importMessage, setImportMessage] = useState<string | null>(null);
+  const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
+
+  const handleExportAll = async () => {
+    const json = await exportAllLocalData();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `arcana-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      await importLocalData(text);
+      await onRefreshData();
+      setImportMessage(t.profile.importSuccess);
+    } catch {
+      setImportMessage(t.profile.importError);
+    } finally {
+      e.target.value = '';
+      setTimeout(() => setImportMessage(null), 3500);
+    }
+  };
+
+  const handleRequestPersist = async () => {
+    const result = await requestPersistentStorage();
+    setPersistMessage(
+      result === 'granted' ? t.profile.persistGranted : t.profile.persistDenied
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="font-display text-3xl font-semibold text-[#F5F1F5] sm:text-4xl">
+          {t.profile.title}
+        </h1>
+        <p className="mt-2 text-sm text-[#C9C5D0]">{t.profile.subtitle}</p>
+      </div>
+
+      {/* Language switcher */}
+      <section className="rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+        <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+          {t.profile.languageTitle}
+        </h2>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ ...settings, locale: 'ru' })}
+            className={`min-h-[44px] rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors ${
+              settings.locale === 'ru'
+                ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
+                : 'border-[#77718D]/35 bg-[#303044] text-[#F5F1F5]'
+            }`}
+          >
+            Русский (RU)
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ ...settings, locale: 'uk' })}
+            className={`min-h-[44px] rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors ${
+              settings.locale === 'uk'
+                ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
+                : 'border-[#77718D]/35 bg-[#303044] text-[#F5F1F5]'
+            }`}
+          >
+            Українська (UK)
+          </button>
+        </div>
+      </section>
+
+      {/* Optional preferences */}
+      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+        <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+          {t.profile.personalTitle}
+        </h2>
+
+        <div>
+          <label htmlFor="profile-name" className="block text-xs font-medium text-[#C9C5D0]">
+            {t.profile.nameLabel}
+          </label>
+          <input
+            id="profile-name"
+            type="text"
+            value={settings.displayName}
+            onChange={(e) => onUpdateSettings({ ...settings, displayName: e.target.value })}
+            placeholder={t.profile.namePlaceholder}
+            className="mt-1.5 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-4 py-3 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+          />
+        </div>
+
+        <label className="flex min-h-[44px] cursor-pointer items-center justify-between gap-4 rounded-xl border border-[#77718D]/20 bg-[#303044]/50 px-4 py-3">
+          <span className="text-sm text-[#F5F1F5]">{t.profile.allowReversedLabel}</span>
+          <input
+            type="checkbox"
+            checked={settings.allowReversedCards}
+            onChange={(e) =>
+              onUpdateSettings({ ...settings, allowReversedCards: e.target.checked })
+            }
+            className="h-5 w-5 accent-[#D2B982]"
+          />
+        </label>
+      </section>
+
+      {/* Honest Local Storage & Sync Queue */}
+      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+        <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+          {t.profile.syncTitle}
+        </h2>
+        <p className="text-sm leading-relaxed text-[#C9C5D0]">{t.profile.syncExplanation}</p>
+
+        <label className="flex min-h-[44px] cursor-pointer items-start justify-between gap-4 rounded-xl border border-[#77718D]/20 bg-[#303044]/50 px-4 py-3">
+          <div>
+            <p className="text-sm font-medium text-[#F5F1F5]">{t.profile.syncQueueLabel}</p>
+            <p className="mt-0.5 text-xs text-[#C9C5D0]">{t.profile.syncQueueHint}</p>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.syncEnabled}
+            onChange={(e) => onUpdateSettings({ ...settings, syncEnabled: e.target.checked })}
+            className="mt-1 h-5 w-5 shrink-0 accent-[#D2B982]"
+          />
+        </label>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#77718D]/20 bg-[#171923]/60 px-4 py-3 text-xs text-[#C9C5D0]">
+          <span>
+            {t.profile.pendingCount}:{' '}
+            <strong className="text-[#D2B982] tabular-nums">{pendingSyncCount}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={handleRequestPersist}
+            className="inline-flex min-h-[40px] items-center gap-1.5 font-medium text-[#D2B982] hover:underline"
+          >
+            <HardDrive className="h-3.5 w-3.5" />
+            <span>{t.profile.persistStorageBtn}</span>
+          </button>
+        </div>
+        {persistMessage && <p className="text-xs text-[#D2B982]">{persistMessage}</p>}
+      </section>
+
+      {/* Export, Import, Wipe */}
+      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+        <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+          {t.profile.dataControlTitle}
+        </h2>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleExportAll}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D2B982] px-4 py-2.5 text-sm font-semibold text-[#171923]"
+          >
+            <Download className="h-4 w-4" />
+            <span>{t.profile.exportAllBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#77718D]/35 bg-[#303044] px-4 py-2.5 text-sm font-medium text-[#F5F1F5] hover:border-[#D2B982]/60"
+          >
+            <Upload className="h-4 w-4 text-[#D2B982]" />
+            <span>{t.profile.importBtn}</span>
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            onChange={handleImportFile}
+            className="hidden"
+          />
+
+          <button
+            type="button"
+            onClick={() => setConfirmWipeOpen(true)}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#B8A6A0]/40 bg-[#171923] px-4 py-2.5 text-sm font-medium text-[#B8A6A0] hover:bg-[#B8A6A0]/15"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>{t.profile.deleteAllBtn}</span>
+          </button>
+        </div>
+
+        {importMessage && <p className="text-xs text-[#D2B982]">{importMessage}</p>}
+      </section>
+
+      {/* MVP scope & version info */}
+      <section className="rounded-2xl border border-[#77718D]/20 bg-[#171923]/80 p-6">
+        <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+          {t.profile.aboutTitle}
+        </h2>
+        <p className="mt-2 text-xs leading-relaxed text-[#C9C5D0]">{t.profile.aboutText}</p>
+      </section>
+
+      <Modal
+        open={confirmWipeOpen}
+        title={t.profile.deleteAllConfirmTitle}
+        onClose={() => setConfirmWipeOpen(false)}
+      >
+        <p className="text-sm leading-relaxed text-[#C9C5D0]">{t.profile.deleteAllConfirmDesc}</p>
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => setConfirmWipeOpen(false)}
+            className="min-h-[44px] rounded-xl border border-[#77718D]/35 bg-[#303044] px-4 py-2 text-sm font-medium text-[#F5F1F5]"
+          >
+            {t.common.cancel}
+          </button>
+          <button
+            type="button"
+            onClick={async () => {
+              await onWipeAllData();
+              setConfirmWipeOpen(false);
+            }}
+            className="min-h-[44px] rounded-xl bg-[#B8A6A0] px-4 py-2 text-sm font-semibold text-[#171923]"
+          >
+            {t.common.delete}
+          </button>
+        </div>
+      </Modal>
+    </div>
+  );
+};

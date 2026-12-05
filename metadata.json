@@ -1,0 +1,5 @@
+{
+  "name": "ARCANA",
+  "description": "Mobile-first PWA-платформа Таро и эзотерических практик с каталогом раскладов, соляром, энциклопедией 78 карт и офлайн-дневником (RU/UK).",
+  "requestFramePermissions": []
+}

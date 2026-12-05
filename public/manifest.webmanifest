@@ -1,0 +1,18 @@
+{
+  "name": "ARCANA — Таро и практики",
+  "short_name": "ARCANA",
+  "description": "Mobile-first PWA-платформа Таро: расклады, соляр 13 карт, энциклопедия 78 карт и офлайн-дневник.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#171923",
+  "theme_color": "#171923",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/arcana-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
