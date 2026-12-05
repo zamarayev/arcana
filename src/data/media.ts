@@ -27,6 +27,64 @@ import rwsSun from '../assets/images/rws_sun_1796490141065.jpg';
 import rwsJudgement from '../assets/images/rws_judgement_1796490659663.jpg';
 import rwsWorld from '../assets/images/rws_world_1796490140006.jpg';
 
+import rwsAceWands from '../assets/images/rws_ace_wands_1796491827091.jpg';
+import rwsTwoWands from '../assets/images/rws_two_wands_1796492296505.jpg';
+import rwsThreeWands from '../assets/images/rws_three_wands_1796492292986.jpg';
+import rwsFourWands from '../assets/images/rws_four_wands_1796492291289.jpg';
+import rwsFiveWands from '../assets/images/rws_five_wands_1796492291352.jpg';
+import rwsSixWands from '../assets/images/rws_six_wands_1796492292751.jpg';
+import rwsSevenWands from '../assets/images/rws_seven_wands_1796492293432.jpg';
+import rwsEightWands from '../assets/images/rws_eight_wands_1796492652304.jpg';
+import rwsNineWands from '../assets/images/rws_nine_wands_1796492651477.jpg';
+import rwsTenWands from '../assets/images/rws_ten_wands_1796492652460.jpg';
+import rwsPageWands from '../assets/images/rws_page_wands_1796492654069.jpg';
+import rwsKnightWands from '../assets/images/rws_knight_wands_1796492654457.jpg';
+import rwsQueenWands from '../assets/images/rws_queen_wands_1796492654916.jpg';
+import rwsKingWands from '../assets/images/rws_king_wands_1796492988369.jpg';
+
+import rwsAceCups from '../assets/images/rws_ace_cups_1796491827837.jpg';
+import rwsTwoCups from '../assets/images/rws_two_cups_1796491830131.jpg';
+import rwsThreeCups from '../assets/images/rws_three_cups_1796492987914.jpg';
+import rwsFourCups from '../assets/images/rws_four_cups_1796492990665.jpg';
+import rwsFiveCups from '../assets/images/rws_five_cups_1796492989040.jpg';
+import rwsSixCups from '../assets/images/rws_six_cups_1796492990754.jpg';
+import rwsSevenCups from '../assets/images/rws_seven_cups_1796492991594.jpg';
+import rwsEightCups from '../assets/images/rws_eight_cups_1796493316930.jpg';
+import rwsNineCups from '../assets/images/rws_nine_cups_1796493318025.jpg';
+import rwsTenCups from '../assets/images/rws_ten_cups_1796493319085.jpg';
+import rwsPageCups from '../assets/images/rws_page_cups_1796493318224.jpg';
+import rwsKnightCups from '../assets/images/rws_knight_cups_1796493318445.jpg';
+import rwsQueenCups from '../assets/images/rws_queen_cups_1796493319484.jpg';
+import rwsKingCups from '../assets/images/rws_king_cups_1796493499450.jpg';
+
+import rwsAceSwords from '../assets/images/rws_ace_swords_1796491829346.jpg';
+import rwsTwoSwords from '../assets/images/rws_two_swords_1796493496713.jpg';
+import rwsThreeSwords from '../assets/images/rws_three_swords_1796491834552.jpg';
+import rwsFourSwords from '../assets/images/rws_four_swords_1796493497940.jpg';
+import rwsFiveSwords from '../assets/images/rws_five_swords_1796493499669.jpg';
+import rwsSixSwords from '../assets/images/rws_six_swords_1796493502200.jpg';
+import rwsSevenSwords from '../assets/images/rws_seven_swords_1796493500277.jpg';
+import rwsEightSwords from '../assets/images/rws_eight_swords_1796493697823.jpg';
+import rwsNineSwords from '../assets/images/rws_nine_swords_1796493697180.jpg';
+import rwsTenSwords from '../assets/images/rws_ten_swords_1796493697800.jpg';
+import rwsPageSwords from '../assets/images/rws_page_swords_1796493699156.jpg';
+import rwsKnightSwords from '../assets/images/rws_knight_swords_1796493699413.jpg';
+import rwsQueenSwords from '../assets/images/rws_queen_swords_1796493700837.jpg';
+import rwsKingSwords from '../assets/images/rws_king_swords_1796493855698.jpg';
+
+import rwsAcePentacles from '../assets/images/rws_ace_pentacles_1796491829440.jpg';
+import rwsTwoPentacles from '../assets/images/rws_two_pentacles_1796493856529.jpg';
+import rwsThreePentacles from '../assets/images/rws_three_pentacles_1796493856234.jpg';
+import rwsFourPentacles from '../assets/images/rws_four_pentacles_1796493857043.jpg';
+import rwsFivePentacles from '../assets/images/rws_five_pentacles_1796493859509.jpg';
+import rwsSixPentacles from '../assets/images/rws_six_pentacles_1796493858090.jpg';
+import rwsSevenPentacles from '../assets/images/rws_seven_pentacles_1796494010597.jpg';
+import rwsEightPentacles from '../assets/images/rws_eight_pentacles_1796494009591.jpg';
+import rwsNinePentacles from '../assets/images/rws_nine_pentacles_1796494010675.jpg';
+import rwsTenPentacles from '../assets/images/rws_ten_pentacles_1796494012144.jpg';
+import rwsPagePentacles from '../assets/images/rws_page_pentacles_1796494012297.jpg';
+import rwsKnightPentacles from '../assets/images/rws_knight_pentacles_1796494011973.jpg';
+
 export const MEDIA_ASSETS = {
   heroArcanaAltar,
   tarotCardBack,
@@ -58,6 +116,64 @@ export const CARD_ART_MAP: Record<string, string> = {
   'major-19': rwsSun,
   'major-20': rwsJudgement,
   'major-21': rwsWorld,
+
+  'wands-ace': rwsAceWands,
+  'wands-two': rwsTwoWands,
+  'wands-three': rwsThreeWands,
+  'wands-four': rwsFourWands,
+  'wands-five': rwsFiveWands,
+  'wands-six': rwsSixWands,
+  'wands-seven': rwsSevenWands,
+  'wands-eight': rwsEightWands,
+  'wands-nine': rwsNineWands,
+  'wands-ten': rwsTenWands,
+  'wands-page': rwsPageWands,
+  'wands-knight': rwsKnightWands,
+  'wands-queen': rwsQueenWands,
+  'wands-king': rwsKingWands,
+
+  'cups-ace': rwsAceCups,
+  'cups-two': rwsTwoCups,
+  'cups-three': rwsThreeCups,
+  'cups-four': rwsFourCups,
+  'cups-five': rwsFiveCups,
+  'cups-six': rwsSixCups,
+  'cups-seven': rwsSevenCups,
+  'cups-eight': rwsEightCups,
+  'cups-nine': rwsNineCups,
+  'cups-ten': rwsTenCups,
+  'cups-page': rwsPageCups,
+  'cups-knight': rwsKnightCups,
+  'cups-queen': rwsQueenCups,
+  'cups-king': rwsKingCups,
+
+  'swords-ace': rwsAceSwords,
+  'swords-two': rwsTwoSwords,
+  'swords-three': rwsThreeSwords,
+  'swords-four': rwsFourSwords,
+  'swords-five': rwsFiveSwords,
+  'swords-six': rwsSixSwords,
+  'swords-seven': rwsSevenSwords,
+  'swords-eight': rwsEightSwords,
+  'swords-nine': rwsNineSwords,
+  'swords-ten': rwsTenSwords,
+  'swords-page': rwsPageSwords,
+  'swords-knight': rwsKnightSwords,
+  'swords-queen': rwsQueenSwords,
+  'swords-king': rwsKingSwords,
+
+  'pentacles-ace': rwsAcePentacles,
+  'pentacles-two': rwsTwoPentacles,
+  'pentacles-three': rwsThreePentacles,
+  'pentacles-four': rwsFourPentacles,
+  'pentacles-five': rwsFivePentacles,
+  'pentacles-six': rwsSixPentacles,
+  'pentacles-seven': rwsSevenPentacles,
+  'pentacles-eight': rwsEightPentacles,
+  'pentacles-nine': rwsNinePentacles,
+  'pentacles-ten': rwsTenPentacles,
+  'pentacles-page': rwsPagePentacles,
+  'pentacles-knight': rwsKnightPentacles,
 };
 
 /** Per-card crop scale so outer card margins never show inside the frame */
@@ -66,4 +182,14 @@ export const CARD_ART_SCALE: Record<string, string> = {
   'major-5': 'scale-[1.28]',
   'major-11': 'scale-[1.32]',
   'major-17': 'scale-[1.26]',
+  'wands-ace': 'scale-[1.32]',
+  'wands-six': 'scale-[1.28]',
+  'wands-king': 'scale-[1.34]',
+  'cups-five': 'scale-[1.36]',
+  'cups-six': 'scale-[1.30]',
+  'cups-eight': 'scale-[1.34]',
+  'swords-ace': 'scale-[1.34]',
+  'swords-two': 'scale-[1.68]',
+  'swords-four': 'scale-[1.36]',
+  'swords-seven': 'scale-[1.36]',
 };
