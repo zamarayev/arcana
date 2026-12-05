@@ -3,10 +3,12 @@ import type { TarotSuit } from '../../domain/types';
 
 interface MinorArtProps {
   suit: TarotSuit;
-  number: number; // 1..14 (11=Page, 12=Knight, 13=Queen, 14=King)
+  number: number; // 1..14
 }
 
-function SuitToken({
+const INK = '#1B1817';
+
+function SuitEmblem({
   suit,
   x,
   y,
@@ -24,345 +26,353 @@ function SuitToken({
   switch (suit) {
     case 'wands':
       return (
-        <g transform={transform} stroke="#D2B982" strokeWidth="1.5" fill="none">
-          <line x1="0" y1="-22" x2="0" y2="22" stroke="#E5CFA0" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M0 -10 C7 -14, 10 -8, 0 -4" fill="#D2B982" fillOpacity="0.28" />
-          <path d="M0 4 C-7 0, -10 6, 0 10" fill="#D2B982" fillOpacity="0.28" />
-          <circle cx="0" cy="-23" r="2.5" fill="#E5CFA0" />
+        <g transform={transform} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="-2.4" y="-20" width="4.8" height="40" rx="1.6" fill="#9A6F3A" strokeWidth="1.2" />
+          <path d="M2.4 -8 C9 -13, 12 -6, 2.4 -2 Z" fill="#5A8F49" strokeWidth="1" />
+          <path d="M-2.4 4 C-9 -1, -12 6, -2.4 10 Z" fill="#5A8F49" strokeWidth="1" />
+          <path d="M2.4 12 C8 8, 10 14, 2.4 16 Z" fill="#5A8F49" strokeWidth="0.9" />
         </g>
       );
     case 'cups':
       return (
-        <g transform={transform} stroke="#D2B982" strokeWidth="1.4" fill="none">
-          <path
-            d="M-11 -12 H11 C11 2, 5 7, 0 7 C-5 7, -11 2, -11 -12 Z"
-            fill="#D2B982"
-            fillOpacity="0.22"
-          />
-          <line x1="0" y1="7" x2="0" y2="17" strokeWidth="1.6" />
-          <line x1="-8" y1="17" x2="8" y2="17" strokeWidth="1.6" />
-          <line x1="-11" y1="-8" x2="11" y2="-8" stroke="#E5CFA0" strokeOpacity="0.6" strokeWidth="0.9" />
+        <g transform={transform} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M-10 -12 H10 C10 2, 5 7, 0 7 C-5 7, -10 2, -10 -12 Z" fill="#E8BA46" strokeWidth="1.3" />
+          <rect x="-2" y="7" width="4" height="8" fill="#D49B38" strokeWidth="1.1" />
+          <path d="M-8 16 H8 L6 13 H-6 Z" fill="#E8BA46" strokeWidth="1.2" />
         </g>
       );
     case 'swords':
       return (
-        <g transform={transform} stroke="#E5CFA0" strokeWidth="1.4" fill="none">
-          <path d="M0 -24 L3 -16 L2.2 12 L-2.2 12 L-3 -16 Z" fill="#D2B982" fillOpacity="0.18" />
-          <line x1="0" y1="-24" x2="0" y2="22" strokeWidth="1.5" />
-          <path d="M-9 11 Q0 15 9 11" stroke="#D2B982" strokeWidth="1.7" />
-          <circle cx="0" cy="23" r="2.4" fill="#D2B982" />
+        <g transform={transform} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <path d="M0 -22 L3 -13 L2.2 10 L-2.2 10 L-3 -13 Z" fill="#CBD5DF" strokeWidth="1.2" />
+          <line x1="0" y1="-21" x2="0" y2="10" stroke="#7A8694" strokeWidth="0.9" />
+          <path d="M-9 9 Q0 13 9 9 L8 12 Q0 15 -8 12 Z" fill="#E8BA46" strokeWidth="1.1" />
+          <rect x="-1.5" y="12" width="3" height="7" fill="#7A5226" strokeWidth="1" />
+          <circle cx="0" cy="20" r="2.4" fill="#E8BA46" strokeWidth="1.1" />
         </g>
       );
     case 'pentacles':
       return (
-        <g transform={transform} stroke="#D2B982" strokeWidth="1.4" fill="none">
-          <circle cx="0" cy="0" r="14" fill="#222438" stroke="#D2B982" strokeWidth="1.5" />
-          <circle cx="0" cy="0" r="11" stroke="#E5CFA0" strokeOpacity="0.45" strokeWidth="0.8" />
+        <g transform={transform} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="0" cy="0" r="13" fill="#E8BA46" strokeWidth="1.3" />
+          <circle cx="0" cy="0" r="10.2" fill="#F4D77B" strokeWidth="0.9" />
           <polygon
-            points="0,-10 2.9,-3.2 10,-3.2 4.3,1.2 6.4,8.2 0,4 -6.4,8.2 -4.3,1.2 -10,-3.2 -2.9,-3.2"
-            fill="#D2B982"
-            fillOpacity="0.22"
-            stroke="#E5CFA0"
-            strokeWidth="1.1"
+            points="0,-9 2.6,-2.8 9,-2.8 3.9,1.1 5.8,7.4 0,3.6 -5.8,7.4 -3.9,1.1 -9,-2.8 -2.6,-2.8"
+            fill="#E8BA46"
+            strokeWidth="1"
           />
         </g>
       );
   }
 }
 
-function SuitBackdrop({ suit }: { suit: TarotSuit }) {
+function ClassicalFigure({
+  x,
+  y,
+  pose = 'standing',
+  robe = 'red',
+  hat = false,
+}: {
+  x: number;
+  y: number;
+  pose?: 'standing' | 'kneeling' | 'seated';
+  robe?: 'red' | 'blue' | 'gold';
+  hat?: boolean;
+}) {
+  const robeFill =
+    robe === 'blue' ? 'url(#rwsRobeBlue)' : robe === 'gold' ? '#E8BA46' : 'url(#rwsRobeRed)';
+
+  if (pose === 'kneeling') {
+    return (
+      <g transform={`translate(${x}, ${y})`} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="0" cy="-24" r="7" fill="#F0C6A2" strokeWidth="1.2" />
+        <path d="M-7 -26 Q0 -34 7 -26" fill="#5D3A1F" strokeWidth="1.1" />
+        <path d="M-12 12 L-7 -14 L8 -14 L15 10 L2 18 Z" fill={robeFill} strokeWidth="1.3" />
+      </g>
+    );
+  }
+  if (pose === 'seated') {
+    return (
+      <g transform={`translate(${x}, ${y})`} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="-26" y="-38" width="52" height="66" rx="4" fill="url(#rwsStone)" strokeWidth="1.3" />
+        <circle cx="0" cy="-26" r="8" fill="#F0C6A2" strokeWidth="1.2" />
+        <path d="M-17 28 L-11 -14 L11 -14 L17 28 Z" fill={robeFill} strokeWidth="1.4" />
+      </g>
+    );
+  }
+  return (
+    <g transform={`translate(${x}, ${y})`} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="0" cy="-34" r="7.5" fill="#F0C6A2" strokeWidth="1.2" />
+      {hat ? (
+        <path d="M-8 -36 Q0 -48 8 -36 L10 -34 H-10 Z" fill="#C93B2B" strokeWidth="1.1" />
+      ) : (
+        <path d="M-7.5 -36 Q0 -45 7.5 -36" fill="#5D3A1F" strokeWidth="1.1" />
+      )}
+      <path d="M-14 26 L-8 -22 L8 -22 L14 26 Z" fill={robeFill} strokeWidth="1.3" />
+    </g>
+  );
+}
+
+function ScenicLandscape({ suit, storm = false }: { suit: TarotSuit; storm?: boolean }) {
   switch (suit) {
     case 'wands':
       return (
-        <g opacity="0.55">
-          <circle cx="100" cy="58" r="22" fill="url(#goldGlow)" />
-          <path d="M22 192 Q64 166 104 184 Q142 164 178 188" fill="none" stroke="#77718D" strokeWidth="1.2" />
-          <path d="M22 212 Q95 190 178 214" fill="none" stroke="#D2B982" strokeOpacity="0.35" strokeWidth="1" />
+        <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="0" y="0" width="200" height="240" fill="url(#rwsSkyYellow)" stroke="none" />
+          <path d="M0 166 L54 134 L102 158 L150 124 L200 160 V240 H0 Z" fill="#D5B26B" strokeWidth="1.2" />
+          <path d="M0 194 Q100 178 200 194 V240 H0 Z" fill="url(#rwsMeadow)" strokeWidth="1.2" />
         </g>
       );
     case 'cups':
       return (
-        <g opacity="0.6">
-          <path d="M22 186 Q48 176 74 186 Q100 196 126 186 Q152 176 178 186" fill="none" stroke="#77718D" strokeWidth="1.3" />
-          <path d="M22 204 Q48 194 74 204 Q100 214 126 204 Q152 194 178 204" fill="none" stroke="#AAA5B8" strokeOpacity="0.55" strokeWidth="1.1" />
-          <path d="M22 220 Q100 212 178 220" fill="none" stroke="#D2B982" strokeOpacity="0.35" strokeWidth="1" />
+        <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="0" y="0" width="200" height="240" fill="url(#rwsSkyBlue)" stroke="none" />
+          <path d="M0 176 Q100 162 200 176 V240 H0 Z" fill="url(#rwsMeadow)" strokeWidth="1.2" />
+          <ellipse cx="100" cy="212" rx="88" ry="20" fill="url(#rwsSea)" strokeWidth="1.2" />
         </g>
       );
     case 'swords':
       return (
-        <g opacity="0.55">
-          <path d="M30 62 Q64 48 92 60 Q124 44 168 62" fill="none" stroke="#77718D" strokeWidth="1.3" />
-          <path d="M22 196 L64 170 L100 186 L138 166 L178 196" fill="none" stroke="#77718D" strokeWidth="1.2" />
+        <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="0" y="0" width="200" height="240" fill={storm ? 'url(#rwsSkyStorm)' : 'url(#rwsSkyDawn)'} stroke="none" />
+          <path d="M18 44 Q58 28 96 42 Q134 26 178 44" fill="none" stroke="#EAECEF" strokeWidth="2.4" />
+          <path d="M0 172 L56 146 L106 168 L152 140 L200 170 V240 H0 Z" fill="#929FA8" strokeWidth="1.2" />
+          <path d="M0 198 Q100 184 200 198 V240 H0 Z" fill="#7D8C78" strokeWidth="1.2" />
         </g>
       );
     case 'pentacles':
       return (
-        <g opacity="0.55">
-          <path d="M36 52 Q100 30 164 52" fill="none" stroke="#D2B982" strokeOpacity="0.4" strokeWidth="1" strokeDasharray="3 4" />
-          <path d="M22 192 Q75 170 125 186 Q155 196 178 180" fill="none" stroke="#77718D" strokeWidth="1.3" />
+        <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="0" y="0" width="200" height="240" fill="url(#rwsSkyYellow)" stroke="none" />
+          <path d="M0 166 Q68 140 120 158 Q162 170 200 148 V240 H0 Z" fill="url(#rwsMeadow)" strokeWidth="1.2" />
         </g>
       );
-  }
-}
-
-function AceScene({ suit }: { suit: TarotSuit }) {
-  return (
-    <g>
-      <circle cx="100" cy="116" r="46" fill="url(#goldGlow)" />
-      {/* Celestial cloud & emerging radiant cuff */}
-      <path
-        d="M28 118 Q44 102 64 110 Q76 96 92 108 L92 128 Q64 134 28 124 Z"
-        fill="#222438"
-        stroke="#77718D"
-        strokeWidth="1.2"
-      />
-      {/* Radiant droplets / sparks */}
-      {[-34, -18, 18, 34].map((dx, i) => (
-        <circle
-          key={i}
-          cx={100 + dx}
-          cy={82 + (i % 2) * 18}
-          r="2.2"
-          fill="#E5CFA0"
-          fillOpacity="0.85"
-        />
-      ))}
-      <SuitToken suit={suit} x={100} y={118} scale={2.05} />
-      {suit === 'swords' && (
-        <path
-          d="M84 54 L90 42 L100 48 L110 42 L116 54 Z"
-          fill="none"
-          stroke="#E5CFA0"
-          strokeWidth="1.3"
-        />
-      )}
-      {suit === 'pentacles' && (
-        <path d="M44 206 Q100 176 156 206" fill="none" stroke="#D2B982" strokeWidth="1.4" />
-      )}
-    </g>
-  );
-}
-
-function CourtScene({ suit, number }: { suit: TarotSuit; number: number }) {
-  // 11 = Page, 12 = Knight, 13 = Queen, 14 = King
-  const isKnight = number === 12;
-  const isQueen = number === 13;
-  const isKing = number === 14;
-
-  return (
-    <g>
-      <SuitBackdrop suit={suit} />
-      {isKnight ? (
-        // Dynamic mounted rider silhouette
-        <g>
-          <path
-            d="M42 184 Q56 140 94 142 Q122 144 138 118 Q146 124 140 138 Q126 154 128 184"
-            fill="#222438"
-            stroke="#D2B982"
-            strokeWidth="1.5"
-          />
-          <path d="M56 184 L48 206 M82 184 L90 206 M118 180 L134 202" stroke="#D2B982" strokeWidth="1.5" />
-          {/* Rider */}
-          <circle cx="98" cy="96" r="9" fill="#2A2D46" stroke="#E5CFA0" strokeWidth="1.5" />
-          <path d="M92 86 Q102 74 114 82" fill="none" stroke="#D2B982" strokeWidth="1.4" />
-          <path d="M84 142 L90 108 L108 108 L112 142 Z" fill="#2D2F48" stroke="#D2B982" strokeWidth="1.4" />
-          <SuitToken suit={suit} x={136} y={96} scale={1.15} angle={14} />
-        </g>
-      ) : (
-        // Standing Page or Enthroned Queen / King
-        <g>
-          {(isQueen || isKing) && (
-            <rect
-              x="52"
-              y="72"
-              width="96"
-              height="128"
-              rx="4"
-              fill="#1E2034"
-              stroke="#77718D"
-              strokeWidth="1.3"
-            />
-          )}
-          {/* Crown / Cap */}
-          {isKing ? (
-            <path d="M85 64 L90 50 L100 58 L110 50 L115 64 Z" fill="#D2B982" />
-          ) : isQueen ? (
-            <path d="M88 64 Q100 50 112 64 Z" fill="none" stroke="#E5CFA0" strokeWidth="1.5" />
-          ) : (
-            <path d="M88 68 Q102 56 116 66" fill="none" stroke="#D2B982" strokeWidth="1.5" />
-          )}
-          {/* Figure */}
-          <circle cx="100" cy="78" r="9.5" fill="#2A2D46" stroke="#D2B982" strokeWidth="1.5" />
-          <path
-            d={isKing ? 'M70 190 L82 94 L118 94 L130 190 Z' : 'M74 190 L85 94 L115 94 L126 190 Z'}
-            fill="#2B2E48"
-            stroke="#D2B982"
-            strokeWidth="1.5"
-          />
-          <SuitToken
-            suit={suit}
-            x={isKing || isQueen ? 132 : 128}
-            y={120}
-            scale={1.2}
-          />
-        </g>
-      )}
-    </g>
-  );
-}
-
-function getPipPositions(number: number): Array<[number, number, number?]> {
-  switch (number) {
-    case 2:
-      return [
-        [68, 122],
-        [132, 122],
-      ];
-    case 3:
-      return [
-        [100, 74],
-        [64, 150],
-        [136, 150],
-      ];
-    case 4:
-      return [
-        [66, 84],
-        [134, 84],
-        [66, 162],
-        [134, 162],
-      ];
-    case 5:
-      return [
-        [64, 78],
-        [136, 78],
-        [100, 122],
-        [64, 166],
-        [136, 166],
-      ];
-    case 6:
-      return [
-        [66, 72],
-        [134, 72],
-        [66, 122],
-        [134, 122],
-        [66, 172],
-        [134, 172],
-      ];
-    case 7:
-      return [
-        [64, 68],
-        [136, 68],
-        [100, 96],
-        [64, 128],
-        [136, 128],
-        [64, 176],
-        [136, 176],
-      ];
-    case 8:
-      return [
-        [64, 64],
-        [136, 64],
-        [64, 104],
-        [136, 104],
-        [64, 144],
-        [136, 144],
-        [64, 184],
-        [136, 184],
-      ];
-    case 9:
-      return [
-        [62, 62],
-        [138, 62],
-        [62, 102],
-        [138, 102],
-        [100, 122],
-        [62, 142],
-        [138, 142],
-        [62, 182],
-        [138, 182],
-      ];
-    case 10:
-    default:
-      return [
-        [62, 58],
-        [138, 58],
-        [100, 82],
-        [62, 112],
-        [138, 112],
-        [62, 148],
-        [138, 148],
-        [100, 170],
-        [62, 192],
-        [138, 192],
-      ];
   }
 }
 
 export const MinorArcanaArt: React.FC<MinorArtProps> = ({ suit, number }) => {
+  // 1 = Ace (Cloud + Emerging Hand + Grand Emblem + Landscape)
   if (number === 1) {
-    return <AceScene suit={suit} />;
-  }
-  if (number >= 11) {
-    return <CourtScene suit={suit} number={number} />;
-  }
-
-  // Iconic scenic overrides for classic recognizable Minor Arcana cards
-  if (suit === 'swords' && number === 3) {
     return (
-      <g>
-        <SuitBackdrop suit="swords" />
-        {/* Pierced heart */}
+      <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+        <ScenicLandscape suit={suit} />
         <path
-          d="M100 154 C62 128, 60 88, 86 84 C96 82, 100 92, 100 96 C100 92, 104 82, 114 84 C140 88, 138 128, 100 154 Z"
-          fill="#2B2235"
-          stroke="#B8A6A0"
-          strokeWidth="1.6"
+          d="M12 108 Q36 86 64 98 Q82 82 100 96 L98 124 Q60 132 12 118 Z"
+          fill="#E5E9ED"
+          strokeWidth="1.3"
         />
-        <SuitToken suit="swords" x={100} y={118} scale={1.4} />
-        <SuitToken suit="swords" x={84} y={118} scale={1.25} angle={-32} />
-        <SuitToken suit="swords" x={116} y={118} scale={1.25} angle={32} />
+        <SuitEmblem suit={suit} x={100} y={108} scale={2.1} />
+        {suit === 'swords' && (
+          <g>
+            <path d="M84 40 L90 26 L100 34 L110 26 L116 40 Z" fill="#E8BA46" strokeWidth="1.2" />
+            <path d="M74 44 Q100 56 126 44" fill="none" stroke="#4D7D39" strokeWidth="3" />
+          </g>
+        )}
       </g>
     );
   }
 
-  if (suit === 'cups' && number === 2) {
+  // Court cards (11=Page, 12=Knight, 13=Queen, 14=King)
+  if (number >= 11) {
+    const isKnight = number === 12;
+    const isQueen = number === 13;
+    const isKing = number === 14;
+    const robe = suit === 'cups' ? 'blue' : suit === 'pentacles' ? 'gold' : 'red';
+
     return (
-      <g>
-        <SuitBackdrop suit="cups" />
-        {/* Caduceus winged emblem between two cups */}
-        <line x1="100" y1="68" x2="100" y2="148" stroke="#E5CFA0" strokeWidth="1.4" />
-        <path d="M84 80 Q100 70 116 80" fill="none" stroke="#D2B982" strokeWidth="1.4" />
-        <circle cx="100" cy="64" r="7" fill="none" stroke="#D2B982" strokeWidth="1.3" />
-        <SuitToken suit="cups" x={62} y={142} scale={1.3} />
-        <SuitToken suit="cups" x={138} y={142} scale={1.3} />
+      <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+        <ScenicLandscape suit={suit} />
+        {isKnight ? (
+          <g>
+            <path
+              d="M30 184 Q48 128 96 134 Q128 136 146 106 Q156 112 148 130 Q130 148 134 184 Z"
+              fill={suit === 'wands' ? '#B86A35' : suit === 'cups' ? '#F3EEE3' : '#7D8691'}
+              strokeWidth="1.5"
+            />
+            <path d="M48 184 L40 210 M84 184 L92 210 M126 180 L144 204" strokeWidth="2.5" />
+            <circle cx="96" cy="86" r="9" fill="#9CA5B0" strokeWidth="1.3" />
+            <path d="M88 76 Q102 58 118 70" fill="none" stroke="#C93B2B" strokeWidth="3.5" />
+            <path d="M80 134 L86 98 L110 98 L114 134 Z" fill="#8C97A3" strokeWidth="1.4" />
+            <SuitEmblem suit={suit} x={140} y={88} scale={1.15} angle={18} />
+          </g>
+        ) : (
+          <g>
+            <ClassicalFigure
+              x={98}
+              y={146}
+              pose={isQueen || isKing ? 'seated' : 'standing'}
+              robe={robe}
+              hat={number === 11}
+            />
+            {isKing && (
+              <path d="M84 106 L89 92 L98 100 L107 92 L112 106 Z" fill="#E8BA46" strokeWidth="1.2" />
+            )}
+            {isQueen && (
+              <path d="M87 106 Q98 92 109 106 Z" fill="#E8BA46" strokeWidth="1.2" />
+            )}
+            <SuitEmblem suit={suit} x={136} y={124} scale={1.2} />
+          </g>
+        )}
       </g>
     );
   }
 
-  if (suit === 'wands' && number === 8) {
-    return (
-      <g>
-        <SuitBackdrop suit="wands" />
-        {Array.from({ length: 8 }, (_, idx) => {
-          const y = 62 + idx * 17;
-          return <SuitToken key={idx} suit="wands" x={100} y={y} scale={0.95} angle={58} />;
-        })}
-      </g>
-    );
-  }
-
-  const pips = getPipPositions(number);
-  const pipScale = number <= 4 ? 1.15 : number <= 7 ? 0.92 : 0.78;
-
+  // Classic RWS scenic narrative compositions for numbered Minor Arcana 2..10
   return (
-    <g>
-      <SuitBackdrop suit={suit} />
-      {number === 10 && suit === 'pentacles' && (
-        <path d="M44 198 V74 Q100 34 156 74 V198" fill="none" stroke="#77718D" strokeOpacity="0.4" strokeWidth="1.4" />
+    <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+      <ScenicLandscape suit={suit} storm={suit === 'swords' && (number === 3 || number === 5 || number === 10)} />
+
+      {suit === 'wands' && number === 2 && (
+        <g>
+          <rect x="24" y="128" width="54" height="92" fill="url(#rwsStone)" strokeWidth="1.3" />
+          <ClassicalFigure x={64} y={124} robe="red" hat />
+          <circle cx="88" cy="110" r="8" fill="#68A4C4" strokeWidth="1.2" />
+          <SuitEmblem suit="wands" x={38} y={114} scale={1.35} />
+          <SuitEmblem suit="wands" x={150} y={118} scale={1.35} />
+        </g>
       )}
-      {pips.map(([x, y, angle], idx) => (
-        <SuitToken key={idx} suit={suit} x={x} y={y} scale={pipScale} angle={angle ?? 0} />
-      ))}
+
+      {suit === 'wands' && number === 3 && (
+        <g>
+          <ClassicalFigure x={68} y={148} robe="red" />
+          <path d="M124 156 L136 134 L148 156 Z" fill="#FAF6EB" strokeWidth="1.1" />
+          <SuitEmblem suit="wands" x={46} y={132} scale={1.2} />
+          <SuitEmblem suit="wands" x={92} y={132} scale={1.2} />
+          <SuitEmblem suit="wands" x={152} y={132} scale={1.2} />
+        </g>
+      )}
+
+      {suit === 'wands' && number === 4 && (
+        <g>
+          <path d="M40 78 Q100 100 160 78" fill="none" stroke="#4D7D39" strokeWidth="5" />
+          <path d="M40 78 Q100 100 160 78" fill="none" stroke="#E8BA46" strokeWidth="2" strokeDasharray="3 5" />
+          <SuitEmblem suit="wands" x={44} y={124} scale={1.35} />
+          <SuitEmblem suit="wands" x={72} y={130} scale={1.25} />
+          <SuitEmblem suit="wands" x={128} y={130} scale={1.25} />
+          <SuitEmblem suit="wands" x={156} y={124} scale={1.35} />
+          <ClassicalFigure x={86} y={172} robe="red" />
+          <ClassicalFigure x={116} y={172} robe="blue" />
+        </g>
+      )}
+
+      {suit === 'cups' && number === 2 && (
+        <g>
+          <circle cx="100" cy="64" r="10" fill="#D95338" strokeWidth="1.2" />
+          <line x1="100" y1="74" x2="100" y2="142" stroke="#E8BA46" strokeWidth="2.4" />
+          <ClassicalFigure x={54} y={154} robe="blue" />
+          <ClassicalFigure x={146} y={154} robe="red" />
+          <SuitEmblem suit="cups" x={82} y={128} scale={1} />
+          <SuitEmblem suit="cups" x={118} y={128} scale={1} />
+        </g>
+      )}
+
+      {suit === 'cups' && number === 3 && (
+        <g>
+          <ClassicalFigure x={48} y={158} robe="red" />
+          <ClassicalFigure x={100} y={152} robe="gold" />
+          <ClassicalFigure x={152} y={158} robe="blue" />
+          <SuitEmblem suit="cups" x={66} y={110} scale={0.95} />
+          <SuitEmblem suit="cups" x={100} y={100} scale={0.95} />
+          <SuitEmblem suit="cups" x={134} y={110} scale={0.95} />
+        </g>
+      )}
+
+      {suit === 'cups' && number === 5 && (
+        <g>
+          <path d="M136 164 Q156 146 178 164" fill="none" stroke="#9A6F3A" strokeWidth="3" />
+          <ClassicalFigure x={82} y={146} robe="blue" />
+          <SuitEmblem suit="cups" x={48} y={178} scale={0.9} angle={78} />
+          <SuitEmblem suit="cups" x={72} y={184} scale={0.9} angle={-75} />
+          <SuitEmblem suit="cups" x={96} y={188} scale={0.9} angle={84} />
+          <SuitEmblem suit="cups" x={122} y={148} scale={0.95} />
+          <SuitEmblem suit="cups" x={144} y={148} scale={0.95} />
+        </g>
+      )}
+
+      {suit === 'swords' && number === 3 && (
+        <g>
+          <path
+            d="M100 166 C56 136, 52 88, 86 82 C96 80, 100 92, 100 96 C100 92, 104 80, 114 82 C148 88, 144 136, 100 166 Z"
+            fill="#C93B2B"
+            strokeWidth="1.6"
+          />
+          <SuitEmblem suit="swords" x={100} y={118} scale={1.5} />
+          <SuitEmblem suit="swords" x={84} y={118} scale={1.35} angle={-34} />
+          <SuitEmblem suit="swords" x={116} y={118} scale={1.35} angle={34} />
+        </g>
+      )}
+
+      {suit === 'swords' && number === 10 && (
+        <g>
+          <circle cx="152" cy="136" r="24" fill="#F8D85B" strokeWidth="1.2" />
+          <path d="M22 192 Q80 176 134 192" fill="#C93B2B" strokeWidth="1.4" />
+          {Array.from({ length: 10 }, (_, idx) => (
+            <SuitEmblem
+              key={idx}
+              suit="swords"
+              x={40 + idx * 12}
+              y={140 + (idx % 2) * 8}
+              scale={0.85}
+              angle={idx % 3 === 0 ? -8 : 6}
+            />
+          ))}
+        </g>
+      )}
+
+      {suit === 'pentacles' && number === 10 && (
+        <g>
+          <path d="M32 204 V66 Q100 22 168 66 V204" fill="none" stroke="url(#rwsStone)" strokeWidth="6" />
+          <ClassicalFigure x={64} y={164} robe="red" />
+          <ClassicalFigure x={136} y={164} robe="blue" />
+          {[
+            [100, 56],
+            [68, 86],
+            [132, 86],
+            [52, 118],
+            [100, 114],
+            [148, 118],
+            [74, 148],
+            [126, 148],
+            [90, 178],
+            [116, 178],
+          ].map(([x, y], idx) => (
+            <SuitEmblem key={idx} suit="pentacles" x={x} y={y} scale={0.78} />
+          ))}
+        </g>
+      )}
+
+      {/* Rich full-color scene + figure + emblems for remaining Minor Arcana */}
+      {!(
+        (suit === 'wands' && (number === 2 || number === 3 || number === 4)) ||
+        (suit === 'cups' && (number === 2 || number === 3 || number === 5)) ||
+        (suit === 'swords' && (number === 3 || number === 10)) ||
+        (suit === 'pentacles' && number === 10)
+      ) && (
+        <g>
+          <ClassicalFigure
+            x={100}
+            y={156}
+            pose={number === 4 || number === 9 ? 'seated' : 'standing'}
+            robe={suit === 'cups' ? 'blue' : suit === 'pentacles' ? 'gold' : 'red'}
+          />
+          {Array.from({ length: number }, (_, idx) => {
+            const cols = number <= 4 ? 2 : 3;
+            const row = Math.floor(idx / cols);
+            const col = idx % cols;
+            const xSpread = cols === 2 ? (col === 0 ? 48 : 152) : col === 0 ? 44 : col === 1 ? 100 : 156;
+            const yPos = 54 + row * 46 + (col === 1 ? -10 : 0);
+            return (
+              <SuitEmblem
+                key={idx}
+                suit={suit}
+                x={xSpread}
+                y={yPos}
+                scale={number <= 5 ? 0.96 : 0.78}
+              />
+            );
+          })}
+        </g>
+      )}
     </g>
   );
 };
