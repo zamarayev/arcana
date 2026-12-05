@@ -212,17 +212,17 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
           {t.common.noResults}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {filteredCards.map((card) => (
             <button
               key={card.id}
               type="button"
               onClick={() => setSelectedCard(card)}
-              className="flex flex-col items-center rounded-2xl border border-[#77718D]/20 bg-[#222438] p-3 text-center transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982]"
+              className="group flex flex-col items-center rounded-2xl border border-[#77718D]/20 bg-[#222438] p-2.5 text-center transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982]"
             >
-              <TarotCardArt card={card} locale={locale} size="sm" />
-              <span className="mt-2.5 line-clamp-2 text-xs font-medium text-[#F5F1F5]">
-                {card.name[locale]}
+              <TarotCardArt card={card} locale={locale} size="fluid" />
+              <span className="mt-2.5 line-clamp-1 text-xs font-medium text-[#C9C5D0] group-hover:text-[#F5F1F5]">
+                {card.keywords[locale].slice(0, 2).join(' · ')}
               </span>
             </button>
           ))}

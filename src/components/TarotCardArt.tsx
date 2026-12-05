@@ -1,110 +1,52 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import type { CardOrientation, Locale, TarotCard } from '../domain/types';
 import { MEDIA_ASSETS } from '../data/media';
+import { MajorArcanaArt } from './tarotIllustrations/MajorArcanaArt';
+import { MinorArcanaArt } from './tarotIllustrations/MinorArcanaArt';
 
 interface TarotCardArtProps {
   card: TarotCard;
   locale: Locale;
   orientation?: CardOrientation;
   faceDown?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'fluid';
   onClick?: () => void;
   className?: string;
 }
 
 const CARD_BACK_URL = MEDIA_ASSETS.tarotCardBack;
 
-function SuitOrArcanaEmblem({ card }: { card: TarotCard }) {
-  if (card.arcanaType === 'major') {
-    const n = card.number;
-    // Distinct sacred geometry variations per Major Arcana
-    if (n === 17 || n === 19) {
-      // Star / Sun radiant star
-      return (
-        <g stroke="#D2B982" strokeWidth="1.35" fill="none">
-          <circle cx="70" cy="94" r="24" strokeOpacity="0.45" />
-          <path d="M70 56 L76 86 L106 94 L76 102 L70 132 L64 102 L34 94 L64 86 Z" fill="#D2B982" fillOpacity="0.14" />
-          <circle cx="70" cy="94" r="6" fill="#D2B982" />
-        </g>
-      );
-    }
-    if (n === 2 || n === 18) {
-      // High Priestess / Moon crescent
-      return (
-        <g stroke="#D2B982" strokeWidth="1.35" fill="none">
-          <circle cx="70" cy="94" r="28" strokeOpacity="0.35" strokeDasharray="3 4" />
-          <path d="M76 68 A26 26 0 1 0 76 120 A20 20 0 1 1 76 68 Z" fill="#D2B982" fillOpacity="0.22" />
-          <circle cx="86" cy="94" r="3" fill="#D2B982" />
-        </g>
-      );
-    }
-    if (n === 10 || n === 21) {
-      // Wheel / World mandala
-      return (
-        <g stroke="#D2B982" strokeWidth="1.35" fill="none">
-          <circle cx="70" cy="94" r="29" />
-          <circle cx="70" cy="94" r="18" strokeOpacity="0.55" />
-          <line x1="70" y1="65" x2="70" y2="123" strokeOpacity="0.5" />
-          <line x1="41" y1="94" x2="99" y2="94" strokeOpacity="0.5" />
-          <line x1="49" y1="73" x2="91" y2="115" strokeOpacity="0.35" />
-          <line x1="91" y1="73" x2="49" y2="115" strokeOpacity="0.35" />
-          <circle cx="70" cy="94" r="5" fill="#D2B982" />
-        </g>
-      );
-    }
-    return (
-      <g stroke="#D2B982" strokeWidth="1.35" fill="none">
-        <polygon points="70,60 100,94 70,128 40,94" fill="#D2B982" fillOpacity="0.1" />
-        <circle cx="70" cy="94" r="19" strokeOpacity="0.65" />
-        <polygon points="70,74 86,104 54,104" strokeOpacity="0.85" />
-        <circle cx="70" cy="94" r="3" fill="#D2B982" />
-      </g>
-    );
-  }
+const ROMAN_MINOR: Record<number, string> = {
+  1: 'I',
+  2: 'II',
+  3: 'III',
+  4: 'IV',
+  5: 'V',
+  6: 'VI',
+  7: 'VII',
+  8: 'VIII',
+  9: 'IX',
+  10: 'X',
+  11: 'PAGE',
+  12: 'KNIGHT',
+  13: 'QUEEN',
+  14: 'KING',
+};
 
-  // Minor arcana suit emblems
-  switch (card.suit) {
-    case 'wands':
-      return (
-        <g stroke="#D2B982" strokeWidth="1.4" fill="none">
-          <line x1="70" y1="58" x2="70" y2="130" strokeWidth="2" />
-          <path d="M70 72 C82 65, 86 76, 70 82" fill="#D2B982" fillOpacity="0.18" />
-          <path d="M70 92 C58 85, 54 96, 70 102" fill="#D2B982" fillOpacity="0.18" />
-          <circle cx="70" cy="56" r="4.5" fill="#D2B982" />
-        </g>
-      );
-    case 'cups':
-      return (
-        <g stroke="#D2B982" strokeWidth="1.4" fill="none">
-          <path d="M50 72 H90 C90 96, 78 104, 70 104 C62 104, 50 96, 50 72 Z" fill="#D2B982" fillOpacity="0.15" />
-          <line x1="70" y1="104" x2="70" y2="124" strokeWidth="1.8" />
-          <line x1="56" y1="124" x2="84" y2="124" strokeWidth="1.8" />
-          <path d="M62 63 Q70 55 78 63" strokeOpacity="0.6" />
-        </g>
-      );
-    case 'swords':
-      return (
-        <g stroke="#D2B982" strokeWidth="1.4" fill="none">
-          <line x1="70" y1="54" x2="70" y2="128" strokeWidth="2" />
-          <path d="M70 52 L75 66 L70 108 L65 66 Z" fill="#D2B982" fillOpacity="0.16" />
-          <path d="M52 108 Q70 115 88 108" strokeWidth="1.8" />
-          <circle cx="70" cy="130" r="3.5" fill="#D2B982" />
-        </g>
-      );
-    case 'pentacles':
-    default:
-      return (
-        <g stroke="#D2B982" strokeWidth="1.35" fill="none">
-          <circle cx="70" cy="94" r="27" fill="#D2B982" fillOpacity="0.1" />
-          <polygon
-            points="70,69 76,87 95,87 80,98 85,116 70,105 55,116 60,98 45,87 64,87"
-            strokeLinejoin="round"
-            fill="#D2B982"
-            fillOpacity="0.12"
-          />
-        </g>
-      );
+function getTopLabel(card: TarotCard, locale: Locale): string {
+  if (card.arcanaType === 'major') {
+    return card.romanNumeral ?? String(card.number);
   }
+  if (card.number <= 10) {
+    return ROMAN_MINOR[card.number] ?? String(card.number);
+  }
+  const courtLabels: Record<number, { ru: string; uk: string }> = {
+    11: { ru: 'ПАЖ', uk: 'ПАЖ' },
+    12: { ru: 'РЫЦАРЬ', uk: 'ЛИЦАР' },
+    13: { ru: 'КОРОЛЕВА', uk: 'КОРОЛЕВА' },
+    14: { ru: 'КОРОЛЬ', uk: 'КОРОЛЬ' },
+  };
+  return courtLabels[card.number]?.[locale] ?? ROMAN_MINOR[card.number];
 }
 
 export const TarotCardArt: React.FC<TarotCardArtProps> = ({
@@ -117,17 +59,14 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   className = '',
 }) => {
   const [backImgFailed, setBackImgFailed] = useState(false);
+  const uid = useId().replace(/:/g, '');
 
   const sizeClasses = {
-    sm: 'w-28 aspect-[2/3]',
-    md: 'w-40 aspect-[2/3]',
-    lg: 'w-52 sm:w-56 aspect-[2/3]',
+    sm: 'w-32 aspect-[2/3]',
+    md: 'w-44 aspect-[2/3]',
+    lg: 'w-56 sm:w-60 aspect-[2/3]',
+    fluid: 'w-full aspect-[2/3]',
   }[size];
-
-  const rankBadge =
-    card.arcanaType === 'major'
-      ? card.romanNumeral ?? String(card.number)
-      : String(card.number);
 
   const Wrapper = onClick ? 'button' : 'div';
 
@@ -136,8 +75,10 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
       <Wrapper
         type={onClick ? 'button' : undefined}
         onClick={onClick}
-        className={`relative overflow-hidden rounded-xl border border-[#D2B982]/40 bg-[#171923] shadow-lg transition-transform duration-200 ${
-          onClick ? 'cursor-pointer hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-[#D2B982]' : ''
+        className={`relative overflow-hidden rounded-xl border border-[#D2B982]/55 bg-[#12141E] shadow-xl transition-transform duration-200 ${
+          onClick
+            ? 'cursor-pointer hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-[#D2B982]'
+            : ''
         } ${sizeClasses} ${className}`}
       >
         {!backImgFailed ? (
@@ -149,7 +90,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
             className="h-full w-full object-cover"
           />
         ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#222438] to-[#171923] p-3">
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#222438] to-[#12141E] p-3">
             <div className="flex h-full w-full items-center justify-center rounded-lg border border-[#D2B982]/50">
               <div className="h-10 w-10 rotate-45 border border-[#D2B982]/70" />
             </div>
@@ -159,54 +100,160 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
     );
   }
 
+  const topLabel = getTopLabel(card, locale);
+  const gradientId = `goldGlow-${uid}`;
+  const cardBgId = `cardBg-${uid}`;
+
   return (
     <Wrapper
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[#D2B982]/45 bg-gradient-to-b from-[#222438] via-[#1C1E2E] to-[#171923] p-2.5 text-center shadow-lg transition-transform duration-200 ${
-        onClick ? 'cursor-pointer hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-[#D2B982]' : ''
+      className={`group relative flex flex-col overflow-hidden rounded-xl border border-[#D2B982]/60 bg-[#12141E] p-1.5 shadow-xl transition-transform duration-200 ${
+        onClick
+          ? 'cursor-pointer hover:-translate-y-1 hover:border-[#E5CFA0] focus-visible:outline-2 focus-visible:outline-[#D2B982]'
+          : ''
       } ${sizeClasses} ${className}`}
     >
       <div
-        className={`flex h-full w-full flex-col items-center justify-between rounded-lg border border-[#D2B982]/25 px-2 py-2.5 ${
+        className={`relative flex h-full w-full flex-col overflow-hidden rounded-lg border border-[#D2B982]/35 bg-[#171923] ${
           orientation === 'reversed' ? 'rotate-180' : ''
         }`}
       >
-        <span className="font-display text-xs tracking-widest text-[#D2B982] tabular-nums">
-          {rankBadge}
-        </span>
-
+        {/* Full illustrated engraved tarot canvas */}
         <svg
-          viewBox="0 0 140 170"
-          className="w-full flex-1"
-          aria-hidden="true"
+          viewBox="0 0 200 300"
+          className="h-full w-full"
+          role="img"
+          aria-label={card.name[locale]}
         >
-          <rect
-            x="10"
-            y="8"
-            width="120"
-            height="154"
-            rx="6"
-            stroke="#77718D"
-            strokeOpacity="0.3"
-            strokeWidth="1"
-            fill="none"
-          />
-          <circle
-            cx="70"
-            cy="94"
-            r="42"
-            stroke="#D2B982"
-            strokeOpacity="0.18"
-            strokeWidth="1"
-            fill="none"
-          />
-          <SuitOrArcanaEmblem card={card} />
-        </svg>
+          <defs>
+            <radialGradient id={cardBgId} cx="50%" cy="42%" r="65%">
+              <stop offset="0%" stopColor="#262942" />
+              <stop offset="62%" stopColor="#191B2C" />
+              <stop offset="100%" stopColor="#12141E" />
+            </radialGradient>
+            <radialGradient id={gradientId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#E5CFA0" stopOpacity="0.45" />
+              <stop offset="65%" stopColor="#D2B982" stopOpacity="0.14" />
+              <stop offset="100%" stopColor="#D2B982" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id={`goldStroke-${uid}`} x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#E5CFA0" />
+              <stop offset="50%" stopColor="#D2B982" />
+              <stop offset="100%" stopColor="#A68B55" />
+            </linearGradient>
+          </defs>
 
-        <span className="font-display line-clamp-2 text-xs leading-tight font-semibold text-[#F5F1F5] sm:text-sm">
-          {card.name[locale]}
-        </span>
+          {/* Deep midnight field */}
+          <rect x="0" y="0" width="200" height="300" fill={`url(#${cardBgId})`} />
+
+          {/* Subtle celestial stars in background */}
+          <g fill="#E5CFA0" fillOpacity="0.45">
+            <circle cx="34" cy="48" r="0.9" />
+            <circle cx="166" cy="52" r="0.9" />
+            <circle cx="28" cy="140" r="0.8" />
+            <circle cx="172" cy="136" r="0.8" />
+            <circle cx="38" cy="226" r="0.9" />
+            <circle cx="162" cy="224" r="0.9" />
+          </g>
+
+          {/* Outer gilded border & arched sanctuary frame */}
+          <rect
+            x="6"
+            y="6"
+            width="188"
+            height="288"
+            rx="6"
+            fill="none"
+            stroke={`url(#goldStroke-${uid})`}
+            strokeWidth="1.2"
+            strokeOpacity="0.7"
+          />
+          <path
+            d="M14 252 V46 Q100 12 186 46 V252 Z"
+            fill="none"
+            stroke="#D2B982"
+            strokeWidth="1"
+            strokeOpacity="0.45"
+          />
+
+          {/* Corner filigree ornaments */}
+          <g stroke="#D2B982" strokeWidth="1" strokeOpacity="0.6" fill="none">
+            <path d="M10 22 L10 10 L22 10" />
+            <path d="M178 10 L190 10 L190 22" />
+            <path d="M10 278 L10 290 L22 290" />
+            <path d="M178 290 L190 290 L190 278" />
+          </g>
+
+          {/* Top Roman numeral / Rank cartouche */}
+          <rect
+            x="64"
+            y="13"
+            width="72"
+            height="18"
+            rx="9"
+            fill="#141622"
+            stroke="#D2B982"
+            strokeOpacity="0.65"
+            strokeWidth="0.9"
+          />
+          <text
+            x="100"
+            y="25.5"
+            textAnchor="middle"
+            fill="#E5CFA0"
+            fontSize="9.5"
+            fontWeight="600"
+            letterSpacing="1.6"
+            fontFamily="Cormorant Garamond, Georgia, serif"
+          >
+            {topLabel}
+          </text>
+
+          {/* Central Artwork */}
+          <g transform="translate(0, 12)">
+            {card.arcanaType === 'major' ? (
+              <MajorArcanaArt number={card.number} />
+            ) : (
+              <MinorArcanaArt suit={card.suit ?? 'wands'} number={card.number} />
+            )}
+          </g>
+
+          {/* Bottom Nameplate Cartouche */}
+          <rect
+            x="14"
+            y="256"
+            width="172"
+            height="32"
+            rx="3"
+            fill="#141622"
+            fillOpacity="0.95"
+            stroke="#D2B982"
+            strokeOpacity="0.7"
+            strokeWidth="1"
+          />
+          <line
+            x1="20"
+            y1="260"
+            x2="180"
+            y2="260"
+            stroke="#D2B982"
+            strokeOpacity="0.25"
+            strokeWidth="0.7"
+          />
+          <text
+            x="100"
+            y="276"
+            textAnchor="middle"
+            fill="#F5F1F5"
+            fontSize={card.name[locale].length > 16 ? '10.5' : '12.5'}
+            fontWeight="600"
+            letterSpacing="0.5"
+            fontFamily="Cormorant Garamond, Georgia, serif"
+          >
+            {card.name[locale]}
+          </text>
+        </svg>
       </div>
     </Wrapper>
   );
