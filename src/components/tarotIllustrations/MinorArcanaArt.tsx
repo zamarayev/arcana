@@ -203,6 +203,87 @@ function CourtScene({ suit, rank }: { suit: TarotSuit; rank: number }) {
     );
   }
 
+  // Bespoke 1909 RWS scene for Queen of Pentacles
+  if (suit === 'pentacles' && rank === 13) {
+    return (
+      <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
+        {/* Warm golden sky & distant hills */}
+        <rect x="0" y="0" width="200" height="240" fill="url(#rwsSkyYellow)" stroke="none" />
+        <path d="M0 132 L46 112 L94 128 L152 108 L200 124 V166 H0 Z" fill="#8C9EBA" strokeWidth="1" />
+        {/* Lush meadow & winding stream */}
+        <path d="M0 156 Q90 142 200 156 V240 H0 Z" fill="url(#rwsMeadow)" strokeWidth="1.2" />
+        <path d="M12 162 C24 176, 8 196, 26 238 L44 238 C28 196, 40 176, 26 160 Z" fill="#5D98C4" strokeWidth="1" />
+        {/* Arching rose bower */}
+        <path
+          d="M26 174 C14 94, 42 26, 102 22 C164 18, 190 88, 182 174"
+          fill="none"
+          stroke="#4A7738"
+          strokeWidth="12"
+        />
+        <path
+          d="M26 174 C14 94, 42 26, 102 22 C164 18, 190 88, 182 174"
+          fill="none"
+          stroke="#6A9D4C"
+          strokeWidth="6"
+        />
+        {[
+          [32, 118], [46, 72], [74, 38], [108, 28], [142, 42], [166, 78], [174, 122],
+        ].map(([rx, ry], idx) => (
+          <g key={idx} transform={`translate(${rx}, ${ry})`}>
+            <circle cx="0" cy="0" r="6.5" fill="#C93B2B" strokeWidth="1" />
+            <circle cx="-1" cy="-1" r="2.6" fill="#E86655" strokeWidth="0.7" />
+          </g>
+        ))}
+
+        {/* Carved stone throne with ram-head armrests */}
+        <rect x="64" y="186" width="96" height="22" rx="2" fill="url(#rwsStone)" strokeWidth="1.4" />
+        <path d="M62 72 H134 V186 H62 Z" fill="url(#rwsStone)" strokeWidth="1.5" />
+        <path d="M68 78 H128 V180 H68 Z" fill="#AFA696" strokeWidth="0.9" />
+        {/* Carved fruit & cherub motif on throne back */}
+        <circle cx="78" cy="96" r="5" fill="#D49B38" strokeWidth="0.9" />
+        <circle cx="120" cy="96" r="5" fill="#D49B38" strokeWidth="0.9" />
+        {/* Throne armrest + ram horn scroll */}
+        <path d="M112 134 H154 V186 H118 Z" fill="#C2B8A6" strokeWidth="1.3" />
+        <circle cx="146" cy="144" r="9" fill="#B5AB99" strokeWidth="1.2" />
+        <path d="M142 144 C144 138, 152 140, 150 147 C148 151, 142 149, 144 145" fill="none" strokeWidth="1.1" />
+
+        {/* Queen in red gown, white veil, green cloak, golden crown */}
+        <path d="M74 186 C76 144, 82 108, 92 98 H118 C126 112, 134 152, 138 186 Z" fill="url(#rwsRobeRed)" strokeWidth="1.4" />
+        {/* Flowing green mantle */}
+        <path d="M70 186 C68 144, 78 106, 94 98 L108 102 C96 124, 94 158, 92 186 Z" fill="#437338" strokeWidth="1.3" />
+        <path d="M98 184 C112 164, 128 164, 146 186 H94 Z" fill="#437338" strokeWidth="1.2" />
+        {/* White veil & face */}
+        <path d="M90 74 C86 88, 86 100, 96 104 L112 96 C112 82, 104 72, 90 74 Z" fill="#F6F1E2" strokeWidth="1.1" />
+        <path d="M96 76 C106 76, 112 82, 112 90 C112 96, 106 99, 100 98 C96 96, 95 84, 96 76 Z" fill="#F0C6A2" strokeWidth="1.1" />
+        <circle cx="107" cy="85" r="0.8" fill={INK} stroke="none" />
+        <path d="M108 91 Q110 92 111 91" fill="none" strokeWidth="0.8" />
+        {/* Golden crown */}
+        <path d="M92 75 L94 64 L100 70 L106 63 L112 75 Z" fill="#E8BA46" strokeWidth="1.1" />
+
+        {/* Hands cradling large golden pentacle */}
+        <path d="M104 114 C110 124, 116 132, 126 134" fill="none" stroke="#F0C6A2" strokeWidth="5" />
+        <path d="M104 114 C110 124, 116 132, 126 134" fill="none" strokeWidth="1.1" />
+        <SuitEmblem suit="pentacles" x={136} y={128} scale={1.38} />
+        <ellipse cx="129" cy="134" rx="4.5" ry="3" fill="#F0C6A2" strokeWidth="1" />
+
+        {/* Leaping brown rabbit & meadow wildflowers */}
+        <g transform="translate(160, 212)">
+          <ellipse cx="0" cy="0" rx="9" ry="5.5" transform="rotate(-14)" fill="#A8794B" strokeWidth="1.1" />
+          <circle cx="7" cy="-5" r="4" fill="#A8794B" strokeWidth="1.1" />
+          <ellipse cx="6" cy="-11" rx="1.6" ry="4.5" transform="rotate(-18 6 -11)" fill="#A8794B" strokeWidth="0.9" />
+          <ellipse cx="9" cy="-10" rx="1.5" ry="4.2" transform="rotate(8 9 -10)" fill="#A8794B" strokeWidth="0.9" />
+          <circle cx="-9" cy="2" r="2.2" fill="#F4EFE2" strokeWidth="0.8" />
+          <circle cx="8.5" cy="-5.5" r="0.6" fill={INK} stroke="none" />
+        </g>
+        {[
+          [56, 214], [82, 222], [116, 218], [140, 226],
+        ].map(([fx, fy], idx) => (
+          <circle key={idx} cx={fx} cy={fy} r="2.4" fill={idx % 2 === 0 ? '#F8DC68' : '#E86655'} strokeWidth="0.7" />
+        ))}
+      </g>
+    );
+  }
+
   // Queen (13) or King (14) enthroned
   const isKing = rank === 14;
   return (
