@@ -11,51 +11,40 @@ ARCANA проектируется как:
 - Переносимая архитектура без жёсткой зависимости от одного поставщика.
 - Бесплатный MVP без обязательных платных сервисов.
 
-## 2. Предварительный технологический стек
+## 2. Технологический стек
 
-Frontend:
+### Используется сейчас
 
-- React.
+Frontend и UI (подтверждено `package.json` и кодом):
+
+- React 19 (`react`, `react-dom`).
 - TypeScript.
-- Vite.
-- vite-plugin-pwa / Workbox.
-- i18next / react-i18next.
+- Vite и `@vitejs/plugin-react`.
+- Tailwind CSS 4 (`tailwindcss`, `@tailwindcss/vite`).
+- `lucide-react`.
+- Типизированный словарь переводов RU/UK (`src/i18n/translations.ts`, `UI_COPY`; см. `docs/DECISIONS.md` D-001, D-002).
 
-Локальное хранение:
+Локальное хранение и PWA:
 
-- IndexedDB.
-- Dexie.js.
-- Service Worker.
-- Cache Storage.
-
-Backend-кандидат:
-
-- Supabase.
-- PostgreSQL.
-- Supabase Auth.
-- Supabase Storage.
-- Row Level Security.
-- Supabase Edge Functions.
-
-Хостинг frontend-кандидат:
-
-- Cloudflare Pages.
+- IndexedDB через самописную обёртку с резервным `localStorage` (`src/infrastructure/storage.ts`; см. D-001).
+- Ручной Service Worker (`public/sw.js`) + Cache Storage (`arcana-shell-v2`).
+- Web App Manifest (`public/manifest.webmanifest`, на текущий момент с одной SVG-иконкой).
 
 Тестирование:
 
-- Vitest.
-- Playwright.
+- Vitest (`src/domain/*.test.ts`).
 
-Поиск:
+### Отложено / не принято
 
-- PostgreSQL Full Text Search.
+- `Dexie.js` (отложено в рамках MVP — D-001).
+- `i18next / react-i18next` (отложено в рамках MVP — D-001).
+- `vite-plugin-pwa / Workbox` (отложено в рамках MVP — D-001).
+- `Supabase` (PostgreSQL, Auth, Storage, Row Level Security, Edge Functions, Studio) и `PostgreSQL Full Text Search` (не начаты, решение по включению в MVP открыто — D-003).
+- `Cloudflare Pages` (хостинг frontend — отложено).
+- `Playwright` (E2E-тестирование — не подключён).
+- Собственная админка (не реализована, отложена).
 
-Администрирование:
-
-- На раннем этапе Supabase Studio.
-- Собственная админка — позднее, если появится реальная необходимость.
-
-Стек предварительный. До реализации проверить актуальные версии, совместимость и бесплатные лимиты. Не подключать платные функции без согласования.
+Перед подключением любых отложенных сервисов проверять актуальные версии, совместимость и бесплатные лимиты. Не подключать платные функции без согласования.
 
 ## 3. Слои приложения
 
@@ -205,9 +194,17 @@ IndexedDB, Supabase, PostgreSQL, Storage, сеть, кеширование, вн
 
 ## 9. Offline-first
 
-### IndexedDB / Dexie.js
+### IndexedDB (самописная обёртка; `Dexie.js` отложен — D-001)
 
-Хранить:
+Фактическая реализация в `src/infrastructure/storage.ts` использует нативный `window.indexedDB` (БД `arcana_local_db`, версия 1) с тремя объектами-хранилищами (`objectStore`):
+
+- `readings` — завершённые расклады (снимки методик и карт, заметки, теги, избранное), включая мягко удалённые записи с полем `deletedAt` (tombstone).
+- `settings` — локальные настройки пользователя (`UserSettings` под ключом `user_settings`).
+- `sync_queue` — локальная очередь операций синхронизации (`SyncOperation`).
+
+При недоступности IndexedDB используется резервное хранилище `window.localStorage` (ключ `arcana_fallback_state_v1`). Отдельные черновики незавершённых раскладов и метаданные последней серверной синхронизации на текущем этапе не реализованы.
+
+Проектный ориентир того, что должно храниться локально (не удалять из архитектуры):
 
 - Локальные настройки.
 - Избранное.
@@ -230,6 +227,8 @@ IndexedDB, Supabase, PostgreSQL, Storage, сеть, кеширование, вн
 
 ### Сервер
 
+**Статус:** не реализовано; решение о включении в MVP открыто (см. `docs/DECISIONS.md` D-003).
+
 Supabase/PostgreSQL — кандидат для:
 
 - Аккаунтов.
@@ -243,7 +242,9 @@ Supabase/PostgreSQL — кандидат для:
 
 ## 10. Протокол синхронизации
 
-Требования:
+**Статус:** не реализовано; решение открыто (см. `docs/DECISIONS.md` D-003). На клиенте подготовлена базовая структура (`crypto.randomUUID()`, поле `revision`, `deletedAt`-tombstone и локальный store `sync_queue` в `src/infrastructure/storage.ts`), но сетевой отправки, backoff-воркера и разрешения конфликтов нет.
+
+Проектные требования:
 
 - UUID создаётся на клиенте.
 - Каждая операция имеет уникальный идентификатор.

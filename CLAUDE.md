@@ -122,24 +122,28 @@ MVP должен быть полностью бесплатным для зап�
 
 ## 6. Технологический ориентир
 
-Предварительный стек:
+Используется сейчас (подтверждено `package.json` и кодом):
 
-- React.
-- TypeScript.
-- Vite.
-- vite-plugin-pwa / Workbox.
-- i18next / react-i18next.
-- IndexedDB + Dexie.js.
-- Service Worker + Cache Storage.
-- Supabase.
-- PostgreSQL.
-- Supabase Auth, Storage, RLS, Edge Functions.
-- Cloudflare Pages.
-- Vitest.
-- Playwright.
-- PostgreSQL Full Text Search.
+- React 19 (`react`, `react-dom`).
+- TypeScript (`^5.7.3`).
+- Vite (`vite`, `@vitejs/plugin-react`).
+- Tailwind CSS 4 (`tailwindcss`, `@tailwindcss/vite`).
+- `lucide-react` (иконки интерфейса).
+- Самописная обёртка над IndexedDB с резервным `localStorage` (`src/infrastructure/storage.ts`, см. `docs/DECISIONS.md` D-001).
+- Типизированный словарь переводов RU/UK (`src/i18n/translations.ts`, `UI_COPY`, см. D-001 и D-002).
+- Ручной Service Worker + Cache Storage (`public/sw.js`) и Web App Manifest с SVG-иконкой (`public/manifest.webmanifest`, см. D-001).
+- Vitest (`vitest`) для unit-тестов доменной логики (`src/domain/*.test.ts`).
 
-Это ориентир, а не разрешение без проверки подключать все сервисы. Проверяй актуальность, совместимость, бесплатные лимиты и ограничения перед реализацией.
+Отложено / не принято:
+
+- `Dexie.js` (отложено, не используется в MVP — D-001).
+- `i18next / react-i18next` (отложено, не используется в MVP — D-001).
+- `vite-plugin-pwa / Workbox` (отложено, не используется в MVP — D-001).
+- `Supabase` (Auth, Storage, RLS, Edge Functions), `PostgreSQL`, `PostgreSQL Full Text Search` (не начато, решение открыто — D-003).
+- `Cloudflare Pages` (не настроено, отложено).
+- `Playwright` (не подключён, E2E-тесты отсутствуют).
+
+Это ориентир, а не разрешение без проверки подключать новые сервисы. Проверяй актуальность, совместимость, бесплатные лимиты и ограничения перед реализацией.
 
 ## 7. Архитектурные правила
 
