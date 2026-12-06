@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, Clock, Compass, Home, ShoppingBag, User } from 'lucide-react';
+import { BookOpen, Clock, Compass, Home, ShoppingBag, User, Volume2, VolumeX } from 'lucide-react';
 import type { Locale } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
 
@@ -11,6 +11,8 @@ interface NavigationProps {
   onOpenDaily: () => void;
   locale: Locale;
   onToggleLocale: () => void;
+  isSoundOn: boolean;
+  onToggleSound: () => void;
   isOnline: boolean;
 }
 
@@ -20,6 +22,8 @@ export const Navigation: React.FC<NavigationProps> = ({
   onOpenDaily,
   locale,
   onToggleLocale,
+  isSoundOn,
+  onToggleSound,
   isOnline,
 }) => {
   const t = UI_COPY[locale];
@@ -67,8 +71,23 @@ export const Navigation: React.FC<NavigationProps> = ({
             })}
           </nav>
 
-          {/* Zone 3: Primary CTA on desktop, Language switch on mobile */}
-          <div className="flex shrink-0 items-center gap-3">
+          {/* Zone 3: Primary CTA on desktop, Sound toggle & Language switch */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <button
+              type="button"
+              data-sound-toggle="true"
+              onClick={onToggleSound}
+              aria-pressed={isSoundOn}
+              aria-label={isSoundOn ? t.common.soundOn : t.common.soundOff}
+              title={isSoundOn ? t.common.soundOn : t.common.soundOff}
+              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-[#D2B982] ${
+                isSoundOn
+                  ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
+                  : 'border-[#77718D]/35 bg-[#222438] text-[#C9C5D0] hover:border-[#D2B982]/60 hover:text-[#F5F1F5]'
+              }`}
+            >
+              {isSoundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
             <button
               type="button"
               onClick={onOpenDaily}

@@ -34,7 +34,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
 
   if (selectedCard) {
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div key={selectedCard.id} className="animate-view-up mx-auto max-w-3xl space-y-6">
         <button
           type="button"
           onClick={() => setSelectedCard(null)}
@@ -131,7 +131,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
   }
 
   return (
-    <div className="space-y-6">
+    <div key="catalog" className="animate-view-up space-y-6">
       <button
         type="button"
         onClick={onBack}

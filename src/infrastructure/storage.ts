@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   birthDay: 15,
   feb29Policy: 'march-1',
   allowReversedCards: true,
+  soundEnabled: false,
   syncEnabled: false,
 };
 

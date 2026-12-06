@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Download, HardDrive, Trash2, Upload } from 'lucide-react';
+import { Download, HardDrive, Trash2, Upload, Volume2, VolumeX } from 'lucide-react';
 import type { Locale, UserSettings } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
 import { Modal } from '../components/Modal';
@@ -13,6 +13,8 @@ interface ProfileViewProps {
   locale: Locale;
   settings: UserSettings;
   pendingSyncCount: number;
+  isSoundOn: boolean;
+  onToggleSound: () => void;
   onUpdateSettings: (next: UserSettings) => Promise<void>;
   onRefreshData: () => Promise<void>;
   onWipeAllData: () => Promise<void>;
@@ -22,6 +24,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   locale,
   settings,
   pendingSyncCount,
+  isSoundOn,
+  onToggleSound,
   onUpdateSettings,
   onRefreshData,
   onWipeAllData,
@@ -138,6 +142,28 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             className="h-5 w-5 accent-[#D2B982]"
           />
         </label>
+
+        <button
+          type="button"
+          data-sound-toggle="true"
+          onClick={onToggleSound}
+          aria-pressed={isSoundOn}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-4 rounded-xl border border-[#77718D]/20 bg-[#303044]/50 px-4 py-3 text-left transition-colors hover:border-[#D2B982]/50"
+        >
+          <div className="min-w-0">
+            <p className="text-sm text-[#F5F1F5]">{t.profile.ambientMusicLabel}</p>
+            <p className="mt-0.5 text-xs text-[#C9C5D0]">{t.profile.ambientMusicHint}</p>
+          </div>
+          <span
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+              isSoundOn
+                ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
+                : 'border-[#77718D]/35 bg-[#171923] text-[#C9C5D0]'
+            }`}
+          >
+            {isSoundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </span>
+        </button>
       </section>
 
       {/* Honest Local Storage & Sync Queue */}

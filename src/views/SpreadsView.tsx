@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Search, Sun } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SPREAD_CATALOG, SPREAD_CATEGORIES } from '../data/spreads';
@@ -55,9 +55,19 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   const [deckPool, setDeckPool] = useState<ShuffledDrawItem[]>([]);
   const [drawnCards, setDrawnCards] = useState<DrawnCardRecord[]>([]);
   const [savedReading, setSavedReading] = useState<ReadingRecord | null>(null);
+  const [isCompleting, setIsCompleting] = useState(false);
   const [note, setNote] = useState('');
   const [tagsInput, setTagsInput] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const completionTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (completionTimerRef.current !== null) {
+        window.clearTimeout(completionTimerRef.current);
+      }
+    };
+  }, []);
 
   const filteredSpreads = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -90,20 +100,31 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     setStage('detail');
   };
 
+  const clearCompletionTimer = () => {
+    if (completionTimerRef.current !== null) {
+      window.clearTimeout(completionTimerRef.current);
+      completionTimerRef.current = null;
+    }
+  };
+
   const beginDrawSession = () => {
     if (!activeSpread) return;
+    clearCompletionTimer();
     const pool = shuffleCards(ALL_CARDS, allowReversed && activeSpread.allowReversed);
     setDeckPool(pool);
     setDrawnCards([]);
     setSavedReading(null);
+    setIsCompleting(false);
     setNote('');
     setTagsInput('');
     setNoteSaved(false);
     setStage('draw');
   };
 
-  const finalizeReading = async (finalCards: DrawnCardRecord[]) => {
-    if (!activeSpread) return;
+  const finalizeReading = async (finalCards: DrawnCardRecord[], delayMs = 720) => {
+    if (!activeSpread || isCompleting) return;
+    clearCompletionTimer();
+    setIsCompleting(true);
     const now = new Date().toISOString();
     const record: ReadingRecord = {
       id: crypto.randomUUID(),
@@ -124,11 +145,15 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     };
     setSavedReading(record);
     await onSaveReading(record);
-    setStage('result');
+    completionTimerRef.current = window.setTimeout(() => {
+      completionTimerRef.current = null;
+      setIsCompleting(false);
+      setStage('result');
+    }, delayMs);
   };
 
   const handleDrawNextCard = async () => {
-    if (!activeSpread) return;
+    if (!activeSpread || isCompleting) return;
     const nextIdx = drawnCards.length;
     if (nextIdx >= activeSpread.positions.length) return;
     const position = activeSpread.positions[nextIdx];
@@ -160,7 +185,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   };
 
   const handleRevealAllRemaining = async () => {
-    if (!activeSpread) return;
+    if (!activeSpread || isCompleting) return;
     const nextDrawn = [...drawnCards];
     for (let idx = nextDrawn.length; idx < activeSpread.positions.length; idx += 1) {
       const position = activeSpread.positions[idx];
@@ -213,7 +238,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     ];
 
     return (
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div key="detail" className="animate-view-up mx-auto max-w-3xl space-y-6">
         <button
           type="button"
           onClick={() => setStage('catalog')}
@@ -338,11 +363,15 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   if (stage === 'draw' && activeSpread) {
     const nextPos = activeSpread.positions[drawnCards.length];
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div key="draw" className="animate-view-up mx-auto max-w-4xl space-y-6">
         <div className="flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setStage('detail')}
+            onClick={() => {
+              clearCompletionTimer();
+              setIsCompleting(false);
+              setStage('detail');
+            }}
             className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -409,15 +438,17 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
+              disabled={isCompleting}
               onClick={handleDrawNextCard}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {t.spreads.drawNextCard}
             </button>
             <button
               type="button"
+              disabled={isCompleting}
               onClick={handleRevealAllRemaining}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#77718D]/35 bg-[#303044] px-5 py-3 text-sm font-medium text-[#F5F1F5] hover:border-[#D2B982]/60"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-[#77718D]/35 bg-[#303044] px-5 py-3 text-sm font-medium text-[#F5F1F5] hover:border-[#D2B982]/60 disabled:opacity-60"
             >
               {t.spreads.revealAll}
             </button>
@@ -429,7 +460,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
 
   if (stage === 'result' && activeSpread && savedReading) {
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div key="result" className="animate-view-up mx-auto max-w-4xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
             type="button"
@@ -566,7 +597,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   ];
 
   return (
-    <div className="space-y-8">
+    <div key="catalog" className="animate-view-up space-y-8">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <h1 className="font-display text-3xl font-semibold text-[#F5F1F5] sm:text-4xl">

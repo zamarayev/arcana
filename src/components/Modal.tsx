@@ -22,14 +22,14 @@ export const Modal: React.FC<ModalProps> = ({ open, title, onClose, children }) 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="arcana-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-[#77718D]/30 bg-[#222438] p-6 text-[#F5F1F5] shadow-2xl"
+        className="animate-modal-pop w-full max-w-md rounded-2xl border border-[#77718D]/30 bg-[#222438] p-6 text-[#F5F1F5] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">

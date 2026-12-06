@@ -26,6 +26,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
 }) => {
   const t = UI_COPY[locale];
   const [activeReading, setActiveReading] = useState<ReadingRecord | undefined>(todayReading);
+  const [justDrawnId, setJustDrawnId] = useState<string | null>(null);
   const [note, setNote] = useState(todayReading?.note ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
 
@@ -60,6 +61,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
       revision: 1,
       syncStatus: syncEnabled ? 'pending' : 'local-only',
     };
+    setJustDrawnId(record.id);
     setActiveReading(record);
     setNote('');
     setNoteSaved(false);
@@ -137,7 +139,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
         <p className="mt-2 text-sm leading-relaxed text-[#C9C5D0]">{t.daily.subtitle}</p>
 
         {!activeReading || !card || !drawnCardRecord ? (
-          <div className="mt-8 flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/20 bg-[#171923]/60 p-8 text-center">
+          <div className="animate-view-up mt-8 flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/20 bg-[#171923]/60 p-8 text-center">
             <TarotCardArt card={ALL_CARDS[0]} locale={locale} faceDown size="lg" onClick={handleDrawDaily} />
             <p className="max-w-md text-sm text-[#C9C5D0]">{DAILY_READING_CONFIG.instruction[locale]}</p>
             <button
@@ -149,12 +151,14 @@ export const DailyView: React.FC<DailyViewProps> = ({
             </button>
           </div>
         ) : (
-          <div className="mt-8 space-y-6">
+          <div key={activeReading.id} className="animate-view-up mt-8 space-y-6">
             <div className="flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/20 bg-[#171923]/60 p-6 sm:flex-row sm:items-start">
               <TarotCardArt
+                key={activeReading.id}
                 card={card}
                 locale={locale}
                 orientation={drawnCardRecord.orientation}
+                revealOnMount={justDrawnId === activeReading.id}
                 size="lg"
                 className="shrink-0"
               />

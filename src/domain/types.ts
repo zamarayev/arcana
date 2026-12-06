@@ -180,6 +180,7 @@ export interface UserSettings {
   birthDay?: number;
   feb29Policy: Feb29Policy;
   allowReversedCards: boolean;
+  soundEnabled?: boolean;
   syncEnabled: boolean;
   lastSyncedAt?: string;
 }

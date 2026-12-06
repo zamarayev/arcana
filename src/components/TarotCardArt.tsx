@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { CardOrientation, Locale, TarotCard } from '../domain/types';
 import { CARD_ART_MAP, CARD_ART_SCALE, MEDIA_ASSETS } from '../data/media';
 import { MajorArcanaArt } from './tarotIllustrations/MajorArcanaArt';
@@ -9,6 +9,7 @@ interface TarotCardArtProps {
   locale: Locale;
   orientation?: CardOrientation;
   faceDown?: boolean;
+  revealOnMount?: boolean;
   size?: 'sm' | 'md' | 'lg' | 'fluid';
   onClick?: () => void;
   className?: string;
@@ -54,12 +55,44 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   locale,
   orientation = 'upright',
   faceDown = false,
+  revealOnMount = false,
   size = 'md',
   onClick,
   className = '',
 }) => {
   const [backImgFailed, setBackImgFailed] = useState(false);
   const [frontImgFailed, setFrontImgFailed] = useState(false);
+  const [mountShowingBack, setMountShowingBack] = useState(revealOnMount && !faceDown);
+  const [justRevealed, setJustRevealed] = useState(revealOnMount && !faceDown);
+  const prevFaceDownRef = useRef(faceDown);
+
+  useEffect(() => {
+    if (!revealOnMount || faceDown) return;
+    setMountShowingBack(true);
+    setJustRevealed(true);
+    let innerFrame = 0;
+    const outerFrame = requestAnimationFrame(() => {
+      innerFrame = requestAnimationFrame(() => {
+        setMountShowingBack(false);
+      });
+    });
+    const glowTimer = window.setTimeout(() => setJustRevealed(false), 950);
+    return () => {
+      cancelAnimationFrame(outerFrame);
+      cancelAnimationFrame(innerFrame);
+      window.clearTimeout(glowTimer);
+    };
+  }, [revealOnMount, faceDown, card.id]);
+
+  useEffect(() => {
+    if (prevFaceDownRef.current && !faceDown) {
+      setJustRevealed(true);
+      const glowTimer = window.setTimeout(() => setJustRevealed(false), 950);
+      prevFaceDownRef.current = faceDown;
+      return () => window.clearTimeout(glowTimer);
+    }
+    prevFaceDownRef.current = faceDown;
+  }, [faceDown]);
 
   const sizeClasses = {
     sm: 'w-32 aspect-[2/3]',
@@ -69,36 +102,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   }[size];
 
   const Wrapper = onClick ? 'button' : 'div';
-
-  if (faceDown) {
-    return (
-      <Wrapper
-        type={onClick ? 'button' : undefined}
-        onClick={onClick}
-        className={`relative overflow-hidden rounded-xl border border-[#D2B982]/55 bg-[#12141E] shadow-xl transition-transform duration-200 ${
-          onClick
-            ? 'cursor-pointer hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-[#D2B982]'
-            : ''
-        } ${sizeClasses} ${className}`}
-      >
-        {!backImgFailed ? (
-          <img
-            src={CARD_BACK_URL}
-            alt="ARCANA Tarot Card Back"
-            referrerPolicy="no-referrer"
-            onError={() => setBackImgFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#222438] to-[#12141E] p-3">
-            <div className="flex h-full w-full items-center justify-center rounded-lg border border-[#D2B982]/50">
-              <div className="h-10 w-10 rotate-45 border border-[#D2B982]/70" />
-            </div>
-          </div>
-        )}
-      </Wrapper>
-    );
-  }
+  const showBack = faceDown || mountShowingBack;
 
   const topLabel = getTopLabel(card, locale);
   const titleText = card.name[locale];
@@ -130,19 +134,28 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
     <Wrapper
       type={onClick ? 'button' : undefined}
       onClick={onClick}
-      className={`group relative flex flex-col overflow-hidden rounded-xl border border-[#C6A768] bg-gradient-to-b from-[#F0E5CA] via-[#EADAB5] to-[#DFCB9D] shadow-xl transition-transform duration-200 ${
-        isCompact ? 'p-1.5' : isFluid ? 'p-1.5 sm:p-2' : 'p-2'
-      } ${
+      className={`perspective-1000 group relative block rounded-xl transition-transform duration-300 ease-out ${
         onClick
-          ? 'cursor-pointer hover:-translate-y-1 hover:border-[#E5CFA0] focus-visible:outline-2 focus-visible:outline-[#D2B982]'
+          ? 'cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#D2B982]'
           : ''
       } ${sizeClasses} ${className}`}
     >
       <div
-        className={`flex h-full w-full flex-col overflow-hidden border-[1.5px] border-[#1B1817] bg-[#F5EBD0] ${
-          orientation === 'reversed' ? 'rotate-180' : ''
-        }`}
+        className={`preserve-3d relative h-full w-full rounded-xl transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          showBack ? 'rotate-y-180' : 'rotate-y-0'
+        } ${justRevealed ? 'animate-card-reveal-glow' : ''}`}
       >
+        {/* Front Face */}
+        <div
+          className={`backface-hidden absolute inset-0 flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#C6A768] bg-gradient-to-b from-[#F0E5CA] via-[#EADAB5] to-[#DFCB9D] shadow-xl transition-colors duration-200 ${
+            isCompact ? 'p-1.5' : isFluid ? 'p-1.5 sm:p-2' : 'p-2'
+          } ${onClick ? 'group-hover:border-[#E5CFA0]' : ''}`}
+        >
+          <div
+            className={`flex h-full w-full flex-col overflow-hidden border-[1.5px] border-[#1B1817] bg-[#F5EBD0] ${
+              orientation === 'reversed' ? 'rotate-180' : ''
+            }`}
+          >
         {/* Classic Rider-Waite-Smith top numeral bar */}
         <div className="border-b border-[#1B1817] bg-[#EFE3C5] py-0.5 text-center">
           <span className="font-display block text-[10px] leading-tight font-bold tracking-[0.18em] text-[#1B1817]">
@@ -225,6 +238,31 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
           <span className={`font-display block font-bold text-[#1B1817] uppercase ${getTitleClassName()}`}>
             {titleText}
           </span>
+        </div>
+        </div>
+        </div>
+
+        {/* Back Face */}
+        <div
+          className={`backface-hidden rotate-y-180 absolute inset-0 overflow-hidden rounded-xl border border-[#D2B982]/55 bg-[#12141E] shadow-xl ${
+            onClick ? 'group-hover:border-[#D2B982]' : ''
+          }`}
+        >
+          {!backImgFailed ? (
+            <img
+              src={CARD_BACK_URL}
+              alt="ARCANA Tarot Card Back"
+              referrerPolicy="no-referrer"
+              onError={() => setBackImgFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <div className="flex h-full w-full items-center justify-center bg-gradient-to-b from-[#222438] to-[#12141E] p-3">
+              <div className="flex h-full w-full items-center justify-center rounded-lg border border-[#D2B982]/50">
+                <div className="h-10 w-10 rotate-45 border border-[#D2B982]/70" />
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </Wrapper>

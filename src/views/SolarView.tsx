@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SOLAR_METHOD_CONFIG } from '../data/spreads';
@@ -38,9 +38,20 @@ export const SolarView: React.FC<SolarViewProps> = ({
   const [deckPool, setDeckPool] = useState<ShuffledDrawItem[]>([]);
   const [drawnCards, setDrawnCards] = useState<DrawnCardRecord[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
+  const [justDrawnPositionId, setJustDrawnPositionId] = useState<string | null>(null);
+  const [isCompleting, setIsCompleting] = useState(false);
   const [savedRecord, setSavedRecord] = useState<ReadingRecord | null>(null);
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
+  const completionTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (completionTimerRef.current !== null) {
+        window.clearTimeout(completionTimerRef.current);
+      }
+    };
+  }, []);
 
   const maxDayForMonth = daysInMonth(2024, birthMonth); // Allow 29 for Feb
   const effectiveDay = Math.min(birthDay, maxDayForMonth);
@@ -71,7 +82,15 @@ export const SolarView: React.FC<SolarViewProps> = ({
     return [central, ...monthly];
   }, [solarCycle, locale]);
 
+  const clearCompletionTimer = () => {
+    if (completionTimerRef.current !== null) {
+      window.clearTimeout(completionTimerRef.current);
+      completionTimerRef.current = null;
+    }
+  };
+
   const handleStartSolar = async () => {
+    clearCompletionTimer();
     await onUpdateSettings({
       ...settings,
       birthMonth,
@@ -85,13 +104,18 @@ export const SolarView: React.FC<SolarViewProps> = ({
     setDeckPool(pool);
     setDrawnCards([]);
     setSelectedIndex(0);
+    setJustDrawnPositionId(null);
+    setIsCompleting(false);
     setSavedRecord(null);
     setNote('');
     setNoteSaved(false);
     setStage('draw');
   };
 
-  const finalizeSolar = async (cardsList: DrawnCardRecord[]) => {
+  const finalizeSolar = async (cardsList: DrawnCardRecord[], delayMs = 720) => {
+    if (isCompleting) return;
+    clearCompletionTimer();
+    setIsCompleting(true);
     const now = new Date().toISOString();
     const record: ReadingRecord = {
       id: crypto.randomUUID(),
@@ -112,10 +136,15 @@ export const SolarView: React.FC<SolarViewProps> = ({
     };
     setSavedRecord(record);
     await onSaveReading(record);
-    setStage('result');
+    completionTimerRef.current = window.setTimeout(() => {
+      completionTimerRef.current = null;
+      setIsCompleting(false);
+      setStage('result');
+    }, delayMs);
   };
 
   const drawNextSolarCard = async () => {
+    if (isCompleting) return;
     const idx = drawnCards.length;
     if (idx >= allSolarPositions.length) return;
     const { position, dateRangeLabel } = allSolarPositions[idx];
@@ -136,6 +165,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
     };
 
     const next = [...drawnCards, entry];
+    setJustDrawnPositionId(entry.positionId);
     setDrawnCards(next);
     setSelectedIndex(idx);
     if (next.length === allSolarPositions.length) {
@@ -144,6 +174,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
   };
 
   const revealRemainingSolar = async () => {
+    if (isCompleting) return;
     const next = [...drawnCards];
     for (let idx = next.length; idx < allSolarPositions.length; idx += 1) {
       const { position, dateRangeLabel } = allSolarPositions[idx];
@@ -162,6 +193,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
         dateRangeLabel,
       });
     }
+    setJustDrawnPositionId(next[0]?.positionId ?? null);
     setDrawnCards(next);
     setSelectedIndex(0);
     await finalizeSolar(next);
@@ -197,7 +229,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
       </button>
 
       {stage === 'setup' && (
-        <div className="space-y-6 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6 sm:p-8">
+        <div key="setup" className="animate-view-up space-y-6 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6 sm:p-8">
           <div className="grid grid-cols-1 items-center gap-6 md:grid-cols-12">
             <div className="space-y-3 md:col-span-8">
               <p className="text-xs font-medium text-[#D2B982]">
@@ -337,7 +369,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
       )}
 
       {(stage === 'draw' || stage === 'result') && (
-        <div className="space-y-6 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6 sm:p-8">
+        <div key="solar-board" className="animate-view-up space-y-6 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6 sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-[#D2B982] tabular-nums">
@@ -357,15 +389,17 @@ export const SolarView: React.FC<SolarViewProps> = ({
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
+                disabled={isCompleting}
                 onClick={drawNextSolarCard}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#D2B982] px-5 py-2.5 text-sm font-semibold text-[#171923]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#D2B982] px-5 py-2.5 text-sm font-semibold text-[#171923] transition-opacity disabled:opacity-60"
               >
                 {t.solar.drawRemaining} ({drawnCards.length + 1}/13)
               </button>
               <button
                 type="button"
+                disabled={isCompleting}
                 onClick={revealRemainingSolar}
-                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#77718D]/35 bg-[#303044] px-4 py-2.5 text-sm font-medium text-[#F5F1F5]"
+                className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#77718D]/35 bg-[#303044] px-4 py-2.5 text-sm font-medium text-[#F5F1F5] transition-opacity disabled:opacity-60"
               >
                 {t.solar.revealSolarAll}
               </button>
@@ -408,11 +442,16 @@ export const SolarView: React.FC<SolarViewProps> = ({
 
           {/* Focused card detail */}
           {activeDrawn && activeCard ? (
-            <div className="flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/25 bg-[#171923]/70 p-6 sm:flex-row sm:items-start">
+            <div
+              key={activeDrawn.positionId}
+              className="animate-view-up flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/25 bg-[#171923]/70 p-6 sm:flex-row sm:items-start"
+            >
               <TarotCardArt
+                key={activeDrawn.positionId}
                 card={activeCard}
                 locale={locale}
                 orientation={activeDrawn.orientation}
+                revealOnMount={justDrawnPositionId === activeDrawn.positionId}
                 size="md"
                 className="shrink-0"
               />
