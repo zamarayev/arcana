@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Compass, Sparkles, Sun } from 'lucide-react';
 import type { Locale, ReadingRecord } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
@@ -35,7 +35,37 @@ export const HomeView: React.FC<HomeViewProps> = ({
 }) => {
   const t = UI_COPY[locale];
   const [heroError, setHeroError] = useState(false);
+  const dailyOpenTimerRef = useRef<number | null>(null);
   const recentReadings = readings.slice(0, 3);
+
+  useEffect(() => {
+    return () => {
+      if (dailyOpenTimerRef.current !== null) {
+        window.clearTimeout(dailyOpenTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDailyCardClick = () => {
+    if (dailyOpenTimerRef.current !== null) {
+      window.clearTimeout(dailyOpenTimerRef.current);
+      dailyOpenTimerRef.current = null;
+    }
+
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReducedMotion) {
+      onOpenDaily();
+      return;
+    }
+
+    dailyOpenTimerRef.current = window.setTimeout(() => {
+      dailyOpenTimerRef.current = null;
+      onOpenDaily();
+    }, 550);
+  };
 
   const greetingHeading = displayName.trim()
     ? `${displayName.trim()} — ${t.home.greeting.toLowerCase()}`
@@ -107,7 +137,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 locale={locale}
                 orientation={todayDailyReading.cards[0].orientation}
                 size="sm"
-                onClick={onOpenDaily}
+                onClick={handleDailyCardClick}
               />
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-xs text-[#C9C5D0]">{t.home.dailyDoneToday}</p>

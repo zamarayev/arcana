@@ -3,7 +3,6 @@ import type { CardOrientation, Locale, TarotCard } from '../domain/types';
 import { CARD_ART_MAP, CARD_ART_SCALE, MEDIA_ASSETS } from '../data/media';
 import { MajorArcanaArt } from './tarotIllustrations/MajorArcanaArt';
 import { MinorArcanaArt } from './tarotIllustrations/MinorArcanaArt';
-import { TarotCardMotionOverlay } from './TarotCardMotionOverlay';
 
 interface TarotCardArtProps {
   card: TarotCard;
@@ -11,7 +10,8 @@ interface TarotCardArtProps {
   orientation?: CardOrientation;
   faceDown?: boolean;
   revealOnMount?: boolean;
-  size?: 'sm' | 'md' | 'lg' | 'fluid';
+  size?: 'sm' | 'md' | 'lg' | 'xl' | 'fluid';
+  shineTrigger?: number;
   onClick?: () => void;
   className?: string;
 }
@@ -51,6 +51,20 @@ function getTopLabel(card: TarotCard, locale: Locale): string {
   return courtLabels[card.number]?.[locale] ?? ROMAN_MINOR[card.number];
 }
 
+const ClickGoldWaveOverlay: React.FC<{ burstId: number }> = ({ burstId }) => (
+  <div
+    key={burstId}
+    aria-hidden="true"
+    className="pointer-events-none absolute inset-0 z-20 overflow-hidden rounded-xl"
+  >
+    <div className="animate-card-gold-wave absolute -inset-y-4 -left-1/3 w-[72%] bg-gradient-to-r from-transparent via-[#F6C856]/80 to-transparent">
+      <div className="absolute inset-y-0 left-[20%] w-[60%] bg-gradient-to-r from-transparent via-[#FFF6CC]/95 to-transparent" />
+      <div className="absolute inset-y-0 left-[41%] w-[18%] bg-gradient-to-r from-transparent via-white/95 to-transparent" />
+    </div>
+    <div className="animate-card-gold-border absolute inset-0 rounded-xl bg-[radial-gradient(circle_at_50%_50%,rgba(255,230,145,0.4),transparent_72%)] ring-2 ring-inset ring-[#FFE89E]" />
+  </div>
+);
+
 export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   card,
   locale,
@@ -58,47 +72,74 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   faceDown = false,
   revealOnMount = false,
   size = 'md',
+  shineTrigger,
   onClick,
   className = '',
 }) => {
   const [backImgFailed, setBackImgFailed] = useState(false);
   const [frontImgFailed, setFrontImgFailed] = useState(false);
   const [mountShowingBack, setMountShowingBack] = useState(revealOnMount && !faceDown);
-  const [justRevealed, setJustRevealed] = useState(revealOnMount && !faceDown);
-  const prevFaceDownRef = useRef(faceDown);
+  const [shineBurstId, setShineBurstId] = useState(0);
+  const [isShining, setIsShining] = useState(false);
+  const shineTimerRef = useRef<number | null>(null);
+  const lastTriggerAtRef = useRef(0);
 
   useEffect(() => {
     if (!revealOnMount || faceDown) return;
     setMountShowingBack(true);
-    setJustRevealed(true);
     let innerFrame = 0;
     const outerFrame = requestAnimationFrame(() => {
       innerFrame = requestAnimationFrame(() => {
         setMountShowingBack(false);
       });
     });
-    const glowTimer = window.setTimeout(() => setJustRevealed(false), 950);
     return () => {
       cancelAnimationFrame(outerFrame);
       cancelAnimationFrame(innerFrame);
-      window.clearTimeout(glowTimer);
     };
   }, [revealOnMount, faceDown, card.id]);
 
   useEffect(() => {
-    if (prevFaceDownRef.current && !faceDown) {
-      setJustRevealed(true);
-      const glowTimer = window.setTimeout(() => setJustRevealed(false), 950);
-      prevFaceDownRef.current = faceDown;
-      return () => window.clearTimeout(glowTimer);
+    return () => {
+      if (shineTimerRef.current !== null) {
+        window.clearTimeout(shineTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerGoldShine = () => {
+    const now = Date.now();
+    if (now - lastTriggerAtRef.current < 80) {
+      return;
     }
-    prevFaceDownRef.current = faceDown;
-  }, [faceDown]);
+    lastTriggerAtRef.current = now;
+    if (shineTimerRef.current !== null) {
+      window.clearTimeout(shineTimerRef.current);
+    }
+    setShineBurstId((prev) => prev + 1);
+    setIsShining(true);
+    shineTimerRef.current = window.setTimeout(() => {
+      shineTimerRef.current = null;
+      setIsShining(false);
+    }, 880);
+  };
+
+  useEffect(() => {
+    if (shineTrigger && shineTrigger > 0) {
+      triggerGoldShine();
+    }
+  }, [shineTrigger]);
+
+  const handleCardClick = () => {
+    triggerGoldShine();
+    onClick?.();
+  };
 
   const sizeClasses = {
     sm: 'w-32 aspect-[2/3]',
     md: 'w-44 aspect-[2/3]',
     lg: 'w-56 sm:w-60 aspect-[2/3]',
+    xl: 'w-full max-w-[440px] sm:w-72 md:w-80 aspect-[2/3]',
     fluid: 'w-full aspect-[2/3]',
   }[size];
 
@@ -111,7 +152,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   const customScaleClass = CARD_ART_SCALE[card.id] ?? 'scale-[1.09]';
   const isCompact = size === 'sm';
   const isFluid = size === 'fluid';
-  const richMotion = size === 'md' || size === 'lg';
+  const isXl = size === 'xl';
 
   const getTitleClassName = () => {
     const len = titleText.length;
@@ -129,28 +170,39 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
       if (len >= 16) return 'text-[9.5px] leading-tight tracking-normal';
       return 'text-[10.5px] leading-tight tracking-wider';
     }
+    if (size === 'xl') {
+      if (len >= 16) return 'text-[11px] leading-tight tracking-normal sm:text-xs';
+      return 'text-xs leading-tight tracking-wider sm:text-sm';
+    }
     return 'text-[11px] leading-tight tracking-wider sm:text-xs';
   };
 
   return (
     <Wrapper
       type={onClick ? 'button' : undefined}
-      onClick={onClick}
-      className={`perspective-1000 group relative block rounded-xl transition-transform duration-300 ease-out ${
+      onClick={handleCardClick}
+      className={`perspective-1000 group relative block cursor-pointer rounded-xl transition-transform duration-300 ease-out active:scale-[0.98] ${
         onClick
-          ? 'cursor-pointer hover:-translate-y-1.5 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-[#D2B982]'
+          ? 'hover:-translate-y-1.5 focus-visible:outline-2 focus-visible:outline-[#D2B982]'
           : ''
       } ${sizeClasses} ${className}`}
     >
+      {isShining && (
+        <div
+          key={`aura-${shineBurstId}`}
+          aria-hidden="true"
+          className="animate-card-gold-aura pointer-events-none absolute inset-0 rounded-xl"
+        />
+      )}
       <div
         className={`preserve-3d relative h-full w-full rounded-xl transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           showBack ? 'rotate-y-180' : 'rotate-y-0'
-        } ${justRevealed ? 'animate-card-reveal-glow' : ''}`}
+        }`}
       >
         {/* Front Face */}
         <div
           className={`backface-hidden absolute inset-0 flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#C6A768] bg-gradient-to-b from-[#F0E5CA] via-[#EADAB5] to-[#DFCB9D] shadow-xl transition-colors duration-200 ${
-            isCompact ? 'p-1.5' : isFluid ? 'p-1.5 sm:p-2' : 'p-2'
+            isCompact ? 'p-1.5' : isFluid ? 'p-1.5 sm:p-2' : isXl ? 'p-2.5' : 'p-2'
           } ${onClick ? 'group-hover:border-[#E5CFA0]' : ''}`}
         >
           <div
@@ -158,93 +210,96 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
               orientation === 'reversed' ? 'rotate-180' : ''
             }`}
           >
-        {/* Classic Rider-Waite-Smith top numeral bar */}
-        <div className="border-b border-[#1B1817] bg-[#EFE3C5] py-0.5 text-center">
-          <span className="font-display block text-[10px] leading-tight font-bold tracking-[0.18em] text-[#1B1817]">
-            {topLabel}
-          </span>
-        </div>
+            {/* Classic Rider-Waite-Smith top numeral bar */}
+            <div className="border-b border-[#1B1817] bg-[#EFE3C5] py-0.5 text-center">
+              <span
+                className={`font-display block leading-tight font-bold tracking-[0.18em] text-[#1B1817] ${
+                  isXl ? 'text-xs' : 'text-[10px]'
+                }`}
+              >
+                {topLabel}
+              </span>
+            </div>
 
-        {/* Full-color Rider-Waite-Smith illustration window */}
-        <div className="relative flex-1 overflow-hidden bg-[#F5EBD0]">
-          <div className={`h-full w-full ${richMotion && !faceDown ? 'animate-art-breathe' : ''}`}>
-          {customArtworkUrl && !frontImgFailed ? (
-            <img
-              src={customArtworkUrl}
-              alt={titleText}
-              referrerPolicy="no-referrer"
-              onError={() => setFrontImgFailed(true)}
-              className={`h-full w-full ${customScaleClass} object-cover object-center`}
-            />
-          ) : (
-            <svg
-              viewBox="0 0 200 240"
-              preserveAspectRatio="xMidYMid slice"
-              className="h-full w-full"
-              role="img"
-              aria-label={titleText}
-            >
-              <defs>
-                <linearGradient id="rwsSkyYellow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#F8DC68" />
-                  <stop offset="100%" stopColor="#F2C646" />
-                </linearGradient>
-                <linearGradient id="rwsSkyBlue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#6BB9E2" />
-                  <stop offset="100%" stopColor="#BCE1F2" />
-                </linearGradient>
-                <linearGradient id="rwsSkyDawn" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8DB1CF" />
-                  <stop offset="100%" stopColor="#E6CF9D" />
-                </linearGradient>
-                <linearGradient id="rwsSkyStorm" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#526275" />
-                  <stop offset="100%" stopColor="#8998AA" />
-                </linearGradient>
-                <linearGradient id="rwsMeadow" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#8CB05D" />
-                  <stop offset="100%" stopColor="#5E843C" />
-                </linearGradient>
-                <linearGradient id="rwsSea" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4F8DB9" />
-                  <stop offset="100%" stopColor="#2F628B" />
-                </linearGradient>
-                <linearGradient id="rwsRobeRed" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#CE3E2E" />
-                  <stop offset="100%" stopColor="#942419" />
-                </linearGradient>
-                <linearGradient id="rwsRobeBlue" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#437DB8" />
-                  <stop offset="100%" stopColor="#27517D" />
-                </linearGradient>
-                <linearGradient id="rwsStone" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#C4BCAE" />
-                  <stop offset="100%" stopColor="#948B7B" />
-                </linearGradient>
-              </defs>
-
-              {card.arcanaType === 'major' ? (
-                <MajorArcanaArt number={card.number} />
+            {/* Full-color Rider-Waite-Smith illustration window */}
+            <div className="relative flex-1 overflow-hidden bg-[#F5EBD0]">
+              {customArtworkUrl && !frontImgFailed ? (
+                <img
+                  src={customArtworkUrl}
+                  alt={titleText}
+                  referrerPolicy="no-referrer"
+                  onError={() => setFrontImgFailed(true)}
+                  className={`h-full w-full ${customScaleClass} object-cover object-center`}
+                />
               ) : (
-                <MinorArcanaArt suit={card.suit ?? 'wands'} number={card.number} />
-              )}
-            </svg>
-          )}
-          </div>
-          {!faceDown && <TarotCardMotionOverlay card={card} rich={richMotion} />}
-        </div>
+                <svg
+                  viewBox="0 0 200 240"
+                  preserveAspectRatio="xMidYMid slice"
+                  className="h-full w-full"
+                  role="img"
+                  aria-label={titleText}
+                >
+                  <defs>
+                    <linearGradient id="rwsSkyYellow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#F8DC68" />
+                      <stop offset="100%" stopColor="#F2C646" />
+                    </linearGradient>
+                    <linearGradient id="rwsSkyBlue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6BB9E2" />
+                      <stop offset="100%" stopColor="#BCE1F2" />
+                    </linearGradient>
+                    <linearGradient id="rwsSkyDawn" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#8DB1CF" />
+                      <stop offset="100%" stopColor="#E6CF9D" />
+                    </linearGradient>
+                    <linearGradient id="rwsSkyStorm" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#526275" />
+                      <stop offset="100%" stopColor="#8998AA" />
+                    </linearGradient>
+                    <linearGradient id="rwsMeadow" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#8CB05D" />
+                      <stop offset="100%" stopColor="#5E843C" />
+                    </linearGradient>
+                    <linearGradient id="rwsSea" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#4F8DB9" />
+                      <stop offset="100%" stopColor="#2F628B" />
+                    </linearGradient>
+                    <linearGradient id="rwsRobeRed" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#CE3E2E" />
+                      <stop offset="100%" stopColor="#942419" />
+                    </linearGradient>
+                    <linearGradient id="rwsRobeBlue" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#437DB8" />
+                      <stop offset="100%" stopColor="#27517D" />
+                    </linearGradient>
+                    <linearGradient id="rwsStone" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#C4BCAE" />
+                      <stop offset="100%" stopColor="#948B7B" />
+                    </linearGradient>
+                  </defs>
 
-        {/* Classic Rider-Waite-Smith bottom ivory title nameplate */}
-        <div
-          className={`flex min-h-[20px] items-center justify-center border-t-[1.5px] border-[#1B1817] bg-[#EFE3C5] px-1 text-center ${
-            isCompact || isFluid ? 'py-0.5' : 'py-1'
-          }`}
-        >
-          <span className={`font-display block font-bold text-[#1B1817] uppercase ${getTitleClassName()}`}>
-            {titleText}
-          </span>
-        </div>
-        </div>
+                  {card.arcanaType === 'major' ? (
+                    <MajorArcanaArt number={card.number} />
+                  ) : (
+                    <MinorArcanaArt suit={card.suit ?? 'wands'} number={card.number} />
+                  )}
+                </svg>
+              )}
+            </div>
+
+            {/* Classic Rider-Waite-Smith bottom ivory title nameplate */}
+            <div
+              className={`flex min-h-[20px] items-center justify-center border-t-[1.5px] border-[#1B1817] bg-[#EFE3C5] px-1 text-center ${
+                isCompact || isFluid ? 'py-0.5' : isXl ? 'py-1.5' : 'py-1'
+              }`}
+            >
+              <span className={`font-display block font-bold text-[#1B1817] uppercase ${getTitleClassName()}`}>
+                {titleText}
+              </span>
+            </div>
+          </div>
+
+          {isShining && <ClickGoldWaveOverlay burstId={shineBurstId} />}
         </div>
 
         {/* Back Face */}
@@ -268,10 +323,8 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
               </div>
             </div>
           )}
-          <div
-            aria-hidden="true"
-            className="animate-back-pulse pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(210,185,130,0.28),transparent_68%)] mix-blend-screen"
-          />
+
+          {isShining && <ClickGoldWaveOverlay burstId={shineBurstId} />}
         </div>
       </div>
     </Wrapper>
