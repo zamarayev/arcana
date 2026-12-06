@@ -1,4 +1,9 @@
-import type { CardOrientation, TarotCard } from './types';
+import type {
+  CardOrientation,
+  LocalizedText,
+  SpreadCategorySlug,
+  TarotCard,
+} from './types';
 
 export interface ShuffledDrawItem {
   card: TarotCard;
@@ -18,36 +23,83 @@ export function shuffleCards(cards: TarotCard[], allowReversed: boolean): Shuffl
   }));
 }
 
+type SphereKey = 'love' | 'career' | 'finance';
+
+function resolveSphereKey(
+  contextKey?: string,
+  spreadCategories?: SpreadCategorySlug[]
+): SphereKey | null {
+  const normalized = (contextKey ?? '').toLowerCase();
+  if (
+    normalized.includes('love') ||
+    normalized.includes('relation') ||
+    normalized.includes('partner') ||
+    normalized.includes('family')
+  ) {
+    return 'love';
+  }
+  if (normalized.includes('career') || normalized.includes('work')) {
+    return 'career';
+  }
+  if (normalized.includes('finance') || normalized.includes('money')) {
+    return 'finance';
+  }
+
+  if (spreadCategories && spreadCategories.length > 0) {
+    if (spreadCategories.includes('love') || spreadCategories.includes('family')) {
+      return 'love';
+    }
+    if (spreadCategories.includes('career')) {
+      return 'career';
+    }
+    if (spreadCategories.includes('finance')) {
+      return 'finance';
+    }
+  }
+
+  return null;
+}
+
+const SPHERE_PREFIX: Record<SphereKey, LocalizedText> = {
+  love: {
+    ru: 'В отношениях',
+    uk: 'У стосунках',
+  },
+  career: {
+    ru: 'В работе и делах',
+    uk: 'У роботі та справах',
+  },
+  finance: {
+    ru: 'В финансах',
+    uk: 'У фінансах',
+  },
+};
+
 export function getCardInterpretation(
   card: TarotCard,
   orientation: CardOrientation,
-  contextKey?: string
-): { ru: string; uk: string } {
-  const base = orientation === 'upright' ? card.uprightMeaning : card.reversedMeaning;
+  contextKey?: string,
+  spreadCategories?: SpreadCategorySlug[]
+): LocalizedText {
+  const sphere = resolveSphereKey(contextKey, spreadCategories);
 
-  if (!contextKey) {
-    return base;
-  }
+  if (orientation === 'upright') {
+    const block = card.uprightDetails;
+    const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
+    const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
 
-  const normalized = contextKey.toLowerCase();
-  if (normalized.includes('love') || normalized.includes('relation') || normalized.includes('partner')) {
     return {
-      ru: `${base.ru} В контексте отношений: ${card.contexts.love.ru}`,
-      uk: `${base.uk} У контексті стосунків: ${card.contexts.love.uk}`,
-    };
-  }
-  if (normalized.includes('career') || normalized.includes('work')) {
-    return {
-      ru: `${base.ru} В карьере и делах: ${card.contexts.career.ru}`,
-      uk: `${base.uk} У кар'єрі та справах: ${card.contexts.career.uk}`,
-    };
-  }
-  if (normalized.includes('finance') || normalized.includes('money')) {
-    return {
-      ru: `${base.ru} В финансовой сфере: ${card.contexts.finance.ru}`,
-      uk: `${base.uk} У фінансовій сфері: ${card.contexts.finance.uk}`,
+      ru: `${block.general.ru}${sphereRu} Совет карты: ${block.advice.ru}`,
+      uk: `${block.general.uk}${sphereUk} Порада карти: ${block.advice.uk}`,
     };
   }
 
-  return base;
+  const block = card.reversedDetails;
+  const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
+  const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
+
+  return {
+    ru: `${block.general.ru}${sphereRu} Предупреждение: ${block.warning.ru}`,
+    uk: `${block.general.uk}${sphereUk} Застереження: ${block.warning.uk}`,
+  };
 }

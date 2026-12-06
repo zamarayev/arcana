@@ -4,8 +4,10 @@ import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SOLAR_METHOD_CONFIG } from '../data/spreads';
 import { getCardInterpretation, shuffleCards, type ShuffledDrawItem } from '../domain/deck';
 import { computeSolarCycle, daysInMonth, formatIsoDateShort } from '../domain/solar';
+import { synthesizeReading } from '../domain/synthesis';
 import type { DrawnCardRecord, Feb29Policy, Locale, ReadingRecord, UserSettings } from '../domain/types';
 import { getMonthsList, UI_COPY } from '../i18n/translations';
+import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { MEDIA_ASSETS } from '../data/media';
 
@@ -125,6 +127,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
       spreadName: SOLAR_METHOD_CONFIG.name,
       selectedPeriod: 'solar',
       cards: cardsList,
+      synthesisSnapshot: synthesizeReading(cardsList),
       note: '',
       tags: ['solar'],
       isFavorite: false,
@@ -490,6 +493,14 @@ export const SolarView: React.FC<SolarViewProps> = ({
                 onClick={drawNextSolarCard}
               />
             </div>
+          )}
+
+          {stage === 'result' && (
+            <ReadingSynthesisPanel
+              cards={drawnCards}
+              synthesis={savedRecord?.synthesisSnapshot}
+              locale={locale}
+            />
           )}
 
           {stage === 'result' && (

@@ -50,7 +50,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
           cardName: drawn.card.name,
           orientation: drawn.orientation,
           revealOrder: 1,
-          interpretationSnapshot: getCardInterpretation(drawn.card, drawn.orientation),
+          interpretationSnapshot: getCardInterpretation(drawn.card, drawn.orientation, pos.key),
         },
       ],
       note: '',
@@ -177,7 +177,10 @@ export const DailyView: React.FC<DailyViewProps> = ({
                     {card.name[locale]}
                   </h2>
                   <p className="mt-1 text-xs text-[#C9C5D0]">
-                    {card.keywords[locale].join(' · ')}
+                    {(drawnCardRecord.orientation === 'reversed'
+                      ? card.reversedKeywords[locale]
+                      : card.keywords[locale]
+                    ).join(' · ')}
                   </p>
                 </div>
 

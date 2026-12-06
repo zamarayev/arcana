@@ -1,0 +1,251 @@
+import rawLibrary from '../../public/assets/aistudio/tarot-library-arcana_dfde446d.json';
+import type {
+  LocalizedText,
+  TarotCard,
+  TarotElement,
+  TarotSuit,
+} from '../domain/types';
+
+interface RawCardEntry {
+  id: string;
+  number: number;
+  arcana: 'major' | 'minor';
+  suit: TarotSuit | null;
+  rank: string;
+  element: TarotElement;
+  astrology: string | null;
+  name: { ru: string; uk: string; en: string };
+  keywords: {
+    upright: { ru: string[]; uk: string[] };
+    reversed: { ru: string[]; uk: string[] };
+  };
+  symbolism: LocalizedText;
+  upright: {
+    general: LocalizedText;
+    love: LocalizedText;
+    career: LocalizedText;
+    finance: LocalizedText;
+    advice: LocalizedText;
+  };
+  reversed: {
+    general: LocalizedText;
+    love: LocalizedText;
+    career: LocalizedText;
+    finance: LocalizedText;
+    warning: LocalizedText;
+  };
+}
+
+export interface RawKeyCombination {
+  cards: [string, string];
+  theme: LocalizedText;
+  meaning: LocalizedText;
+}
+
+export interface RawSynthesisRules {
+  description: LocalizedText;
+  arcana_interactions: Array<{
+    pair: 'major + major' | 'major + minor' | 'minor + minor';
+    rule: LocalizedText;
+  }>;
+  element_interactions: Array<{
+    elements: [TarotElement, TarotElement];
+    synergy: 'high' | 'tension' | 'moderate';
+    ru: string;
+    uk: string;
+  }>;
+  orientation_interactions: Record<
+    'upright + upright' | 'upright + reversed' | 'reversed + upright' | 'reversed + reversed',
+    LocalizedText
+  >;
+}
+
+interface RawLibraryShape {
+  meta: {
+    project: string;
+    tradition: string;
+    version: string;
+    totalCards: number;
+    languages: string[];
+    spheres: string[];
+  };
+  suits: Record<
+    TarotSuit,
+    {
+      ru: string;
+      uk: string;
+      en: string;
+      element: TarotElement;
+      sphere: string;
+    }
+  >;
+  cards: RawCardEntry[];
+  keyCombinations: RawKeyCombination[];
+  synthesisRules: RawSynthesisRules;
+}
+
+const library = rawLibrary as RawLibraryShape;
+
+export const ELEMENT_LABELS: Record<TarotElement, LocalizedText> = {
+  Огонь: { ru: 'Огонь', uk: 'Вогонь' },
+  Вода: { ru: 'Вода', uk: 'Вода' },
+  Воздух: { ru: 'Воздух', uk: 'Повітря' },
+  Земля: { ru: 'Земля', uk: 'Земля' },
+};
+
+const ASTROLOGY_UK_MAP: Record<string, string> = {
+  'Водолей / Уран': 'Водолій / Уран',
+  'Близнецы / Дева': 'Близнюки / Діва',
+  'Луна / Рак': 'Місяць / Рак',
+  'Телец / Весы': 'Телець / Терези',
+  Овен: 'Овен',
+  Телец: 'Телець',
+  Близнецы: 'Близнюки',
+  Рак: 'Рак',
+  Лев: 'Лев',
+  Дева: 'Діва',
+  'Юпитер / Стрелец': 'Юпітер / Стрілець',
+  Весы: 'Терези',
+  'Рыбы / Нептун': 'Риби / Нептун',
+  Скорпион: 'Скорпіон',
+  Стрелец: 'Стрілець',
+  Козерог: 'Козоріг',
+  'Марс / Овен': 'Марс / Овен',
+  Водолей: 'Водолій',
+  Рыбы: 'Риби',
+  'Солнце / Лев': 'Сонце / Лев',
+  'Плутон / Скорпион': 'Плутон / Скорпіон',
+  'Сатурн / Козерог': 'Сатурн / Козоріг',
+};
+
+const ROMAN_MAJOR: Record<number, string> = {
+  0: '0',
+  1: 'I',
+  2: 'II',
+  3: 'III',
+  4: 'IV',
+  5: 'V',
+  6: 'VI',
+  7: 'VII',
+  8: 'VIII',
+  9: 'IX',
+  10: 'X',
+  11: 'XI',
+  12: 'XII',
+  13: 'XIII',
+  14: 'XIV',
+  15: 'XV',
+  16: 'XVI',
+  17: 'XVII',
+  18: 'XVIII',
+  19: 'XIX',
+  20: 'XX',
+  21: 'XXI',
+};
+
+const RANK_TO_LEGACY_SLUG: Record<string, string> = {
+  '1': 'ace',
+  '2': 'two',
+  '3': 'three',
+  '4': 'four',
+  '5': 'five',
+  '6': 'six',
+  '7': 'seven',
+  '8': 'eight',
+  '9': 'nine',
+  '10': 'ten',
+  Page: 'page',
+  Knight: 'knight',
+  Queen: 'queen',
+  King: 'king',
+};
+
+const RANK_TO_NUMBER: Record<string, number> = {
+  '1': 1,
+  '2': 2,
+  '3': 3,
+  '4': 4,
+  '5': 5,
+  '6': 6,
+  '7': 7,
+  '8': 8,
+  '9': 9,
+  '10': 10,
+  Page: 11,
+  Knight: 12,
+  Queen: 13,
+  King: 14,
+};
+
+function buildSourceLabel(): string {
+  return `Традиция ${library.meta.tradition} · Библиотека ${library.meta.project} v${library.meta.version}`;
+}
+
+const SOURCE_ATTRIBUTION = buildSourceLabel();
+const LICENSE_LABEL = 'Public Domain (символика) · CC BY-SA 4.0 (тексты ARCANA)';
+
+function localizeAstrology(raw: string | null): LocalizedText | undefined {
+  if (!raw) return undefined;
+  return {
+    ru: raw,
+    uk: ASTROLOGY_UK_MAP[raw] ?? raw,
+  };
+}
+
+function toTarotCard(entry: RawCardEntry): TarotCard {
+  const isMajor = entry.arcana === 'major';
+  const legacyId = isMajor
+    ? `major-${entry.number}`
+    : `${entry.suit ?? 'wands'}-${RANK_TO_LEGACY_SLUG[entry.rank] ?? entry.rank.toLowerCase()}`;
+
+  const cardNumber = isMajor
+    ? entry.number
+    : RANK_TO_NUMBER[entry.rank] ?? entry.number;
+
+  return {
+    id: entry.id,
+    legacyId,
+    slug: entry.id,
+    arcanaType: entry.arcana,
+    suit: entry.suit ?? undefined,
+    rank: entry.rank,
+    number: cardNumber,
+    romanNumeral: isMajor ? ROMAN_MAJOR[entry.number] ?? String(entry.number) : undefined,
+    sortOrder: entry.number,
+    elementKey: entry.element,
+    element: ELEMENT_LABELS[entry.element],
+    astrology: localizeAstrology(entry.astrology),
+    name: {
+      ru: entry.name.ru,
+      uk: entry.name.uk,
+    },
+    keywords: {
+      ru: entry.keywords.upright.ru,
+      uk: entry.keywords.upright.uk,
+    },
+    reversedKeywords: {
+      ru: entry.keywords.reversed.ru,
+      uk: entry.keywords.reversed.uk,
+    },
+    shortSummary: entry.upright.general,
+    uprightMeaning: entry.upright.general,
+    reversedMeaning: entry.reversed.general,
+    uprightDetails: entry.upright,
+    reversedDetails: entry.reversed,
+    symbolism: entry.symbolism,
+    contexts: {
+      love: entry.upright.love,
+      career: entry.upright.career,
+      finance: entry.upright.finance,
+      self: entry.upright.advice,
+    },
+    sourceAttribution: SOURCE_ATTRIBUTION,
+    license: LICENSE_LABEL,
+  };
+}
+
+export const LIBRARY_META = library.meta;
+export const LIBRARY_SUITS = library.suits;
+export const LIBRARY_CARDS: TarotCard[] = library.cards.map(toTarotCard);
+export const KEY_COMBINATIONS: RawKeyCombination[] = library.keyCombinations;
+export const SYNTHESIS_RULES: RawSynthesisRules = library.synthesisRules;

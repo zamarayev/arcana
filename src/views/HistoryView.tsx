@@ -3,6 +3,7 @@ import { ArrowLeft, Bookmark, Check, Download, Search, Trash2 } from 'lucide-rea
 import { CARDS_BY_ID } from '../data/cards';
 import type { Locale, ReadingRecord } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
+import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { Modal } from '../components/Modal';
 
@@ -238,6 +239,12 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               );
             })}
           </div>
+
+          <ReadingSynthesisPanel
+            cards={selectedReading.cards}
+            synthesis={selectedReading.synthesisSnapshot}
+            locale={locale}
+          />
 
           {/* Edit note and tags */}
           <div className="space-y-4 rounded-2xl border border-[#77718D]/20 bg-[#303044]/60 p-5">

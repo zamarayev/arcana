@@ -18,6 +18,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
   const [arcanaFilter, setArcanaFilter] = useState<'all' | ArcanaType>('all');
   const [suitFilter, setSuitFilter] = useState<'all' | TarotSuit>('all');
   const [selectedCard, setSelectedCard] = useState<TarotCard | null>(null);
+  const [sphereOrientation, setSphereOrientation] = useState<'upright' | 'reversed'>('upright');
   const [openingState, setOpeningState] = useState<{ cardId: string; burst: number } | null>(null);
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [snapBack, setSnapBack] = useState(false);
@@ -55,6 +56,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
 
     if (prefersReducedMotion) {
       setOpeningState(null);
+      setSphereOrientation('upright');
       setSelectedCard(card);
       return;
     }
@@ -67,6 +69,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
     openTimerRef.current = window.setTimeout(() => {
       openTimerRef.current = null;
       setOpeningState(null);
+      setSphereOrientation('upright');
       setSelectedCard(card);
     }, 620);
   };
@@ -114,6 +117,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
     const gesture = {
       active: false,
       mode: 'none' as 'none' | 'touch' | 'pointer',
+      multiTouch: false,
       pointerId: -1,
       startX: 0,
       startY: 0,
@@ -155,7 +159,15 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || !canStartSwipe(e.target)) return;
+      if (e.touches.length > 1) {
+        gesture.multiTouch = true;
+        gesture.active = false;
+        gesture.mode = 'none';
+        setSnapBack(true);
+        setDragOffsetX(0);
+        return;
+      }
+      if (gesture.multiTouch || !canStartSwipe(e.target)) return;
       const tTouch = e.touches[0];
       gesture.active = true;
       gesture.mode = 'touch';
@@ -169,7 +181,19 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!gesture.active || gesture.mode !== 'touch' || e.touches.length !== 1) return;
+      if (e.touches.length > 1) {
+        gesture.multiTouch = true;
+        if (gesture.active) {
+          gesture.active = false;
+          gesture.mode = 'none';
+          setSnapBack(true);
+          setDragOffsetX(0);
+        }
+        return;
+      }
+      if (gesture.multiTouch || !gesture.active || gesture.mode !== 'touch' || e.touches.length !== 1) {
+        return;
+      }
       const tTouch = e.touches[0];
       const dx = tTouch.clientX - gesture.startX;
       const dy = tTouch.clientY - gesture.startY;
@@ -187,6 +211,14 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      if (gesture.multiTouch) {
+        if (e.touches.length === 0) {
+          gesture.multiTouch = false;
+        }
+        gesture.active = false;
+        gesture.mode = 'none';
+        return;
+      }
       if (!gesture.active || gesture.mode !== 'touch') return;
       gesture.active = false;
       gesture.mode = 'none';
@@ -201,7 +233,17 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
       }
     };
 
-    const onTouchCancel = () => {
+    const onTouchCancel = (e: TouchEvent) => {
+      if (gesture.multiTouch) {
+        if (e.touches.length === 0) {
+          gesture.multiTouch = false;
+        }
+        gesture.active = false;
+        gesture.mode = 'none';
+        setSnapBack(true);
+        setDragOffsetX(0);
+        return;
+      }
       if (!gesture.active || gesture.mode !== 'touch') return;
       gesture.active = false;
       gesture.mode = 'none';
@@ -295,7 +337,11 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
       return (
         card.name[locale].toLowerCase().includes(q) ||
         card.keywords[locale].some((k) => k.toLowerCase().includes(q)) ||
-        card.shortSummary[locale].toLowerCase().includes(q)
+        card.reversedKeywords[locale].some((k) => k.toLowerCase().includes(q)) ||
+        card.shortSummary[locale].toLowerCase().includes(q) ||
+        card.symbolism[locale].toLowerCase().includes(q) ||
+        card.element[locale].toLowerCase().includes(q) ||
+        Boolean(card.astrology && card.astrology[locale].toLowerCase().includes(q))
       );
     });
   }, [search, arcanaFilter, suitFilter, locale]);
@@ -345,6 +391,20 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
               <h1 className="font-display text-3xl font-semibold text-[#F5F1F5]">
                 {selectedCard.name[locale]}
               </h1>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#C9C5D0]">
+                <span>
+                  <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.element}: </span>
+                  {selectedCard.element[locale]}
+                </span>
+                {selectedCard.astrology && (
+                  <span>
+                    <span className="font-semibold text-[#F5F1F5]">
+                      {t.encyclopedia.astrology}:{' '}
+                    </span>
+                    {selectedCard.astrology[locale]}
+                  </span>
+                )}
+              </div>
               <p className="text-sm leading-relaxed text-[#C9C5D0]">
                 {selectedCard.shortSummary[locale]}
               </p>
@@ -356,21 +416,33 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
           </div>
 
           <div className="grid grid-cols-1 gap-4 border-t border-[#77718D]/20 pt-5 sm:grid-cols-2">
-            <div className="rounded-xl border border-[#77718D]/20 bg-[#303044]/60 p-4">
+            <div className="space-y-3 rounded-xl border border-[#77718D]/20 bg-[#303044]/60 p-4">
               <h2 className="font-display text-xl font-semibold text-[#D2B982]">
                 {t.common.upright}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#F5F1F5]">
-                {selectedCard.uprightMeaning[locale]}
+              <p className="text-xs text-[#C9C5D0]">{selectedCard.keywords[locale].join(' · ')}</p>
+              <p className="text-sm leading-relaxed text-[#F5F1F5]">
+                {selectedCard.uprightDetails.general[locale]}
               </p>
+              <div className="rounded-lg border border-[#D2B982]/25 bg-[#171923]/60 p-3 text-xs leading-relaxed text-[#C9C5D0]">
+                <span className="font-semibold text-[#D2B982]">{t.encyclopedia.advice}: </span>
+                {selectedCard.uprightDetails.advice[locale]}
+              </div>
             </div>
-            <div className="rounded-xl border border-[#77718D]/20 bg-[#303044]/60 p-4">
+            <div className="space-y-3 rounded-xl border border-[#77718D]/20 bg-[#303044]/60 p-4">
               <h2 className="font-display text-xl font-semibold text-[#B8A6A0]">
                 {t.common.reversed}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#F5F1F5]">
-                {selectedCard.reversedMeaning[locale]}
+              <p className="text-xs text-[#C9C5D0]">
+                {selectedCard.reversedKeywords[locale].join(' · ')}
               </p>
+              <p className="text-sm leading-relaxed text-[#F5F1F5]">
+                {selectedCard.reversedDetails.general[locale]}
+              </p>
+              <div className="rounded-lg border border-[#B8A6A0]/25 bg-[#171923]/60 p-3 text-xs leading-relaxed text-[#C9C5D0]">
+                <span className="font-semibold text-[#B8A6A0]">{t.encyclopedia.warning}: </span>
+                {selectedCard.reversedDetails.warning[locale]}
+              </div>
             </div>
           </div>
 
@@ -384,25 +456,81 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({ locale, onBa
           </div>
 
           <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
-            <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-              {t.encyclopedia.contextsTitle}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+                {t.encyclopedia.contextsTitle}
+              </h2>
+              <div className="flex gap-1.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/70 p-1">
+                <button
+                  type="button"
+                  data-no-swipe="true"
+                  onClick={() => setSphereOrientation('upright')}
+                  className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                    sphereOrientation === 'upright'
+                      ? 'bg-[#D2B982] text-[#171923]'
+                      : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
+                  }`}
+                >
+                  {t.common.upright}
+                </button>
+                <button
+                  type="button"
+                  data-no-swipe="true"
+                  onClick={() => setSphereOrientation('reversed')}
+                  className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                    sphereOrientation === 'reversed'
+                      ? 'bg-[#B8A6A0] text-[#171923]'
+                      : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
+                  }`}
+                >
+                  {t.common.reversed}
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
                 <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextLove}</p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">{selectedCard.contexts.love[locale]}</p>
+                <p className="mt-1 text-sm text-[#F5F1F5]">
+                  {sphereOrientation === 'upright'
+                    ? selectedCard.uprightDetails.love[locale]
+                    : selectedCard.reversedDetails.love[locale]}
+                </p>
               </div>
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextCareer}</p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">{selectedCard.contexts.career[locale]}</p>
+                <p className="text-xs font-semibold text-[#D2B982]">
+                  {t.encyclopedia.contextCareer}
+                </p>
+                <p className="mt-1 text-sm text-[#F5F1F5]">
+                  {sphereOrientation === 'upright'
+                    ? selectedCard.uprightDetails.career[locale]
+                    : selectedCard.reversedDetails.career[locale]}
+                </p>
               </div>
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextFinance}</p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">{selectedCard.contexts.finance[locale]}</p>
+                <p className="text-xs font-semibold text-[#D2B982]">
+                  {t.encyclopedia.contextFinance}
+                </p>
+                <p className="mt-1 text-sm text-[#F5F1F5]">
+                  {sphereOrientation === 'upright'
+                    ? selectedCard.uprightDetails.finance[locale]
+                    : selectedCard.reversedDetails.finance[locale]}
+                </p>
               </div>
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextSelf}</p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">{selectedCard.contexts.self[locale]}</p>
+                <p
+                  className={`text-xs font-semibold ${
+                    sphereOrientation === 'upright' ? 'text-[#D2B982]' : 'text-[#B8A6A0]'
+                  }`}
+                >
+                  {sphereOrientation === 'upright'
+                    ? t.encyclopedia.advice
+                    : t.encyclopedia.warning}
+                </p>
+                <p className="mt-1 text-sm text-[#F5F1F5]">
+                  {sphereOrientation === 'upright'
+                    ? selectedCard.uprightDetails.advice[locale]
+                    : selectedCard.reversedDetails.warning[locale]}
+                </p>
               </div>
             </div>
           </div>

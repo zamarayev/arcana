@@ -98,6 +98,8 @@ export interface SolarCycle {
   months: SolarMonthPeriod[];
 }
 
+export type TarotElement = 'Огонь' | 'Вода' | 'Воздух' | 'Земля';
+
 export interface TarotCardMeaningContexts {
   love: LocalizedText;
   career: LocalizedText;
@@ -105,23 +107,86 @@ export interface TarotCardMeaningContexts {
   self: LocalizedText;
 }
 
+export interface TarotCardUprightBlock {
+  general: LocalizedText;
+  love: LocalizedText;
+  career: LocalizedText;
+  finance: LocalizedText;
+  advice: LocalizedText;
+}
+
+export interface TarotCardReversedBlock {
+  general: LocalizedText;
+  love: LocalizedText;
+  career: LocalizedText;
+  finance: LocalizedText;
+  warning: LocalizedText;
+}
+
 export interface TarotCard {
   id: string;
+  legacyId?: string;
   slug: string;
   arcanaType: ArcanaType;
   suit?: TarotSuit;
+  rank: string;
   number: number; // 0..21 for major, 1..14 for minor
   romanNumeral?: string;
   sortOrder: number;
+  elementKey: TarotElement;
+  element: LocalizedText;
+  astrology?: LocalizedText;
   name: LocalizedText;
   keywords: Record<Locale, string[]>;
+  reversedKeywords: Record<Locale, string[]>;
   shortSummary: LocalizedText;
   uprightMeaning: LocalizedText;
   reversedMeaning: LocalizedText;
+  uprightDetails: TarotCardUprightBlock;
+  reversedDetails: TarotCardReversedBlock;
   symbolism: LocalizedText;
   contexts: TarotCardMeaningContexts;
   sourceAttribution: string;
   license: string;
+}
+
+export interface MatchedCardCombination {
+  cards: [string, string];
+  cardNames: [LocalizedText, LocalizedText];
+  positionOrders: [number, number];
+  theme: LocalizedText;
+  meaning: LocalizedText;
+}
+
+export interface ElementInteractionInsight {
+  elements: [TarotElement, TarotElement];
+  elementsLocalized: [LocalizedText, LocalizedText];
+  synergy: 'high' | 'tension' | 'moderate';
+  text: LocalizedText;
+}
+
+export interface OrientationInteractionInsight {
+  pair: string;
+  positionOrders: [number, number];
+  text: LocalizedText;
+}
+
+export interface ReadingSynthesis {
+  keyCombinations: MatchedCardCombination[];
+  arcanaRule: {
+    kind: 'major + major' | 'major + minor' | 'minor + minor';
+    majorCount: number;
+    minorCount: number;
+    text: LocalizedText;
+  };
+  elementInteractions: ElementInteractionInsight[];
+  dominantElement?: {
+    key: TarotElement;
+    label: LocalizedText;
+    count: number;
+  };
+  orientationInteractions: OrientationInteractionInsight[];
+  summary: LocalizedText;
 }
 
 export type ReadingKind = 'spread' | 'daily' | 'solar';
@@ -150,6 +215,7 @@ export interface ReadingRecord {
   selectedPeriod?: SpreadPeriod | SpreadContext;
   question?: string;
   cards: DrawnCardRecord[];
+  synthesisSnapshot?: ReadingSynthesis;
   note: string;
   tags: string[];
   isFavorite: boolean;

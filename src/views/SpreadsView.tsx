@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, Search, Sun } from 'lucide-reac
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SPREAD_CATALOG, SPREAD_CATEGORIES } from '../data/spreads';
 import { getCardInterpretation, shuffleCards, type ShuffledDrawItem } from '../domain/deck';
+import { synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
   Locale,
@@ -13,6 +14,7 @@ import type {
   SpreadPeriod,
 } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
+import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 
 interface SpreadsViewProps {
@@ -135,6 +137,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       selectedPeriod: chosenPeriod,
       question: question.trim() || undefined,
       cards: finalCards,
+      synthesisSnapshot: synthesizeReading(finalCards),
       note: '',
       tags: [...activeSpread.categorySlugs],
       isFavorite: false,
@@ -172,7 +175,8 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       interpretationSnapshot: getCardInterpretation(
         picked.card,
         picked.orientation,
-        position.key
+        position.key,
+        activeSpread.categorySlugs
       ),
     };
 
@@ -203,7 +207,8 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         interpretationSnapshot: getCardInterpretation(
           picked.card,
           picked.orientation,
-          position.key
+          position.key,
+          activeSpread.categorySlugs
         ),
       });
     }
@@ -532,6 +537,12 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               );
             })}
           </div>
+
+          <ReadingSynthesisPanel
+            cards={savedReading.cards}
+            synthesis={savedReading.synthesisSnapshot}
+            locale={locale}
+          />
 
           {/* Journal note & tags */}
           <div className="space-y-4 rounded-2xl border border-[#77718D]/20 bg-[#303044]/60 p-5">
