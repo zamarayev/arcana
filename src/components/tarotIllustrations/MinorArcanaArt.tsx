@@ -203,82 +203,194 @@ function CourtScene({ suit, rank }: { suit: TarotSuit; rank: number }) {
     );
   }
 
-  // Bespoke 1909 RWS scene for Queen of Pentacles
+  // Bespoke 1909 RWS woodcut & watercolor illustration for Queen of Pentacles
   if (suit === 'pentacles' && rank === 13) {
+    const roses: Array<[number, number, number]> = [
+      [28, 126, 0.92],
+      [34, 88, 0.98],
+      [50, 56, 1.05],
+      [76, 34, 1.02],
+      [108, 28, 1.08],
+      [140, 36, 1.0],
+      [164, 60, 1.04],
+      [174, 96, 0.95],
+      [172, 134, 0.88],
+    ];
+    const leaves: Array<[number, number, number]> = [
+      [22, 144, -40], [26, 108, -25], [38, 72, -15], [60, 44, 10],
+      [92, 26, 30], [124, 30, 55], [154, 48, 80], [172, 80, 105],
+      [178, 114, 115], [44, 110, 40], [58, 70, 55], [148, 74, -45],
+    ];
     return (
       <g stroke={INK} strokeLinecap="round" strokeLinejoin="round">
-        {/* Warm golden sky & distant hills */}
-        <rect x="0" y="0" width="200" height="240" fill="url(#rwsSkyYellow)" stroke="none" />
-        <path d="M0 132 L46 112 L94 128 L152 108 L200 124 V166 H0 Z" fill="#8C9EBA" strokeWidth="1" />
+        <defs>
+          <linearGradient id="qpSky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F5CF61" />
+            <stop offset="55%" stopColor="#FBE58D" />
+            <stop offset="100%" stopColor="#F4DC9A" />
+          </linearGradient>
+          <linearGradient id="qpMeadow" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#8BB157" />
+            <stop offset="55%" stopColor="#6B9440" />
+            <stop offset="100%" stopColor="#567B33" />
+          </linearGradient>
+          <linearGradient id="qpStone" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#D2C8B6" />
+            <stop offset="55%" stopColor="#B5AA96" />
+            <stop offset="100%" stopColor="#8F8575" />
+          </linearGradient>
+          <linearGradient id="qpRobe" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#DA4835" />
+            <stop offset="60%" stopColor="#B83021" />
+            <stop offset="100%" stopColor="#831E15" />
+          </linearGradient>
+          <linearGradient id="qpCloak" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#588A47" />
+            <stop offset="60%" stopColor="#3E6B33" />
+            <stop offset="100%" stopColor="#2A4C23" />
+          </linearGradient>
+          <radialGradient id="qpGold" cx="38%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#FCE786" />
+            <stop offset="65%" stopColor="#E7B53F" />
+            <stop offset="100%" stopColor="#BD8822" />
+          </radialGradient>
+        </defs>
+
+        {/* Warm sky wash & soft watercolor clouds */}
+        <rect x="0" y="0" width="200" height="240" fill="url(#qpSky)" stroke="none" />
+        <path d="M10 38 Q42 26 74 40 Q106 28 144 42 Q174 34 196 46 V0 H0 V40 Z" fill="#F2C85B" opacity="0.45" stroke="none" />
+
+        {/* Distant alpine mountains & cypress silhouette */}
+        <path d="M0 132 L28 110 L56 124 L86 108 L120 126 L156 104 L184 118 L200 112 V164 H0 Z" fill="#8D9BB2" strokeWidth="1" />
+        <path d="M28 110 L36 126 M86 108 L94 128 M156 104 L164 124" fill="none" stroke="#5D6B82" strokeWidth="0.8" />
+        <path d="M0 144 Q64 134 128 144 Q166 136 200 146 V174 H0 Z" fill="#6F8C48" strokeWidth="1" />
+
         {/* Lush meadow & winding stream */}
-        <path d="M0 156 Q90 142 200 156 V240 H0 Z" fill="url(#rwsMeadow)" strokeWidth="1.2" />
-        <path d="M12 162 C24 176, 8 196, 26 238 L44 238 C28 196, 40 176, 26 160 Z" fill="#5D98C4" strokeWidth="1" />
-        {/* Arching rose bower */}
+        <path d="M0 158 Q96 146 200 158 V240 H0 Z" fill="url(#qpMeadow)" strokeWidth="1.2" />
+        <path d="M8 158 C22 174, 4 196, 22 238 L42 238 C24 196, 38 174, 24 156 Z" fill="#5D94BC" strokeWidth="1" />
+        <path d="M16 174 Q24 182 18 194 M22 206 Q30 218 26 232" fill="none" stroke="#BCE0F5" strokeWidth="0.9" />
+
+        {/* Arching rose bower trellis & dense foliage */}
         <path
-          d="M26 174 C14 94, 42 26, 102 22 C164 18, 190 88, 182 174"
+          d="M20 184 C12 96, 40 24, 102 20 C166 16, 192 90, 182 184"
           fill="none"
-          stroke="#4A7738"
-          strokeWidth="12"
+          stroke="#2E4E24"
+          strokeWidth="15"
         />
         <path
-          d="M26 174 C14 94, 42 26, 102 22 C164 18, 190 88, 182 174"
+          d="M22 184 C14 96, 42 26, 102 22 C164 18, 190 90, 180 184"
           fill="none"
-          stroke="#6A9D4C"
-          strokeWidth="6"
+          stroke="#4F7F3A"
+          strokeWidth="10"
         />
-        {[
-          [32, 118], [46, 72], [74, 38], [108, 28], [142, 42], [166, 78], [174, 122],
-        ].map(([rx, ry], idx) => (
-          <g key={idx} transform={`translate(${rx}, ${ry})`}>
-            <circle cx="0" cy="0" r="6.5" fill="#C93B2B" strokeWidth="1" />
-            <circle cx="-1" cy="-1" r="2.6" fill="#E86655" strokeWidth="0.7" />
+        {leaves.map(([lx, ly, angle], idx) => (
+          <g key={idx} transform={`translate(${lx}, ${ly}) rotate(${angle})`}>
+            <path d="M0 -8 C5 -4, 5 4, 0 8 C-5 4, -5 -4, 0 -8 Z" fill={idx % 2 === 0 ? '#5D9143' : '#426B2F'} strokeWidth="0.85" />
+            <line x1="0" y1="-6" x2="0" y2="6" strokeWidth="0.6" />
+          </g>
+        ))}
+        {roses.map(([rx, ry, sc], idx) => (
+          <g key={idx} transform={`translate(${rx}, ${ry}) scale(${sc})`}>
+            <circle cx="0" cy="0" r="7.2" fill="#B82C20" strokeWidth="1" />
+            <path d="M-4 -2 C-2 -6, 4 -6, 5 -1 C5 4, -2 6, -5 2 C-6 0, -4 -3, -1 -2 C2 -2, 2 2, -1 2" fill="#E35949" strokeWidth="0.85" />
+            <circle cx="0" cy="0" r="1.4" fill="#8C1A12" strokeWidth="0.6" />
           </g>
         ))}
 
-        {/* Carved stone throne with ram-head armrests */}
-        <rect x="64" y="186" width="96" height="22" rx="2" fill="url(#rwsStone)" strokeWidth="1.4" />
-        <path d="M62 72 H134 V186 H62 Z" fill="url(#rwsStone)" strokeWidth="1.5" />
-        <path d="M68 78 H128 V180 H68 Z" fill="#AFA696" strokeWidth="0.9" />
-        {/* Carved fruit & cherub motif on throne back */}
-        <circle cx="78" cy="96" r="5" fill="#D49B38" strokeWidth="0.9" />
-        <circle cx="120" cy="96" r="5" fill="#D49B38" strokeWidth="0.9" />
-        {/* Throne armrest + ram horn scroll */}
-        <path d="M112 134 H154 V186 H118 Z" fill="#C2B8A6" strokeWidth="1.3" />
-        <circle cx="146" cy="144" r="9" fill="#B5AB99" strokeWidth="1.2" />
-        <path d="M142 144 C144 138, 152 140, 150 147 C148 151, 142 149, 144 145" fill="none" strokeWidth="1.1" />
-
-        {/* Queen in red gown, white veil, green cloak, golden crown */}
-        <path d="M74 186 C76 144, 82 108, 92 98 H118 C126 112, 134 152, 138 186 Z" fill="url(#rwsRobeRed)" strokeWidth="1.4" />
-        {/* Flowing green mantle */}
-        <path d="M70 186 C68 144, 78 106, 94 98 L108 102 C96 124, 94 158, 92 186 Z" fill="#437338" strokeWidth="1.3" />
-        <path d="M98 184 C112 164, 128 164, 146 186 H94 Z" fill="#437338" strokeWidth="1.2" />
-        {/* White veil & face */}
-        <path d="M90 74 C86 88, 86 100, 96 104 L112 96 C112 82, 104 72, 90 74 Z" fill="#F6F1E2" strokeWidth="1.1" />
-        <path d="M96 76 C106 76, 112 82, 112 90 C112 96, 106 99, 100 98 C96 96, 95 84, 96 76 Z" fill="#F0C6A2" strokeWidth="1.1" />
-        <circle cx="107" cy="85" r="0.8" fill={INK} stroke="none" />
-        <path d="M108 91 Q110 92 111 91" fill="none" strokeWidth="0.8" />
-        {/* Golden crown */}
-        <path d="M92 75 L94 64 L100 70 L106 63 L112 75 Z" fill="#E8BA46" strokeWidth="1.1" />
-
-        {/* Hands cradling large golden pentacle */}
-        <path d="M104 114 C110 124, 116 132, 126 134" fill="none" stroke="#F0C6A2" strokeWidth="5" />
-        <path d="M104 114 C110 124, 116 132, 126 134" fill="none" strokeWidth="1.1" />
-        <SuitEmblem suit="pentacles" x={136} y={128} scale={1.38} />
-        <ellipse cx="129" cy="134" rx="4.5" ry="3" fill="#F0C6A2" strokeWidth="1" />
-
-        {/* Leaping brown rabbit & meadow wildflowers */}
-        <g transform="translate(160, 212)">
-          <ellipse cx="0" cy="0" rx="9" ry="5.5" transform="rotate(-14)" fill="#A8794B" strokeWidth="1.1" />
-          <circle cx="7" cy="-5" r="4" fill="#A8794B" strokeWidth="1.1" />
-          <ellipse cx="6" cy="-11" rx="1.6" ry="4.5" transform="rotate(-18 6 -11)" fill="#A8794B" strokeWidth="0.9" />
-          <ellipse cx="9" cy="-10" rx="1.5" ry="4.2" transform="rotate(8 9 -10)" fill="#A8794B" strokeWidth="0.9" />
-          <circle cx="-9" cy="2" r="2.2" fill="#F4EFE2" strokeWidth="0.8" />
-          <circle cx="8.5" cy="-5.5" r="0.6" fill={INK} stroke="none" />
+        {/* Carved stone throne with plinth, niche, cherubs & ram-head armrest */}
+        <path d="M56 196 H156 L160 212 H52 Z" fill="url(#qpStone)" strokeWidth="1.4" />
+        <path d="M60 184 H150 V196 H60 Z" fill="#C4BAA7" strokeWidth="1.3" />
+        {/* Throne backrest */}
+        <path d="M58 68 H134 V184 H58 Z" fill="url(#qpStone)" strokeWidth="1.5" />
+        <path d="M64 74 H128 V178 H64 Z" fill="#A99F8C" strokeWidth="1" />
+        <path d="M70 84 Q96 72 122 84 V172 H70 Z" fill="#9A907E" strokeWidth="0.9" />
+        {/* Carved fruit & winged relief */}
+        <circle cx="75" cy="94" r="5" fill="#D59D3B" strokeWidth="0.9" />
+        <circle cx="117" cy="94" r="5" fill="#D59D3B" strokeWidth="0.9" />
+        <path d="M60 184 V72 M64 114 H70 M64 146 H70" fill="none" strokeWidth="0.7" opacity="0.6" />
+        {/* Throne armrest + sculpted ram-head volute */}
+        <path d="M112 134 H152 V184 H116 Z" fill="url(#qpStone)" strokeWidth="1.4" />
+        <path d="M118 142 H144 V178 H118 Z" fill="#9F9583" strokeWidth="0.85" />
+        <g transform="translate(148, 144)">
+          <circle cx="0" cy="0" r="10.5" fill="#C7BDA9" strokeWidth="1.2" />
+          <path d="M-4 -2 C-2 -8, 7 -6, 6 2 C5 7, -3 6, -2 1" fill="none" strokeWidth="1.2" />
+          <path d="M4 -3 L9 2 L4 5" fill="#B5AA96" strokeWidth="1" />
+          <circle cx="5" cy="0" r="0.8" fill={INK} stroke="none" />
         </g>
+
+        {/* Queen's flowing crimson gown & drapery folds */}
+        <path d="M72 188 C74 146, 80 108, 92 98 H120 C128 114, 136 154, 142 188 C120 194, 92 194, 72 188 Z" fill="url(#qpRobe)" strokeWidth="1.4" />
+        <path d="M88 118 C86 146, 84 168, 82 188 M104 128 C102 152, 100 172, 100 190 M120 144 C122 162, 126 176, 130 188" fill="none" stroke="#5E140D" strokeWidth="0.95" />
+        {/* Emerald-green cloak draped over shoulder and knees */}
+        <path d="M68 188 C66 142, 76 106, 94 98 L108 103 C95 126, 92 158, 90 188 Z" fill="url(#qpCloak)" strokeWidth="1.35" />
+        <path d="M92 186 C106 164, 126 162, 148 188 C132 196, 108 195, 92 186 Z" fill="url(#qpCloak)" strokeWidth="1.3" />
+        <path d="M78 134 C76 152, 76 170, 76 184 M106 174 Q122 172 138 184" fill="none" stroke="#223C1C" strokeWidth="0.9" />
+        {/* Golden dress trim & shoe peek */}
+        <path d="M98 188 L108 192 L100 195 Z" fill="#6E4424" strokeWidth="1" />
+
+        {/* Queen's veil, chestnut hair, profile portrait & jeweled crown */}
+        <path d="M88 73 C82 90, 82 104, 94 110 L110 102 C110 86, 104 74, 88 73 Z" fill="#F4EDE0" strokeWidth="1.2" />
+        <path d="M86 84 Q90 96 86 106" fill="none" stroke="#C8BEA9" strokeWidth="0.9" />
+        <path d="M94 78 C91 84, 91 92, 95 97 L102 95 C100 88, 100 82, 103 77 Z" fill="#6E4326" strokeWidth="1" />
+        {/* Face profile looking gently down toward the pentacle */}
+        <path
+          d="M99 75 C107 75, 113 81, 113 87 L115 90 L113 92 C113 96, 110 99, 105 99 C100 99, 98 95, 98 88 Z"
+          fill="#F2C8A4"
+          strokeWidth="1.1"
+        />
+        <path d="M107 84 Q109.5 83 111.5 84.5" fill="none" strokeWidth="0.85" />
+        <circle cx="109.5" cy="86" r="0.8" fill={INK} stroke="none" />
+        <circle cx="107" cy="91" r="2.2" fill="#E39784" opacity="0.45" stroke="none" />
+        <path d="M110 94.5 Q111.5 95 112.5 94.2" fill="none" stroke="#9A483A" strokeWidth="0.85" />
+        {/* Ornate golden crown with ruby & leaf tips */}
+        <path d="M91 75 L92 63 L98 69 L103 60 L108 69 L114 64 L113 75 Z" fill="url(#qpGold)" strokeWidth="1.15" />
+        <circle cx="103" cy="70" r="1.5" fill="#C93B2B" strokeWidth="0.6" />
+
+        {/* Graceful arms & hands cradling beveled Golden Pentacle */}
+        <path d="M100 108 C104 122, 112 132, 124 134" fill="none" stroke="#B83021" strokeWidth="7" />
+        <path d="M100 108 C104 122, 112 132, 124 134" fill="none" strokeWidth="1.1" />
+        <g transform="translate(136, 127)">
+          <circle cx="0" cy="0" r="18" fill="url(#qpGold)" strokeWidth="1.4" />
+          <circle cx="0" cy="0" r="14.2" fill="#FBE588" strokeWidth="1" />
+          <polygon
+            points="0,-12.5 3.5,-3.8 12.5,-3.8 5.4,1.5 8.1,10.2 0,5 -8.1,10.2 -5.4,1.5 -12.5,-3.8 -3.5,-3.8"
+            fill="url(#qpGold)"
+            strokeWidth="1.15"
+          />
+          <circle cx="0" cy="0" r="14.2" fill="none" stroke="#9D6F1B" strokeWidth="0.6" strokeDasharray="2 2" />
+        </g>
+        {/* Left & right hands gently supporting coin */}
+        <path d="M118 131 C122 136, 128 138, 134 136 C132 132, 126 129, 121 129 Z" fill="#F2C8A4" strokeWidth="1" />
+        <path d="M142 137 C147 137, 152 134, 153 129 C149 128, 145 131, 142 134 Z" fill="#F2C8A4" strokeWidth="1" />
+
+        {/* Leaping brown hare in bottom right grass */}
+        <g transform="translate(160, 212)">
+          <ellipse cx="-2" cy="8" rx="14" ry="3.5" fill="#3B5422" opacity="0.45" stroke="none" />
+          <path d="M-10 3 C-4 -6, 6 -5, 11 1 C8 5, -4 6, -10 3 Z" fill="#A67647" strokeWidth="1.15" />
+          <path d="M-8 3 L-13 8 M6 3 L12 7" fill="none" stroke="#8C6036" strokeWidth="2.2" />
+          <circle cx="9.5" cy="-3.5" r="4.2" fill="#A67647" strokeWidth="1.1" />
+          <ellipse cx="7.5" cy="-10.5" rx="1.6" ry="5" transform="rotate(-18 7.5 -10.5)" fill="#A67647" strokeWidth="0.95" />
+          <ellipse cx="10.8" cy="-10" rx="1.5" ry="4.6" transform="rotate(6 10.8 -10)" fill="#B88757" strokeWidth="0.95" />
+          <circle cx="-10.5" cy="2" r="2.4" fill="#F5EFE2" strokeWidth="0.85" />
+          <circle cx="11" cy="-4.2" r="0.7" fill={INK} stroke="none" />
+        </g>
+
+        {/* Meadow grass tufts & golden/crimson wildflowers */}
         {[
-          [56, 214], [82, 222], [116, 218], [140, 226],
-        ].map(([fx, fy], idx) => (
-          <circle key={idx} cx={fx} cy={fy} r="2.4" fill={idx % 2 === 0 ? '#F8DC68' : '#E86655'} strokeWidth="0.7" />
+          [48, 204], [64, 224], [84, 214], [108, 226], [130, 212], [180, 224],
+        ].map(([gx, gy], idx) => (
+          <path
+            key={idx}
+            d={`M${gx} ${gy} L${gx - 3} ${gy - 7} M${gx} ${gy} L${gx} ${gy - 8} M${gx} ${gy} L${gx + 3} ${gy - 6}`}
+            fill="none"
+            stroke="#2B491D"
+            strokeWidth="0.9"
+          />
+        ))}
+        {[
+          [56, 214, '#F8DC68'], [78, 222, '#E86655'], [118, 216, '#F8DC68'], [140, 224, '#F5EFE2'],
+        ].map(([fx, fy, color], idx) => (
+          <circle key={idx} cx={Number(fx)} cy={Number(fy)} r="2.5" fill={String(color)} strokeWidth="0.75" />
         ))}
       </g>
     );

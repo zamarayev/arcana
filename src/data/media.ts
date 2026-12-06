@@ -84,6 +84,7 @@ import rwsNinePentacles from '../assets/images/rws_nine_pentacles_1796494010675.
 import rwsTenPentacles from '../assets/images/rws_ten_pentacles_1796494012144.jpg';
 import rwsPagePentacles from '../assets/images/rws_page_pentacles_1796494012297.jpg';
 import rwsKnightPentacles from '../assets/images/rws_knight_pentacles_1796494011973.jpg';
+import rwsQueenPentacles from '../assets/images/rws_queen_pentacles_1796539462834.jpg';
 import rwsKingPentacles from '../assets/images/rws_king_pentacles_1796494717500.jpg';
 
 export const MEDIA_ASSETS = {
@@ -175,6 +176,7 @@ export const CARD_ART_MAP: Record<string, string> = {
   'pentacles-ten': rwsTenPentacles,
   'pentacles-page': rwsPagePentacles,
   'pentacles-knight': rwsKnightPentacles,
+  'pentacles-queen': rwsQueenPentacles,
   'pentacles-king': rwsKingPentacles,
 };
 
