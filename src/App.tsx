@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type TouchEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, type MainTab } from './components/Navigation';
+import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from './domain/swipe';
 import type { ReadingRecord, UserSettings } from './domain/types';
 import {
   DEFAULT_SETTINGS,
@@ -31,6 +32,7 @@ export function App() {
   const [subRoute, setSubRoute] = useState<SubRoute>('none');
   const [transitionDir, setTransitionDir] = useState<TransitionDir>('up');
   const [dragOffsetX, setDragOffsetX] = useState(0);
+  const [snapBack, setSnapBack] = useState(false);
   const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
   const [readings, setReadings] = useState<ReadingRecord[]>([]);
   const [selectedHistoryReading, setSelectedHistoryReading] = useState<ReadingRecord | null>(null);
@@ -40,12 +42,18 @@ export function App() {
   );
   const [loaded, setLoaded] = useState(false);
 
-  const touchRef = useRef<{
-    startX: number;
-    startY: number;
-    locked: 'none' | 'horizontal' | 'vertical';
-    active: boolean;
-  }>({ startX: 0, startY: 0, locked: 'none', active: false });
+  const swipeAreaRef = useRef<HTMLElement | null>(null);
+  const activeTabRef = useRef<MainTab>(activeTab);
+  const subRouteRef = useRef<SubRoute>(subRoute);
+  const suppressClickRef = useRef(false);
+
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
+
+  useEffect(() => {
+    subRouteRef.current = subRoute;
+  }, [subRoute]);
 
   const refreshData = useCallback(async () => {
     const [loadedSettings, loadedReadings, queueCount] = await Promise.all([
@@ -152,73 +160,192 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
-    if (subRoute !== 'none' || e.touches.length !== 1) return;
-    if (typeof document !== 'undefined' && document.querySelector('[role="dialog"]')) return;
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('input, textarea, select, [data-no-swipe="true"]')) return;
+  const selectMainTabRef = useRef(selectMainTab);
+  useEffect(() => {
+    selectMainTabRef.current = selectMainTab;
+  }, [selectMainTab]);
 
-    const touch = e.touches[0];
-    touchRef.current = {
-      startX: touch.clientX,
-      startY: touch.clientY,
-      locked: 'none',
-      active: true,
+  useEffect(() => {
+    if (!loaded) return;
+    const el = swipeAreaRef.current;
+    if (!el) return;
+
+    const gesture = {
+      active: false,
+      mode: 'none' as 'none' | 'touch' | 'pointer',
+      pointerId: -1,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      lastY: 0,
+      startTime: 0,
+      locked: 'none' as SwipeLock,
     };
-  };
 
-  const handleTouchMove = (e: TouchEvent<HTMLElement>) => {
-    const state = touchRef.current;
-    if (!state.active || e.touches.length !== 1) return;
-    const touch = e.touches[0];
-    const dx = touch.clientX - state.startX;
-    const dy = touch.clientY - state.startY;
+    const canStartSwipe = (target: EventTarget | null) => {
+      if (subRouteRef.current !== 'none') return false;
+      if (document.querySelector('[role="dialog"]')) return false;
+      const node = target as HTMLElement | null;
+      if (node?.closest('input, textarea, select, [data-no-swipe="true"]')) return false;
+      return true;
+    };
 
-    if (state.locked === 'none') {
-      if (Math.abs(dy) > 12 && Math.abs(dy) >= Math.abs(dx)) {
-        state.locked = 'vertical';
-        return;
-      }
-      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.25) {
-        state.locked = 'horizontal';
-      }
-    }
-
-    if (state.locked === 'horizontal') {
-      const currentIdx = MAIN_TABS.indexOf(activeTab);
+    const applyDrag = (dx: number) => {
+      const currentIdx = MAIN_TABS.indexOf(activeTabRef.current);
       const atLeftEdge = currentIdx === 0 && dx > 0;
       const atRightEdge = currentIdx === MAIN_TABS.length - 1 && dx < 0;
-      const factor = atLeftEdge || atRightEdge ? 0.12 : 0.28;
-      const clamped = Math.max(-28, Math.min(28, dx * factor));
+      const factor = atLeftEdge || atRightEdge ? 0.16 : 0.45;
+      const clamped = Math.max(-64, Math.min(64, dx * factor));
+      setSnapBack(false);
       setDragOffsetX(clamped);
-    }
-  };
+    };
 
-  const handleTouchEnd = (e: TouchEvent<HTMLElement>) => {
-    const state = touchRef.current;
-    touchRef.current.active = false;
-    setDragOffsetX(0);
+    const finishGesture = (dx: number, dy: number, allowFromCancel = false) => {
+      const elapsedMs = Date.now() - gesture.startTime;
+      const direction = resolveSwipeDirection({
+        dx,
+        dy,
+        elapsedMs,
+        locked: gesture.locked,
+        allowFromCancel,
+      });
 
-    if (!state.active || state.locked !== 'horizontal' || subRoute !== 'none') return;
-    const touch = e.changedTouches[0];
-    if (!touch) return;
+      const currentIdx = MAIN_TABS.indexOf(activeTabRef.current);
+      if (direction === 'next' && currentIdx < MAIN_TABS.length - 1) {
+        setSnapBack(false);
+        setDragOffsetX(0);
+        selectMainTabRef.current(MAIN_TABS[currentIdx + 1]);
+      } else if (direction === 'prev' && currentIdx > 0) {
+        setSnapBack(false);
+        setDragOffsetX(0);
+        selectMainTabRef.current(MAIN_TABS[currentIdx - 1]);
+      } else {
+        setSnapBack(true);
+        setDragOffsetX(0);
+      }
+    };
 
-    const dx = touch.clientX - state.startX;
-    const dy = touch.clientY - state.startY;
-    if (Math.abs(dx) <= 52 || Math.abs(dx) <= Math.abs(dy) * 1.35) return;
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1 || !canStartSwipe(e.target)) return;
+      const t = e.touches[0];
+      gesture.active = true;
+      gesture.mode = 'touch';
+      gesture.startX = t.clientX;
+      gesture.startY = t.clientY;
+      gesture.lastX = t.clientX;
+      gesture.lastY = t.clientY;
+      gesture.startTime = Date.now();
+      gesture.locked = 'none';
+    };
 
-    const currentIdx = MAIN_TABS.indexOf(activeTab);
-    if (dx < 0 && currentIdx < MAIN_TABS.length - 1) {
-      selectMainTab(MAIN_TABS[currentIdx + 1]);
-    } else if (dx > 0 && currentIdx > 0) {
-      selectMainTab(MAIN_TABS[currentIdx - 1]);
-    }
-  };
+    const onTouchMove = (e: TouchEvent) => {
+      if (!gesture.active || gesture.mode !== 'touch' || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - gesture.startX;
+      const dy = t.clientY - gesture.startY;
+      gesture.lastX = t.clientX;
+      gesture.lastY = t.clientY;
+      gesture.locked = updateSwipeLock(gesture.locked, dx, dy);
 
-  const handleTouchCancel = () => {
-    touchRef.current.active = false;
-    setDragOffsetX(0);
-  };
+      if (gesture.locked === 'horizontal') {
+        if (e.cancelable) e.preventDefault();
+        applyDrag(dx);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!gesture.active || gesture.mode !== 'touch') return;
+      gesture.active = false;
+      gesture.mode = 'none';
+      const t = e.changedTouches[0];
+      const dx = (t ? t.clientX : gesture.lastX) - gesture.startX;
+      const dy = (t ? t.clientY : gesture.lastY) - gesture.startY;
+      finishGesture(dx, dy, false);
+    };
+
+    const onTouchCancel = () => {
+      if (!gesture.active || gesture.mode !== 'touch') return;
+      gesture.active = false;
+      gesture.mode = 'none';
+      const dx = gesture.lastX - gesture.startX;
+      const dy = gesture.lastY - gesture.startY;
+      finishGesture(dx, dy, true);
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' || e.button !== 0 || !canStartSwipe(e.target)) return;
+      gesture.active = true;
+      gesture.mode = 'pointer';
+      gesture.pointerId = e.pointerId;
+      gesture.startX = e.clientX;
+      gesture.startY = e.clientY;
+      gesture.lastX = e.clientX;
+      gesture.lastY = e.clientY;
+      gesture.startTime = Date.now();
+      gesture.locked = 'none';
+      suppressClickRef.current = false;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!gesture.active || gesture.mode !== 'pointer' || e.pointerId !== gesture.pointerId) return;
+      const dx = e.clientX - gesture.startX;
+      const dy = e.clientY - gesture.startY;
+      gesture.lastX = e.clientX;
+      gesture.lastY = e.clientY;
+      gesture.locked = updateSwipeLock(gesture.locked, dx, dy);
+
+      if (gesture.locked === 'horizontal') {
+        if (Math.abs(dx) > 18) {
+          suppressClickRef.current = true;
+          window.getSelection()?.removeAllRanges();
+        }
+        applyDrag(dx);
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!gesture.active || gesture.mode !== 'pointer' || e.pointerId !== gesture.pointerId) return;
+      gesture.active = false;
+      gesture.mode = 'none';
+      const dx = e.clientX - gesture.startX;
+      const dy = e.clientY - gesture.startY;
+      finishGesture(dx, dy, false);
+      if (suppressClickRef.current) {
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 80);
+      }
+    };
+
+    const onPointerCancel = (e: PointerEvent) => {
+      if (!gesture.active || gesture.mode !== 'pointer' || e.pointerId !== gesture.pointerId) return;
+      gesture.active = false;
+      gesture.mode = 'none';
+      suppressClickRef.current = false;
+      setSnapBack(true);
+      setDragOffsetX(0);
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    el.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchCancel);
+      el.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+    };
+  }, [loaded]);
 
   const todayIsoDate = new Date().toISOString().slice(0, 10);
   const todayDailyReading = useMemo(
@@ -235,7 +362,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#171923] text-[#F5F1F5]">
+    <div className="flex min-h-screen flex-col bg-[#171923] text-[#F5F1F5]">
       <Navigation
         activeTab={activeTab}
         onSelectTab={selectMainTab}
@@ -248,18 +375,24 @@ export function App() {
       />
 
       <main
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        onTouchCancel={handleTouchCancel}
-        className="mx-auto max-w-6xl touch-pan-y px-4 pt-6 pb-24 sm:px-6 md:pt-8 md:pb-14"
+        ref={swipeAreaRef}
+        onClickCapture={(e) => {
+          if (suppressClickRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            suppressClickRef.current = false;
+          }
+        }}
+        className="w-full flex-1 touch-pan-y overscroll-x-none"
       >
-        <div
-          style={{
-            transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
-            transition: dragOffsetX === 0 ? 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
-          }}
-        >
+        <div className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 md:pt-8 md:pb-14">
+          <div
+            style={{
+              transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
+              opacity: dragOffsetX !== 0 ? Math.max(0.72, 1 - Math.abs(dragOffsetX) / 220) : undefined,
+              transition: snapBack ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out' : 'none',
+            }}
+          >
           <div
             key={`${subRoute}:${activeTab}`}
             className={
@@ -342,6 +475,7 @@ export function App() {
               />
             )}
           </div>
+        </div>
         </div>
       </main>
     </div>

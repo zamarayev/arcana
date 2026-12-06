@@ -1,4 +1,4 @@
-const CACHE_NAME = 'arcana-shell-v1';
+const CACHE_NAME = 'arcana-shell-v2';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/arcana-icon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -22,20 +22,24 @@ self.addEventListener('fetch', (event) => {
   if (event.request.headers.has('range')) return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/audio/')) return;
+  if (
+    url.pathname.startsWith('/audio/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/@vite/') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

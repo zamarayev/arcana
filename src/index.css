@@ -19,6 +19,7 @@
     font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
     font-size: 16px;
     -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-x: none;
   }
 
   body {
@@ -26,6 +27,7 @@
     color: #F5F1F5;
     min-height: 100dvh;
     overflow-x: hidden;
+    overscroll-behavior-x: none;
   }
 
   h1, h2, h3, .font-display {
@@ -67,7 +69,7 @@
 @keyframes arcanaViewRight {
   from {
     opacity: 0;
-    transform: translate3d(26px, 0, 0);
+    transform: translate3d(56px, 0, 0);
   }
   to {
     opacity: 1;
@@ -78,7 +80,7 @@
 @keyframes arcanaViewLeft {
   from {
     opacity: 0;
-    transform: translate3d(-26px, 0, 0);
+    transform: translate3d(-56px, 0, 0);
   }
   to {
     opacity: 1;
