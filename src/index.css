@@ -26,7 +26,7 @@
     background-color: #171923;
     color: #F5F1F5;
     min-height: 100dvh;
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-x: none;
   }
 

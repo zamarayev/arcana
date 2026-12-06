@@ -143,7 +143,9 @@ export function App() {
       if (tab !== 'history') {
         setSelectedHistoryReading(null);
       }
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
     },
     [activeTab, subRoute]
   );
@@ -383,7 +385,7 @@ export function App() {
             suppressClickRef.current = false;
           }
         }}
-        className="w-full flex-1 touch-pan-y overscroll-x-none"
+        className="w-full flex-1 overflow-x-clip touch-pan-y overscroll-x-none"
       >
         <div className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 md:pt-8 md:pb-14">
           <div

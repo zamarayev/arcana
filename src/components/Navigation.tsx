@@ -39,7 +39,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   return (
     <>
       {/* Desktop Top Bar — 3-zone contract */}
-      <header className="sticky top-0 z-30 border-b border-[#77718D]/20 bg-[#171923]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#77718D]/20 bg-[#171923]/98 [transform:translate3d(0,0,0)]">
         <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 md:h-16">
           {/* Zone 1: Brand Wordmark */}
           <button
@@ -117,7 +117,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
       {/* Mobile Fixed Bottom Navigation — Exact 5 tabs */}
       <nav
-        className="pb-safe fixed right-0 bottom-0 left-0 z-40 border-t border-[#77718D]/25 bg-[#171923]/95 backdrop-blur-md md:hidden"
+        className="pb-safe fixed right-0 bottom-0 left-0 z-40 border-t border-[#77718D]/25 bg-[#171923] [transform:translate3d(0,0,0)] md:hidden"
         aria-label="Mobile bottom navigation"
       >
         <div className="grid h-14 grid-cols-5 items-center">
