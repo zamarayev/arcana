@@ -24,11 +24,12 @@ Frontend и UI (подтверждено `package.json` и кодом):
 - `lucide-react`.
 - Типизированный словарь переводов RU/UK (`src/i18n/translations.ts`, `UI_COPY`; см. `docs/DECISIONS.md` D-001, D-002).
 
-Локальное хранение и PWA:
+Локальное хранение, медиа и PWA:
 
 - IndexedDB через самописную обёртку с резервным `localStorage` (`src/infrastructure/storage.ts`; см. D-001).
 - Ручной Service Worker (`public/sw.js`) + Cache Storage (`arcana-shell-v2`).
 - Web App Manifest (`public/manifest.webmanifest`, на текущий момент с одной SVG-иконкой).
+- Фоновое аудио: виртуальный модуль `virtual:arcana-audio` (`arcanaAudioPlugin` в `vite.config.ts`) + `useAmbientAudio` (`src/hooks/useAmbientAudio.ts`); главный трек — `public/audio/reiki.mp3`, прежний трек `public/audio/app_music3.mp3` отключён (`DISABLED_AMBIENT_TRACK_FILES`).
 
 Тестирование:
 

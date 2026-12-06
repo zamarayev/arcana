@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AMBIENT_AUDIO_TRACKS } from 'virtual:arcana-audio';
+import { AMBIENT_AUDIO_TRACKS, PRIMARY_AMBIENT_TRACK } from 'virtual:arcana-audio';
 
 interface UseAmbientAudioOptions {
   soundEnabled: boolean;
@@ -10,7 +10,7 @@ export function useAmbientAudio({
   soundEnabled,
   onPersistSoundEnabled,
 }: UseAmbientAudioOptions) {
-  const trackUrl = AMBIENT_AUDIO_TRACKS[0] ?? null;
+  const trackUrl = PRIMARY_AMBIENT_TRACK ?? AMBIENT_AUDIO_TRACKS[0] ?? null;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
 
