@@ -101,16 +101,37 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   }
 
   const topLabel = getTopLabel(card, locale);
+  const titleText = card.name[locale];
   const customArtworkUrl = CARD_ART_MAP[card.id];
   const customScaleClass = CARD_ART_SCALE[card.id] ?? 'scale-[1.09]';
   const isCompact = size === 'sm';
+  const isFluid = size === 'fluid';
+
+  const getTitleClassName = () => {
+    const len = titleText.length;
+    if (size === 'sm') {
+      if (len >= 16) return 'text-[7.5px] leading-tight tracking-[-0.01em]';
+      if (len >= 13) return 'text-[8px] leading-tight tracking-normal';
+      return 'text-[9px] leading-tight tracking-wide';
+    }
+    if (size === 'fluid') {
+      if (len >= 16) return 'text-[8.5px] leading-tight tracking-[-0.01em] sm:text-[9.5px]';
+      if (len >= 13) return 'text-[9px] leading-tight tracking-normal sm:text-[10.5px]';
+      return 'text-[10px] leading-tight tracking-wide sm:text-xs';
+    }
+    if (size === 'md') {
+      if (len >= 16) return 'text-[9.5px] leading-tight tracking-normal';
+      return 'text-[10.5px] leading-tight tracking-wider';
+    }
+    return 'text-[11px] leading-tight tracking-wider sm:text-xs';
+  };
 
   return (
     <Wrapper
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={`group relative flex flex-col overflow-hidden rounded-xl border border-[#C6A768] bg-gradient-to-b from-[#F0E5CA] via-[#EADAB5] to-[#DFCB9D] shadow-xl transition-transform duration-200 ${
-        isCompact ? 'p-1.5' : 'p-2'
+        isCompact ? 'p-1.5' : isFluid ? 'p-1.5 sm:p-2' : 'p-2'
       } ${
         onClick
           ? 'cursor-pointer hover:-translate-y-1 hover:border-[#E5CFA0] focus-visible:outline-2 focus-visible:outline-[#D2B982]'
@@ -134,7 +155,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
           {customArtworkUrl && !frontImgFailed ? (
             <img
               src={customArtworkUrl}
-              alt={card.name[locale]}
+              alt={titleText}
               referrerPolicy="no-referrer"
               onError={() => setFrontImgFailed(true)}
               className={`h-full w-full ${customScaleClass} object-cover object-center`}
@@ -145,7 +166,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
               preserveAspectRatio="xMidYMid slice"
               className="h-full w-full"
               role="img"
-              aria-label={card.name[locale]}
+              aria-label={titleText}
             >
               <defs>
                 <linearGradient id="rwsSkyYellow" x1="0" y1="0" x2="0" y2="1">
@@ -197,16 +218,12 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
 
         {/* Classic Rider-Waite-Smith bottom ivory title nameplate */}
         <div
-          className={`border-t-[1.5px] border-[#1B1817] bg-[#EFE3C5] px-1 text-center ${
-            isCompact ? 'py-0.5' : 'py-1'
+          className={`flex min-h-[20px] items-center justify-center border-t-[1.5px] border-[#1B1817] bg-[#EFE3C5] px-1 text-center ${
+            isCompact || isFluid ? 'py-0.5' : 'py-1'
           }`}
         >
-          <span
-            className={`font-display block truncate font-bold tracking-wider text-[#1B1817] uppercase ${
-              isCompact ? 'text-[9px] leading-tight' : 'text-[10.5px] leading-tight sm:text-xs'
-            }`}
-          >
-            {card.name[locale]}
+          <span className={`font-display block font-bold text-[#1B1817] uppercase ${getTitleClassName()}`}>
+            {titleText}
           </span>
         </div>
       </div>
