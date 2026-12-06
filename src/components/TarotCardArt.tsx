@@ -3,6 +3,7 @@ import type { CardOrientation, Locale, TarotCard } from '../domain/types';
 import { CARD_ART_MAP, CARD_ART_SCALE, MEDIA_ASSETS } from '../data/media';
 import { MajorArcanaArt } from './tarotIllustrations/MajorArcanaArt';
 import { MinorArcanaArt } from './tarotIllustrations/MinorArcanaArt';
+import { TarotCardMotionOverlay } from './TarotCardMotionOverlay';
 
 interface TarotCardArtProps {
   card: TarotCard;
@@ -110,6 +111,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   const customScaleClass = CARD_ART_SCALE[card.id] ?? 'scale-[1.09]';
   const isCompact = size === 'sm';
   const isFluid = size === 'fluid';
+  const richMotion = size === 'md' || size === 'lg';
 
   const getTitleClassName = () => {
     const len = titleText.length;
@@ -165,6 +167,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
 
         {/* Full-color Rider-Waite-Smith illustration window */}
         <div className="relative flex-1 overflow-hidden bg-[#F5EBD0]">
+          <div className={`h-full w-full ${richMotion && !faceDown ? 'animate-art-breathe' : ''}`}>
           {customArtworkUrl && !frontImgFailed ? (
             <img
               src={customArtworkUrl}
@@ -227,6 +230,8 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
               )}
             </svg>
           )}
+          </div>
+          {!faceDown && <TarotCardMotionOverlay card={card} rich={richMotion} />}
         </div>
 
         {/* Classic Rider-Waite-Smith bottom ivory title nameplate */}
@@ -263,6 +268,10 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
               </div>
             </div>
           )}
+          <div
+            aria-hidden="true"
+            className="animate-back-pulse pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgba(210,185,130,0.28),transparent_68%)] mix-blend-screen"
+          />
         </div>
       </div>
     </Wrapper>
