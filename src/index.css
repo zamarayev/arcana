@@ -303,6 +303,93 @@
   animation: arcanaLightningFlash 6.8s ease-in-out infinite;
 }
 
+@keyframes arcanaCounterSpin {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes arcanaRipple {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.45);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes arcanaPetalFloat {
+  0% {
+    opacity: 0;
+    transform: translate3d(-8px, -16px, 0) rotate(0deg);
+  }
+  25% {
+    opacity: 0.85;
+  }
+  75% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(14px, 56px, 0) rotate(140deg);
+  }
+}
+
+@keyframes arcanaBeamPulse {
+  0%, 100% {
+    opacity: 0.14;
+    transform: scaleX(0.92);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scaleX(1.06);
+  }
+}
+
+@keyframes arcanaCrownSparks {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.9);
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(14px, 44px, 0) scale(0.3);
+  }
+}
+
+.animate-counter-spin {
+  animation: arcanaCounterSpin 34s linear infinite;
+  will-change: transform;
+}
+
+.animate-ripple {
+  animation: arcanaRipple 4.2s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-petal-float {
+  animation: arcanaPetalFloat 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-beam-pulse {
+  animation: arcanaBeamPulse 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-crown-sparks {
+  animation: arcanaCrownSparks 3.2s ease-in infinite;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
