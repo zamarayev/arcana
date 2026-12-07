@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ExternalLink, Search } from 'lucide-react';
 import { PRODUCT_CATEGORIES, SHOP_PRODUCTS } from '../data/shop';
 import type { Locale, ProductCategorySlug } from '../domain/types';
-import { UI_COPY } from '../i18n/translations';
+import { pickLocalized, UI_COPY } from '../i18n/translations';
 
 interface ShopViewProps {
   locale: Locale;
@@ -20,9 +20,9 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
       if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
       if (!q) return true;
       return (
-        p.name[locale].toLowerCase().includes(q) ||
-        p.description[locale].toLowerCase().includes(q) ||
-        p.sellerName[locale].toLowerCase().includes(q)
+        pickLocalized(p.name, locale).toLowerCase().includes(q) ||
+        pickLocalized(p.description, locale).toLowerCase().includes(q) ||
+        pickLocalized(p.sellerName, locale).toLowerCase().includes(q)
       );
     });
   }, [search, selectedCategory, locale]);
@@ -87,6 +87,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
           {filteredProducts.map((product) => {
             const catLabel =
               PRODUCT_CATEGORIES.find((c) => c.slug === product.category)?.label[locale] ?? '';
+            const prodName = pickLocalized(product.name, locale);
             return (
               <article
                 key={product.id}
@@ -96,7 +97,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                   {!brokenImages[product.id] ? (
                     <img
                       src={product.imageUrl}
-                      alt={product.name[locale]}
+                      alt={prodName}
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setBrokenImages((prev) => ({ ...prev, [product.id]: true }))
@@ -106,7 +107,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#222438] to-[#171923] p-6 text-center">
                       <span className="font-display text-2xl text-[#D2B982]">
-                        {product.name[locale]}
+                        {prodName}
                       </span>
                     </div>
                   )}
@@ -121,17 +122,17 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                       </span>
                     </div>
                     <h2 className="font-display mt-2 text-2xl font-semibold text-[#F5F1F5]">
-                      {product.name[locale]}
+                      {prodName}
                     </h2>
                     <p className="mt-2 text-sm leading-relaxed text-[#C9C5D0]">
-                      {product.description[locale]}
+                      {pickLocalized(product.description, locale)}
                     </p>
                   </div>
 
                   <div className="mt-5 space-y-3 border-t border-[#77718D]/20 pt-4">
                     <div className="text-xs text-[#C9C5D0]">
                       <span className="font-semibold text-[#F5F1F5]">{t.shop.seller}: </span>
-                      {product.sellerName[locale]} · {product.sellerLocation[locale]}
+                      {pickLocalized(product.sellerName, locale)} · {pickLocalized(product.sellerLocation, locale)}
                     </div>
                     <a
                       href={product.externalUrl}
@@ -139,7 +140,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                       rel="noopener noreferrer"
                       className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D2B982]/55 bg-[#222438] px-4 py-2.5 text-sm font-medium text-[#D2B982] transition-colors hover:bg-[#D2B982] hover:text-[#171923]"
                     >
-                      <span>{product.contactLabel[locale]}</span>
+                      <span>{pickLocalized(product.contactLabel, locale)}</span>
                       <ExternalLink className="h-4 w-4" />
                     </a>
                   </div>

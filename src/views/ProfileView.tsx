@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Download, HardDrive, Trash2, Upload, Volume2, VolumeX } from 'lucide-react';
 import type { Locale, UserSettings } from '../domain/types';
+import { getTraditions, resolveText } from '../adapters/knowledgeAdapter';
+import type { TraditionId } from '../domain/types/knowledge';
 import { UI_COPY } from '../i18n/translations';
 import { Modal } from '../components/Modal';
 import {
@@ -32,6 +34,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 }) => {
   const t = UI_COPY[locale];
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const traditions = getTraditions();
+  const activeTradition = (settings.preferredTradition ?? 'arcana_editorial') as TraditionId;
 
   const [persistMessage, setPersistMessage] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -108,7 +112,42 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           >
             Українська (UK)
           </button>
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ ...settings, locale: 'en' })}
+            className={`min-h-[44px] rounded-xl border px-5 py-2.5 text-sm font-semibold transition-colors ${
+              settings.locale === 'en'
+                ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
+                : 'border-[#77718D]/35 bg-[#303044] text-[#F5F1F5]'
+            }`}
+          >
+            English (EN)
+          </button>
         </div>
+      </section>
+
+      {/* Default Tarot Tradition */}
+      <section className="space-y-3 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+            {t.profile.traditionTitle}
+          </h2>
+          <p className="mt-1 text-xs text-[#C9C5D0]">{t.profile.traditionHint}</p>
+        </div>
+        <select
+          aria-label={t.profile.traditionTitle}
+          value={activeTradition}
+          onChange={(e) =>
+            onUpdateSettings({ ...settings, preferredTradition: e.target.value as TraditionId })
+          }
+          className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-4 py-3 text-sm text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
+        >
+          {traditions.map((tr) => (
+            <option key={tr.id} value={tr.id}>
+              {resolveText(tr.name, locale).text} ({tr.historicalPeriod})
+            </option>
+          ))}
+        </select>
       </section>
 
       {/* Optional preferences */}

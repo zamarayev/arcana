@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, type MainTab } from './components/Navigation';
 import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from './domain/swipe';
 import type { ReadingRecord, UserSettings } from './domain/types';
+import type { TraditionId } from './domain/types/knowledge';
 import {
   DEFAULT_SETTINGS,
   loadReadings,
@@ -105,7 +106,8 @@ export function App() {
   });
 
   const handleToggleLocale = async () => {
-    const nextLocale = settings.locale === 'ru' ? 'uk' : 'ru';
+    const nextLocale =
+      settings.locale === 'ru' ? 'uk' : settings.locale === 'uk' ? 'en' : 'ru';
     await handleUpdateSettings({ ...settings, locale: nextLocale });
   };
 
@@ -349,10 +351,30 @@ export function App() {
     };
   }, [loaded]);
 
-  const todayIsoDate = new Date().toISOString().slice(0, 10);
+  const getLocalIsoDate = () => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const todayLocalDate = getLocalIsoDate();
+  const preferredTradition = (settings.preferredTradition ?? 'arcana_editorial') as TraditionId;
+
+  const todayDailyReadings = useMemo(
+    () =>
+      readings.filter(
+        (r) => r.kind === 'daily' && (r.localDate ?? r.createdAt.slice(0, 10)) === todayLocalDate
+      ),
+    [readings, todayLocalDate]
+  );
+
   const todayDailyReading = useMemo(
-    () => readings.find((r) => r.kind === 'daily' && r.createdAt.slice(0, 10) === todayIsoDate),
-    [readings, todayIsoDate]
+    () =>
+      todayDailyReadings.find((r) => !r.dailyCategory || r.dailyCategory === 'general') ??
+      todayDailyReadings[0],
+    [todayDailyReadings]
   );
 
   if (!loaded) {
@@ -409,7 +431,9 @@ export function App() {
               <DailyView
                 locale={settings.locale}
                 allowReversed={settings.allowReversedCards}
-                todayReading={todayDailyReading}
+                preferredTradition={preferredTradition}
+                localDate={todayLocalDate}
+                todayReadings={todayDailyReadings}
                 syncEnabled={settings.syncEnabled}
                 onSaveReading={handleSaveReading}
                 onBack={closeSubRoute}
@@ -418,6 +442,7 @@ export function App() {
               <SolarView
                 locale={settings.locale}
                 settings={settings}
+                preferredTradition={preferredTradition}
                 onUpdateSettings={handleUpdateSettings}
                 onSaveReading={handleSaveReading}
                 onBack={closeSubRoute}
@@ -425,6 +450,7 @@ export function App() {
             ) : subRoute === 'encyclopedia' ? (
               <EncyclopediaView
                 locale={settings.locale}
+                preferredTradition={preferredTradition}
                 onBack={closeSubRoute}
               />
             ) : activeTab === 'home' ? (
@@ -447,6 +473,7 @@ export function App() {
               <SpreadsView
                 locale={settings.locale}
                 allowReversed={settings.allowReversedCards}
+                preferredTradition={preferredTradition}
                 syncEnabled={settings.syncEnabled}
                 onSaveReading={handleSaveReading}
                 onOpenEncyclopedia={() => openSubRoute('encyclopedia')}

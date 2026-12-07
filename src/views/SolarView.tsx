@@ -6,7 +6,8 @@ import { getCardInterpretation, shuffleCards, type ShuffledDrawItem } from '../d
 import { computeSolarCycle, daysInMonth, formatIsoDateShort } from '../domain/solar';
 import { synthesizeReading } from '../domain/synthesis';
 import type { DrawnCardRecord, Feb29Policy, Locale, ReadingRecord, UserSettings } from '../domain/types';
-import { getMonthsList, UI_COPY } from '../i18n/translations';
+import type { TraditionId } from '../domain/types/knowledge';
+import { getMonthsList, pickLocalized, UI_COPY } from '../i18n/translations';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { MEDIA_ASSETS } from '../data/media';
@@ -14,6 +15,7 @@ import { MEDIA_ASSETS } from '../data/media';
 interface SolarViewProps {
   locale: Locale;
   settings: UserSettings;
+  preferredTradition?: TraditionId;
   onUpdateSettings: (next: UserSettings) => Promise<void>;
   onSaveReading: (reading: ReadingRecord) => Promise<void>;
   onBack: () => void;
@@ -24,6 +26,7 @@ const SOLAR_IMAGE_URL = MEDIA_ASSETS.solarWheelEmblem;
 export const SolarView: React.FC<SolarViewProps> = ({
   locale,
   settings,
+  preferredTradition = 'arcana_editorial',
   onUpdateSettings,
   onSaveReading,
   onBack,
@@ -126,8 +129,13 @@ export const SolarView: React.FC<SolarViewProps> = ({
       spreadVersion: SOLAR_METHOD_CONFIG.version,
       spreadName: SOLAR_METHOD_CONFIG.name,
       selectedPeriod: 'solar',
+      traditionId: preferredTradition,
       cards: cardsList,
-      synthesisSnapshot: synthesizeReading(cardsList),
+      synthesisSnapshot: synthesizeReading(cardsList, {
+        traditionId: preferredTradition,
+        contextKey: 'general',
+        spreadName: SOLAR_METHOD_CONFIG.name,
+      }),
       note: '',
       tags: ['solar'],
       isFavorite: false,
@@ -163,7 +171,13 @@ export const SolarView: React.FC<SolarViewProps> = ({
       cardName: picked.card.name,
       orientation: picked.orientation,
       revealOrder: idx + 1,
-      interpretationSnapshot: getCardInterpretation(picked.card, picked.orientation),
+      interpretationSnapshot: getCardInterpretation(
+        picked.card,
+        picked.orientation,
+        position.key,
+        undefined,
+        preferredTradition
+      ),
       dateRangeLabel,
     };
 
@@ -192,7 +206,13 @@ export const SolarView: React.FC<SolarViewProps> = ({
         cardName: picked.card.name,
         orientation: picked.orientation,
         revealOrder: idx + 1,
-        interpretationSnapshot: getCardInterpretation(picked.card, picked.orientation),
+        interpretationSnapshot: getCardInterpretation(
+          picked.card,
+          picked.orientation,
+          position.key,
+          undefined,
+          preferredTradition
+        ),
         dateRangeLabel,
       });
     }
@@ -243,7 +263,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
               </h1>
               <p className="text-sm leading-relaxed text-[#C9C5D0]">{t.solar.subtitle}</p>
               <p className="rounded-xl border border-[#77718D]/25 bg-[#171923]/60 p-3.5 text-xs leading-relaxed text-[#C9C5D0]">
-                {SOLAR_METHOD_CONFIG.disclaimer[locale]}
+                {pickLocalized(SOLAR_METHOD_CONFIG.disclaimer, locale)}
               </p>
             </div>
             <div className="overflow-hidden rounded-2xl border border-[#D2B982]/30 bg-[#171923] md:col-span-4">
@@ -460,7 +480,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
               />
               <div className="min-w-0 flex-1 space-y-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-[#C9C5D0] tabular-nums">
-                  <span>{activeDrawn.positionName[locale]}</span>
+                  <span>{pickLocalized(activeDrawn.positionName, locale)}</span>
                   {activeDrawn.dateRangeLabel && (
                     <>
                       <span aria-hidden="true">·</span>
@@ -473,13 +493,13 @@ export const SolarView: React.FC<SolarViewProps> = ({
                   </span>
                 </div>
                 <h2 className="font-display text-2xl font-semibold text-[#F5F1F5]">
-                  {activeCard.name[locale]}
+                  {pickLocalized(activeCard.name, locale)}
                 </h2>
                 <p className="text-xs text-[#AAA5B8]">
-                  {activeDrawn.positionDescription[locale]}
+                  {pickLocalized(activeDrawn.positionDescription, locale)}
                 </p>
                 <p className="text-sm leading-relaxed text-[#F5F1F5]">
-                  {activeDrawn.interpretationSnapshot[locale]}
+                  {pickLocalized(activeDrawn.interpretationSnapshot, locale)}
                 </p>
               </div>
             </div>

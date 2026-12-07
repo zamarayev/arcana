@@ -1,3 +1,4 @@
+import { migrateLegacyReadings } from '../data/knowledge/cardsV4';
 import type { ReadingRecord, SyncOperation, UserSettings } from '../domain/types';
 
 const DB_NAME = 'arcana_local_db';
@@ -14,6 +15,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   birthDay: 15,
   feb29Policy: 'march-1',
   allowReversedCards: true,
+  preferredTradition: 'arcana_editorial',
   soundEnabled: false,
   syncEnabled: false,
 };
@@ -109,9 +111,10 @@ export async function saveSettings(settings: UserSettings): Promise<void> {
 export async function loadReadings(): Promise<ReadingRecord[]> {
   const db = await openDatabase();
   if (!db) {
-    return readFallback()
+    const raw = readFallback()
       .readings.filter((r) => !r.deletedAt)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return migrateLegacyReadings(raw).migrated;
   }
 
   return new Promise((resolve) => {
@@ -121,7 +124,7 @@ export async function loadReadings(): Promise<ReadingRecord[]> {
       const list = (req.result as ReadingRecord[])
         .filter((r) => !r.deletedAt)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      resolve(list);
+      resolve(migrateLegacyReadings(list).migrated);
     };
     req.onerror = () => resolve([]);
   });
@@ -200,7 +203,7 @@ export async function exportAllLocalData(): Promise<string> {
   const [readings, settings] = await Promise.all([loadReadings(), loadSettings()]);
   const payload = {
     app: 'ARCANA',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: new Date().toISOString(),
     settings,
     readings,
@@ -222,7 +225,9 @@ export async function importLocalData(jsonText: string): Promise<{
     throw new Error('Invalid ARCANA export format');
   }
 
-  for (const reading of parsed.readings) {
+  const { migrated } = migrateLegacyReadings(parsed.readings);
+
+  for (const reading of migrated) {
     if (reading && typeof reading.id === 'string' && Array.isArray(reading.cards)) {
       await upsertReading(
         {
@@ -241,7 +246,7 @@ export async function importLocalData(jsonText: string): Promise<{
     await saveSettings(nextSettings);
   }
 
-  return { readingsCount: parsed.readings.length, settings: nextSettings };
+  return { readingsCount: migrated.length, settings: nextSettings };
 }
 
 export async function wipeAllLocalData(): Promise<void> {

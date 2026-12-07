@@ -44,11 +44,11 @@ function getTopLabel(card: TarotCard, locale: Locale): string {
   if (card.number <= 10) {
     return ROMAN_MINOR[card.number] ?? String(card.number);
   }
-  const courtLabels: Record<number, { ru: string; uk: string }> = {
-    11: { ru: 'ПАЖ', uk: 'ПАЖ' },
-    12: { ru: 'РЫЦАРЬ', uk: 'ЛИЦАР' },
-    13: { ru: 'КОРОЛЕВА', uk: 'КОРОЛЕВА' },
-    14: { ru: 'КОРОЛЬ', uk: 'КОРОЛЬ' },
+  const courtLabels: Record<number, { ru: string; uk: string; en: string }> = {
+    11: { ru: 'ПАЖ', uk: 'ПАЖ', en: 'PAGE' },
+    12: { ru: 'РЫЦАРЬ', uk: 'ЛИЦАР', en: 'KNIGHT' },
+    13: { ru: 'КОРОЛЕВА', uk: 'КОРОЛЕВА', en: 'QUEEN' },
+    14: { ru: 'КОРОЛЬ', uk: 'КОРОЛЬ', en: 'KING' },
   };
   return courtLabels[card.number]?.[locale] ?? ROMAN_MINOR[card.number];
 }
@@ -289,7 +289,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   const showBack = faceDown || mountShowingBack;
 
   const topLabel = getTopLabel(card, locale);
-  const titleText = card.name[locale];
+  const titleText = card.name[locale] ?? card.name.ru;
   const artKey = CARD_ART_MAP[card.id] ? card.id : card.legacyId ?? card.id;
   const customArtworkUrl = CARD_ART_MAP[artKey];
   const customScaleClass = CARD_ART_SCALE[artKey] ?? 'scale-[1.09]';

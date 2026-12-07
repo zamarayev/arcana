@@ -1,6 +1,10 @@
-export type Locale = 'ru' | 'uk';
+export type Locale = 'ru' | 'uk' | 'en';
 
-export type LocalizedText = Record<Locale, string>;
+export type LocalizedText = {
+  ru: string;
+  uk: string;
+  en?: string;
+};
 
 export type ArcanaType = 'major' | 'minor';
 
@@ -8,13 +12,33 @@ export type TarotSuit = 'wands' | 'cups' | 'swords' | 'pentacles';
 
 export type CardOrientation = 'upright' | 'reversed';
 
+export type DailyCategorySlug =
+  | 'general'
+  | 'love'
+  | 'finance'
+  | 'career'
+  | 'family'
+  | 'self_discovery'
+  | 'friendship'
+  | 'creativity'
+  | 'wellbeing'
+  | 'spirituality'
+  | 'choices';
+
 export type SpreadCategorySlug =
   | 'love'
   | 'career'
   | 'finance'
   | 'family'
   | 'self'
-  | 'general';
+  | 'general'
+  | 'friendship'
+  | 'creativity'
+  | 'psychology'
+  | 'spirituality'
+  | 'choices'
+  | 'life_changes'
+  | 'wellbeing';
 
 export type SpreadPeriod = 'day' | 'week' | 'month' | 'year';
 
@@ -186,6 +210,23 @@ export interface ReadingSynthesis {
     count: number;
   };
   orientationInteractions: OrientationInteractionInsight[];
+  elementalBalances?: {
+    counts: Record<'fire' | 'water' | 'air' | 'earth', number>;
+    missingElements: Array<'fire' | 'water' | 'air' | 'earth'>;
+    dignityNotes: LocalizedText[];
+  };
+  majorArcanaRatioBand?: {
+    band: '0' | '1-2' | '3+';
+    explanation: LocalizedText;
+  };
+  dynamicInsights?: Array<{
+    ruleId: string;
+    interactionType: string;
+    theme: LocalizedText;
+    explanation: LocalizedText;
+    advice: LocalizedText;
+  }>;
+  aiSynthesisPrompt?: LocalizedText;
   summary: LocalizedText;
 }
 
@@ -213,6 +254,9 @@ export interface ReadingRecord {
   spreadVersion: string;
   spreadName: LocalizedText;
   selectedPeriod?: SpreadPeriod | SpreadContext;
+  dailyCategory?: DailyCategorySlug;
+  localDate?: string;
+  traditionId?: string;
   question?: string;
   cards: DrawnCardRecord[];
   synthesisSnapshot?: ReadingSynthesis;
@@ -246,6 +290,7 @@ export interface UserSettings {
   birthDay?: number;
   feb29Policy: Feb29Policy;
   allowReversedCards: boolean;
+  preferredTradition?: string;
   soundEnabled?: boolean;
   syncEnabled: boolean;
   lastSyncedAt?: string;

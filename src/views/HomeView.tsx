@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Compass, Sparkles, Sun } from 'lucide-react';
 import type { Locale, ReadingRecord } from '../domain/types';
-import { UI_COPY } from '../i18n/translations';
+import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { CARDS_BY_ID } from '../data/cards';
 import { MEDIA_ASSETS } from '../data/media';
@@ -142,10 +142,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-xs text-[#C9C5D0]">{t.home.dailyDoneToday}</p>
                 <p className="font-display text-xl font-semibold text-[#F5F1F5]">
-                  {todayCard.name[locale]}
+                  {pickLocalized(todayCard.name, locale)}
                 </p>
                 <p className="line-clamp-3 text-xs leading-relaxed text-[#C9C5D0]">
-                  {todayDailyReading.cards[0].interpretationSnapshot[locale]}
+                  {pickLocalized(todayDailyReading.cards[0].interpretationSnapshot, locale)}
                 </p>
                 <button
                   type="button"
@@ -256,7 +256,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         ) : (
           <div className="divide-y divide-[#77718D]/20 rounded-2xl border border-[#77718D]/25 bg-[#222438]">
             {recentReadings.map((reading) => {
-              const dateText = new Intl.DateTimeFormat(locale === 'uk' ? 'uk-UA' : 'ru-RU', {
+              const dateText = new Intl.DateTimeFormat(getIntlLocale(locale), {
                 day: 'numeric',
                 month: 'short',
                 hour: '2-digit',
@@ -284,7 +284,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       <span>{syncLabel}</span>
                     </div>
                     <p className="mt-1 truncate text-base font-medium text-[#F5F1F5]">
-                      {reading.spreadName[locale]}
+                      {pickLocalized(reading.spreadName, locale)}
                     </p>
                     {reading.question && (
                       <p className="mt-0.5 truncate text-xs text-[#C9C5D0]">{reading.question}</p>

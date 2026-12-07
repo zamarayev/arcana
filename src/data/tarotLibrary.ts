@@ -87,10 +87,10 @@ interface RawLibraryShape {
 const library = rawLibrary as RawLibraryShape;
 
 export const ELEMENT_LABELS: Record<TarotElement, LocalizedText> = {
-  Огонь: { ru: 'Огонь', uk: 'Вогонь' },
-  Вода: { ru: 'Вода', uk: 'Вода' },
-  Воздух: { ru: 'Воздух', uk: 'Повітря' },
-  Земля: { ru: 'Земля', uk: 'Земля' },
+  Огонь: { ru: 'Огонь', uk: 'Вогонь', en: 'Fire' },
+  Вода: { ru: 'Вода', uk: 'Вода', en: 'Water' },
+  Воздух: { ru: 'Воздух', uk: 'Повітря', en: 'Air' },
+  Земля: { ru: 'Земля', uk: 'Земля', en: 'Earth' },
 };
 
 const ASTROLOGY_UK_MAP: Record<string, string> = {
@@ -116,6 +116,31 @@ const ASTROLOGY_UK_MAP: Record<string, string> = {
   'Солнце / Лев': 'Сонце / Лев',
   'Плутон / Скорпион': 'Плутон / Скорпіон',
   'Сатурн / Козерог': 'Сатурн / Козоріг',
+};
+
+const ASTROLOGY_EN_MAP: Record<string, string> = {
+  'Водолей / Уран': 'Aquarius / Uranus',
+  'Близнецы / Дева': 'Gemini / Virgo',
+  'Луна / Рак': 'Moon / Cancer',
+  'Телец / Весы': 'Taurus / Libra',
+  Овен: 'Aries',
+  Телец: 'Taurus',
+  Близнецы: 'Gemini',
+  Рак: 'Cancer',
+  Лев: 'Leo',
+  Дева: 'Virgo',
+  'Юпитер / Стрелец': 'Jupiter / Sagittarius',
+  Весы: 'Libra',
+  'Рыбы / Нептун': 'Pisces / Neptune',
+  Скорпион: 'Scorpio',
+  Стрелец: 'Sagittarius',
+  Козерог: 'Capricorn',
+  'Марс / Овен': 'Mars / Aries',
+  Водолей: 'Aquarius',
+  Рыбы: 'Pisces',
+  'Солнце / Лев': 'Sun / Leo',
+  'Плутон / Скорпион': 'Pluto / Scorpio',
+  'Сатурн / Козерог': 'Saturn / Capricorn',
 };
 
 const ROMAN_MAJOR: Record<number, string> = {
@@ -189,6 +214,7 @@ function localizeAstrology(raw: string | null): LocalizedText | undefined {
   return {
     ru: raw,
     uk: ASTROLOGY_UK_MAP[raw] ?? raw,
+    en: ASTROLOGY_EN_MAP[raw] ?? raw,
   };
 }
 
@@ -218,14 +244,17 @@ function toTarotCard(entry: RawCardEntry): TarotCard {
     name: {
       ru: entry.name.ru,
       uk: entry.name.uk,
+      en: entry.name.en,
     },
     keywords: {
       ru: entry.keywords.upright.ru,
       uk: entry.keywords.upright.uk,
+      en: [entry.name.en, ELEMENT_LABELS[entry.element].en ?? 'Tarot', isMajor ? 'Major Arcana' : 'Minor Arcana'],
     },
     reversedKeywords: {
       ru: entry.keywords.reversed.ru,
       uk: entry.keywords.reversed.uk,
+      en: [entry.name.en, 'Reversed', 'Internalized'],
     },
     shortSummary: entry.upright.general,
     uprightMeaning: entry.upright.general,

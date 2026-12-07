@@ -21,17 +21,24 @@
 - [Безопасность](docs/SECURITY.md)
 - [Расходы](docs/COSTS.md)
 - [Дорожная карта](docs/ROADMAP.md)
+- [Модель контента](docs/CONTENT_MODEL.md)
+- [Методология Knowledge v4.0](docs/METHODOLOGY.md)
+- [Источники и лицензии](docs/SOURCES_AND_LICENSES.md)
+- [Словарь данных](docs/DATA_DICTIONARY.md)
+- [Миграция данных](docs/MIGRATION_GUIDE.md)
+- [Отчёт валидации](docs/VALIDATION_REPORT.md)
+- [Журнал изменений](docs/CHANGELOG.md)
 - [Решения проекта](docs/DECISIONS.md)
 
 ## Статус
-Существует рабочий прототип (React 19, Vite, TypeScript, Tailwind CSS 4) с интерфейсом на русском и украинском языках (RU/UK), локальным хранением данных в IndexedDB (с резервным `localStorage`), ручным PWA service worker (`public/sw.js`), каталогом раскладов, ежедневной картой, методикой Соляра (13 карт), энциклопедией 78 карт и демонстрационной витриной магазина. Бэкенд, авторизация и облачная синхронизация не реализованы ([D-003](docs/DECISIONS.md)).
+Рабочий offline-first прототип (React 19, Vite, TypeScript, Tailwind CSS 4) с поддержкой трёх языков (`ru`, `uk`, `en`), локальным хранением данных в IndexedDB (`src/infrastructure/storage.ts`), ручным PWA service worker (`public/sw.js`) и интегрированной базой знаний **ARCANA Knowledge Package v4.0** (78 карт, 8 традиций, 33 расклада в 13 категориях, 11 категорий ежедневной карты, 13-карточный Соляр ARCANA, декларативный AST-синтез и клиентский шаблон системного синтез-промпта без платных AI-API). Бэкенд и облачная синхронизация не подключены.
 
 ## Команды
-Команды берутся из `package.json`. В репозитории присутствуют `bun.lock` и npm-скрипты; единый менеджер пакетов пока не выбран:
+Команды берутся из `package.json`:
 
 ```bash
 npm install      # или bun install
-npm run dev      # запуск dev-сервера (vite --host 0.0.0.0 --port 3000)
+npm run dev      # запуск dev-сервера (tsx server.ts / port 3000)
 npm run build    # production-сборка (vite build)
 npm run preview  # предпросмотр сборки (vite preview --host 0.0.0.0 --port 3000)
 npm run lint     # проверка типов TypeScript (tsc --noEmit)

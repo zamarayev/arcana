@@ -13,13 +13,16 @@ import type {
   SpreadContext,
   SpreadPeriod,
 } from '../domain/types';
-import { UI_COPY } from '../i18n/translations';
+import { getSpread, resolveText } from '../adapters/knowledgeAdapter';
+import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
+import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 
 interface SpreadsViewProps {
   locale: Locale;
   allowReversed: boolean;
+  preferredTradition?: TraditionId;
   syncEnabled: boolean;
   onSaveReading: (reading: ReadingRecord) => Promise<void>;
   onOpenEncyclopedia: () => void;
@@ -32,6 +35,7 @@ type Stage = 'catalog' | 'detail' | 'draw' | 'result';
 export const SpreadsView: React.FC<SpreadsViewProps> = ({
   locale,
   allowReversed,
+  preferredTradition = 'arcana_editorial',
   syncEnabled,
   onSaveReading,
   onOpenEncyclopedia,
@@ -85,8 +89,8 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       }
       if (!q) return true;
       return (
-        spread.name[locale].toLowerCase().includes(q) ||
-        spread.shortDescription[locale].toLowerCase().includes(q)
+        pickLocalized(spread.name, locale).toLowerCase().includes(q) ||
+        pickLocalized(spread.shortDescription, locale).toLowerCase().includes(q)
       );
     });
   }, [search, selectedCategory, selectedPeriodFilter, locale]);
@@ -128,6 +132,22 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     clearCompletionTimer();
     setIsCompleting(true);
     const now = new Date().toISOString();
+    const contextSlug = activeSpread.categorySlugs[0];
+    const mappedContext: InterpretationContextKey =
+      contextSlug === 'self'
+        ? 'self_discovery'
+        : contextSlug === 'love' ||
+            contextSlug === 'career' ||
+            contextSlug === 'finance' ||
+            contextSlug === 'family' ||
+            contextSlug === 'friendship' ||
+            contextSlug === 'creativity' ||
+            contextSlug === 'wellbeing' ||
+            contextSlug === 'spirituality' ||
+            contextSlug === 'choices'
+          ? contextSlug
+          : 'general';
+
     const record: ReadingRecord = {
       id: crypto.randomUUID(),
       kind: 'spread',
@@ -135,9 +155,15 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       spreadVersion: activeSpread.version,
       spreadName: activeSpread.name,
       selectedPeriod: chosenPeriod,
+      traditionId: preferredTradition,
       question: question.trim() || undefined,
       cards: finalCards,
-      synthesisSnapshot: synthesizeReading(finalCards),
+      synthesisSnapshot: synthesizeReading(finalCards, {
+        traditionId: preferredTradition,
+        contextKey: mappedContext,
+        spreadName: activeSpread.name,
+        question: question.trim() || undefined,
+      }),
       note: '',
       tags: [...activeSpread.categorySlugs],
       isFavorite: false,
@@ -176,7 +202,8 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         picked.card,
         picked.orientation,
         position.key,
-        activeSpread.categorySlugs
+        activeSpread.categorySlugs,
+        preferredTradition
       ),
     };
 
@@ -208,7 +235,8 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           picked.card,
           picked.orientation,
           position.key,
-          activeSpread.categorySlugs
+          activeSpread.categorySlugs,
+          preferredTradition
         ),
       });
     }
@@ -237,6 +265,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   };
 
   if (stage === 'detail' && activeSpread) {
+    const spreadV4 = getSpread(activeSpread.id);
     const supportedOptions: (SpreadPeriod | SpreadContext)[] = [
       ...activeSpread.supportedPeriods,
       ...activeSpread.supportedContexts,
@@ -267,10 +296,10 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               <span>{t.spreads.scenarioLabel}</span>
             </div>
             <h1 className="font-display mt-2 text-3xl font-semibold text-[#F5F1F5]">
-              {activeSpread.name[locale]}
+              {pickLocalized(activeSpread.name, locale)}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#C9C5D0]">
-              {activeSpread.shortDescription[locale]}
+              {pickLocalized(activeSpread.shortDescription, locale)}
             </p>
           </div>
 
@@ -279,7 +308,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               {t.spreads.purposeHeading}
             </h2>
             <p className="text-sm leading-relaxed text-[#C9C5D0]">
-              {activeSpread.purpose[locale]}
+              {pickLocalized(activeSpread.purpose, locale)}
             </p>
           </div>
 
@@ -323,19 +352,53 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                   className="rounded-xl border border-[#77718D]/20 bg-[#303044]/60 px-4 py-3"
                 >
                   <p className="text-sm font-semibold text-[#F5F1F5] tabular-nums">
-                    {i + 1}. {pos.name[locale]}
+                    {i + 1}. {pickLocalized(pos.name, locale)}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#C9C5D0]">{pos.description[locale]}</p>
+                  <p className="mt-0.5 text-xs text-[#C9C5D0]">{pickLocalized(pos.description, locale)}</p>
                 </li>
               ))}
             </ol>
           </div>
 
+          {spreadV4 && spreadV4.relationships.length > 0 && (
+            <div className="space-y-2.5 border-t border-[#77718D]/20 pt-5">
+              <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+                {t.spreads.positionsRelationsTitle}
+              </h2>
+              <div className="space-y-2">
+                {spreadV4.relationships.map((rel) => {
+                  const fromPos = spreadV4.positions.find((p) => p.id === rel.fromPositionId);
+                  const toPos = spreadV4.positions.find((p) => p.id === rel.toPositionId);
+                  return (
+                    <div
+                      key={rel.id}
+                      className="rounded-xl border border-[#D2B982]/20 bg-[#171923]/60 px-4 py-3 text-xs"
+                    >
+                      <p className="font-semibold text-[#D2B982]">
+                        {fromPos ? resolveText(fromPos.name, locale).text : rel.fromPositionId} →{' '}
+                        {toPos ? resolveText(toPos.name, locale).text : rel.toPositionId}
+                      </p>
+                      <p className="mt-1 text-[#C9C5D0]">
+                        {resolveText(rel.description, locale).text}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2 border-t border-[#77718D]/20 pt-5">
             <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
               {t.spreads.methodHeading}
             </h2>
-            <p className="text-sm text-[#C9C5D0]">{activeSpread.methodology[locale]}</p>
+            <p className="text-sm text-[#C9C5D0]">{pickLocalized(activeSpread.methodology, locale)}</p>
+            {spreadV4 && (
+              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55 p-3 text-xs text-[#C9C5D0]">
+                <span className="font-semibold text-[#F5F1F5]">{t.spreads.limitationsTitle}: </span>
+                {resolveText(spreadV4.limitations, locale).text}
+              </div>
+            )}
             <p className="text-xs text-[#AAA5B8]">{activeSpread.sourceAttribution}</p>
           </div>
 
@@ -389,13 +452,13 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
 
         <div className="rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6 sm:p-8">
           <h1 className="font-display text-2xl font-semibold text-[#F5F1F5] sm:text-3xl">
-            {activeSpread.name[locale]}
+            {pickLocalized(activeSpread.name, locale)}
           </h1>
           {nextPos && (
             <p className="mt-2 text-sm text-[#C9C5D0]">
               {t.spreads.tapCardPrompt}:{' '}
               <span className="font-semibold text-[#F5F1F5]">
-                {drawnCards.length + 1}. {nextPos.name[locale]}
+                {drawnCards.length + 1}. {pickLocalized(nextPos.name, locale)}
               </span>
             </p>
           )}
@@ -433,7 +496,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                     />
                   )}
                   <p className="mt-2.5 text-xs font-semibold text-[#F5F1F5] tabular-nums">
-                    {idx + 1}. {pos.name[locale]}
+                    {idx + 1}. {pickLocalized(pos.name, locale)}
                   </p>
                 </div>
               );
@@ -492,7 +555,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               </span>
             </div>
             <h1 className="font-display mt-1 text-3xl font-semibold text-[#F5F1F5]">
-              {activeSpread.name[locale]}
+              {pickLocalized(activeSpread.name, locale)}
             </h1>
             {savedReading.question && (
               <p className="mt-2 text-sm italic text-[#C9C5D0]">«{savedReading.question}»</p>
@@ -518,7 +581,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#C9C5D0] tabular-nums">
                       <span>
-                        {item.revealOrder}. {item.positionName[locale]}
+                        {item.revealOrder}. {pickLocalized(item.positionName, locale)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="text-[#D2B982]">
@@ -526,11 +589,11 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                       </span>
                     </div>
                     <h2 className="font-display text-2xl font-semibold text-[#F5F1F5]">
-                      {card.name[locale]}
+                      {pickLocalized(card.name, locale)}
                     </h2>
-                    <p className="text-xs text-[#AAA5B8]">{item.positionDescription[locale]}</p>
+                    <p className="text-xs text-[#AAA5B8]">{pickLocalized(item.positionDescription, locale)}</p>
                     <p className="text-sm leading-relaxed text-[#F5F1F5]">
-                      {item.interpretationSnapshot[locale]}
+                      {pickLocalized(item.interpretationSnapshot, locale)}
                     </p>
                   </div>
                 </div>
@@ -678,7 +741,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                     : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'
                 }`}
               >
-                {cat.name[locale]}
+                {pickLocalized(cat.name, locale)}
               </button>
             ))}
           </div>
@@ -726,7 +789,10 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {filteredSpreads.map((spread) => {
             const categoryNames = spread.categorySlugs
-              .map((slug) => SPREAD_CATEGORIES.find((c) => c.slug === slug)?.name[locale])
+              .map((slug) => {
+                const found = SPREAD_CATEGORIES.find((c) => c.slug === slug);
+                return found ? pickLocalized(found.name, locale) : undefined;
+              })
               .filter(Boolean)
               .join(' / ');
 
@@ -746,10 +812,10 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                     {categoryNames} · {spread.cardCount} {t.common.cardsCount}
                   </p>
                   <h2 className="font-display mt-2 text-2xl font-semibold text-[#F5F1F5]">
-                    {spread.name[locale]}
+                    {pickLocalized(spread.name, locale)}
                   </h2>
                   <p className="mt-2 text-sm leading-relaxed text-[#C9C5D0]">
-                    {spread.shortDescription[locale]}
+                    {pickLocalized(spread.shortDescription, locale)}
                   </p>
                 </div>
 

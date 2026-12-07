@@ -1,4 +1,4 @@
-import type { Feb29Policy, SolarCycle, SolarMonthPeriod } from './types';
+import type { Feb29Policy, Locale, SolarCycle, SolarMonthPeriod } from './types';
 
 export function isLeapYear(year: number): boolean {
   return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
@@ -115,10 +115,11 @@ export function computeSolarCycle(
   };
 }
 
-export function formatIsoDateShort(isoDate: string, locale: 'ru' | 'uk'): string {
+export function formatIsoDateShort(isoDate: string, locale: Locale): string {
   const [y, m, d] = isoDate.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return new Intl.DateTimeFormat(locale === 'uk' ? 'uk-UA' : 'ru-RU', {
+  const intlLoc = locale === 'uk' ? 'uk-UA' : locale === 'en' ? 'en-US' : 'ru-RU';
+  return new Intl.DateTimeFormat(intlLoc, {
     day: 'numeric',
     month: 'short',
     timeZone: 'UTC',

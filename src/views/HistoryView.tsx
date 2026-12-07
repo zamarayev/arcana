@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Download, Search, Trash2 } from 'lucide-react';
 import { CARDS_BY_ID } from '../data/cards';
 import type { Locale, ReadingRecord } from '../domain/types';
-import { UI_COPY } from '../i18n/translations';
+import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { Modal } from '../components/Modal';
@@ -44,7 +44,6 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
     setSavedToast(false);
   };
 
-  // Sync draft state when selectedReading changes externally (e.g. from Home)
   React.useEffect(() => {
     if (selectedReading && selectedReading.id !== editingId) {
       setEditingId(selectedReading.id);
@@ -62,11 +61,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       if (filter === 'solar' && r.kind !== 'solar') return false;
       if (!q) return true;
       return (
-        r.spreadName[locale].toLowerCase().includes(q) ||
+        pickLocalized(r.spreadName, locale).toLowerCase().includes(q) ||
         r.note.toLowerCase().includes(q) ||
         (r.question && r.question.toLowerCase().includes(q)) ||
         r.tags.some((tag) => tag.toLowerCase().includes(q)) ||
-        r.cards.some((c) => c.cardName[locale].toLowerCase().includes(q))
+        r.cards.some((c) => pickLocalized(c.cardName, locale).toLowerCase().includes(q))
       );
     });
   }, [readings, filter, search, locale]);
@@ -114,7 +113,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   };
 
   const formatDate = (iso: string) =>
-    new Intl.DateTimeFormat(locale === 'uk' ? 'uk-UA' : 'ru-RU', {
+    new Intl.DateTimeFormat(getIntlLocale(locale), {
       day: 'numeric',
       month: 'short',
       year: 'numeric',
@@ -184,11 +183,17 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               <span>
                 {t.history.snapshotNotice} {selectedReading.spreadVersion}
               </span>
+              {selectedReading.traditionId && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{selectedReading.traditionId}</span>
+                </>
+              )}
               <span aria-hidden="true">·</span>
               <span className="text-[#D2B982]">{syncText}</span>
             </div>
             <h1 className="font-display mt-1 text-3xl font-semibold text-[#F5F1F5]">
-              {selectedReading.spreadName[locale]}
+              {pickLocalized(selectedReading.spreadName, locale)}
             </h1>
             {selectedReading.question && (
               <p className="mt-2 text-sm italic text-[#C9C5D0]">«{selectedReading.question}»</p>
@@ -215,7 +220,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2 text-xs text-[#C9C5D0] tabular-nums">
                       <span>
-                        {item.revealOrder}. {item.positionName[locale]}
+                        {item.revealOrder}. {pickLocalized(item.positionName, locale)}
                       </span>
                       {item.dateRangeLabel && (
                         <>
@@ -229,10 +234,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       </span>
                     </div>
                     <h2 className="font-display text-2xl font-semibold text-[#F5F1F5]">
-                      {item.cardName[locale]}
+                      {pickLocalized(item.cardName, locale)}
                     </h2>
                     <p className="text-sm leading-relaxed text-[#F5F1F5]">
-                      {item.interpretationSnapshot[locale]}
+                      {pickLocalized(item.interpretationSnapshot, locale)}
                     </p>
                   </div>
                 </div>
@@ -396,7 +401,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <span className="text-[#D2B982]">{syncLabel}</span>
                   </div>
                   <h2 className="font-display mt-1 text-2xl font-semibold text-[#F5F1F5]">
-                    {reading.spreadName[locale]}
+                    {pickLocalized(reading.spreadName, locale)}
                   </h2>
                   <p className="mt-1 line-clamp-2 text-sm text-[#C9C5D0]">
                     {reading.note || reading.question || t.history.noNote}
@@ -426,7 +431,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     onClick={() => openDetail(reading)}
                     className="min-h-[44px] rounded-xl border border-[#77718D]/30 bg-[#222438] px-4 py-2 text-xs font-medium text-[#F5F1F5] hover:border-[#D2B982]/60"
                   >
-                    {locale === 'uk' ? 'Відкрити' : 'Открыть'}
+                    {t.common.open}
                   </button>
                 </div>
               </div>

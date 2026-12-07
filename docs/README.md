@@ -7,7 +7,13 @@
 ### Продукт
 
 - [CONCEPT.md](CONCEPT.md) — видение, аудитория, функциональность и границы MVP.
-- [CONTENT_MODEL.md](CONTENT_MODEL.md) — структура контента, карт, раскладов и пользовательских записей.
+- [CONTENT_MODEL.md](CONTENT_MODEL.md) — структура контента, карт, раскладов и Knowledge Package v4.0.
+- [METHODOLOGY.md](METHODOLOGY.md) — 8 традиций Таро, политика переворотов, Соляр ARCANA и AST-синтез.
+- [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) — источники, атрибуция, уровни уверенности и лицензии.
+- [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — контракты сущностей v4 и JSON Schema Draft 2020-12.
+- [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) — таблица соответствия legacy ID и неразрушающая миграция записей.
+- [VALIDATION_REPORT.md](VALIDATION_REPORT.md) — результаты схемы, целостности, 7 сценариев и 14 негативных тестов.
+- [CHANGELOG.md](CHANGELOG.md) — хронология внедрения ARCANA Expansion и Knowledge Package v4.0.
 
 ### UX и дизайн
 

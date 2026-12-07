@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
-import { Flame, Layers, Sparkles } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lucide-react';
 import { synthesizeReading } from '../domain/synthesis';
 import type { DrawnCardRecord, Locale, ReadingSynthesis } from '../domain/types';
-import { UI_COPY } from '../i18n/translations';
+import { pickLocalized, UI_COPY } from '../i18n/translations';
 
 interface ReadingSynthesisPanelProps {
   cards: DrawnCardRecord[];
@@ -16,9 +16,13 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   locale,
 }) => {
   const t = UI_COPY[locale];
+  const [promptOpen, setPromptOpen] = useState(false);
+  const [copiedPrompt, setCopiedPrompt] = useState(false);
 
   const data = useMemo(() => {
-    if (synthesis) return synthesis;
+    if (synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand) {
+      return synthesis;
+    }
     return synthesizeReading(cards);
   }, [synthesis, cards]);
 
@@ -45,6 +49,18 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     };
   };
 
+  const handleCopyPrompt = async () => {
+    const promptText = pickLocalized(data.aiSynthesisPrompt, locale);
+    if (!promptText) return;
+    try {
+      await navigator.clipboard.writeText(promptText);
+      setCopiedPrompt(true);
+      setTimeout(() => setCopiedPrompt(false), 2000);
+    } catch {
+      // Clipboard might be restricted in sandboxed iframe; ignore gracefully
+    }
+  };
+
   return (
     <section className="space-y-5 rounded-2xl border border-[#D2B982]/30 bg-[#171923]/80 p-5 sm:p-6">
       <div className="flex items-start gap-3">
@@ -62,7 +78,9 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
       {/* Overall Summary */}
       <div className="rounded-xl border border-[#D2B982]/25 bg-[#222438]/90 p-4">
         <p className="text-xs font-semibold text-[#D2B982]">{t.spreads.synthesisSummaryTitle}</p>
-        <p className="mt-1.5 text-sm leading-relaxed text-[#F5F1F5]">{data.summary[locale]}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-[#F5F1F5]">
+          {pickLocalized(data.summary, locale)}
+        </p>
       </div>
 
       {/* Key Combinations */}
@@ -79,15 +97,15 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-display text-lg font-semibold text-[#F5F1F5]">
-                    {combo.theme[locale]}
+                    {pickLocalized(combo.theme, locale)}
                   </p>
                   <span className="text-xs text-[#D2B982] tabular-nums">
-                    {combo.positionOrders[0]}. {combo.cardNames[0][locale]} +{' '}
-                    {combo.positionOrders[1]}. {combo.cardNames[1][locale]}
+                    {combo.positionOrders[0]}. {pickLocalized(combo.cardNames[0], locale)} +{' '}
+                    {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5D0]">
-                  {combo.meaning[locale]}
+                  {pickLocalized(combo.meaning, locale)}
                 </p>
               </div>
             ))}
@@ -99,14 +117,14 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
         )}
       </div>
 
-      {/* Arcana balance & Elements */}
+      {/* Arcana balance, Major ratio & Elements */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div className="rounded-xl border border-[#77718D]/25 bg-[#222438]/80 p-4">
+        <div className="space-y-3 rounded-xl border border-[#77718D]/25 bg-[#222438]/80 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#D2B982]">
             <Layers className="h-3.5 w-3.5" />
             <span>{t.spreads.arcanaLevelTitle}</span>
           </div>
-          <div className="mt-2 flex flex-wrap gap-3 text-xs text-[#C9C5D0] tabular-nums">
+          <div className="flex flex-wrap gap-3 text-xs text-[#C9C5D0] tabular-nums">
             <span>
               {t.spreads.arcanaMajorCount}:{' '}
               <strong className="text-[#F5F1F5]">{data.arcanaRule.majorCount}</strong>
@@ -117,26 +135,48 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
               <strong className="text-[#F5F1F5]">{data.arcanaRule.minorCount}</strong>
             </span>
           </div>
-          <p className="mt-2 text-sm leading-relaxed text-[#F5F1F5]">
-            {data.arcanaRule.text[locale]}
+          <p className="text-sm leading-relaxed text-[#F5F1F5]">
+            {pickLocalized(data.arcanaRule.text, locale)}
           </p>
+          {data.majorArcanaRatioBand && (
+            <div className="rounded-lg border border-[#D2B982]/20 bg-[#171923]/65 p-3">
+              <p className="text-[11px] font-semibold text-[#D2B982]">
+                {t.spreads.majorRatioTitle} ({data.majorArcanaRatioBand.band})
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
+                {pickLocalized(data.majorArcanaRatioBand.explanation, locale)}
+              </p>
+            </div>
+          )}
         </div>
 
-        <div className="rounded-xl border border-[#77718D]/25 bg-[#222438]/80 p-4">
+        <div className="space-y-3 rounded-xl border border-[#77718D]/25 bg-[#222438]/80 p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-[#D2B982]">
             <Flame className="h-3.5 w-3.5" />
             <span>{t.spreads.elementsTitle}</span>
           </div>
           {data.dominantElement && (
-            <p className="mt-2 text-xs text-[#C9C5D0] tabular-nums">
+            <p className="text-xs text-[#C9C5D0] tabular-nums">
               {t.spreads.dominantElementLabel}:{' '}
               <strong className="text-[#F5F1F5]">
-                {data.dominantElement.label[locale]} ({data.dominantElement.count})
+                {pickLocalized(data.dominantElement.label, locale)} ({data.dominantElement.count})
               </strong>
             </p>
           )}
+          {data.elementalBalances && data.elementalBalances.dignityNotes.length > 0 && (
+            <div className="space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3">
+              <p className="text-[11px] font-semibold text-[#D2B982]">
+                {t.spreads.elementalBalanceTitle}
+              </p>
+              {data.elementalBalances.dignityNotes.map((note, idx) => (
+                <p key={idx} className="text-xs leading-relaxed text-[#C9C5D0]">
+                  {pickLocalized(note, locale)}
+                </p>
+              ))}
+            </div>
+          )}
           {data.elementInteractions.length > 0 && (
-            <div className="mt-2.5 space-y-2.5">
+            <div className="space-y-2.5">
               {data.elementInteractions.map((el) => {
                 const badge = getSynergyBadge(el.synergy);
                 return (
@@ -146,7 +186,8 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-semibold text-[#F5F1F5]">
-                        {el.elementsLocalized[0][locale]} + {el.elementsLocalized[1][locale]}
+                        {pickLocalized(el.elementsLocalized[0], locale)} +{' '}
+                        {pickLocalized(el.elementsLocalized[1], locale)}
                       </span>
                       <span
                         className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${badge.className}`}
@@ -155,7 +196,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
                       </span>
                     </div>
                     <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
-                      {el.text[locale]}
+                      {pickLocalized(el.text, locale)}
                     </p>
                   </div>
                 );
@@ -164,6 +205,33 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
           )}
         </div>
       </div>
+
+      {/* Dynamic AST Insights */}
+      {data.dynamicInsights && data.dynamicInsights.length > 0 && (
+        <div className="space-y-2.5">
+          <h3 className="text-xs font-semibold tracking-wide text-[#D2B982] uppercase">
+            {t.spreads.dynamicInsightsTitle}
+          </h3>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {data.dynamicInsights.map((insight) => (
+              <div
+                key={insight.ruleId}
+                className="rounded-xl border border-[#77718D]/25 bg-[#222438]/75 p-3.5"
+              >
+                <p className="text-xs font-semibold text-[#F5F1F5]">
+                  {pickLocalized(insight.theme, locale)}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
+                  {pickLocalized(insight.explanation, locale)}
+                </p>
+                <p className="mt-1.5 text-[11px] text-[#D2B982]">
+                  {pickLocalized(insight.advice, locale)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Orientation dynamics */}
       {data.orientationInteractions.length > 0 && (
@@ -180,10 +248,41 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
                 <p className="text-[11px] font-medium text-[#D2B982] tabular-nums">
                   {ori.positionOrders[0]} → {ori.positionOrders[1]}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">{ori.text[locale]}</p>
+                <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
+                  {pickLocalized(ori.text, locale)}
+                </p>
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Structured Prompt Template Disclosure */}
+      {data.aiSynthesisPrompt && (
+        <div className="rounded-xl border border-[#77718D]/20 bg-[#222438]/55">
+          <button
+            type="button"
+            onClick={() => setPromptOpen((prev) => !prev)}
+            className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
+          >
+            <span>{t.spreads.aiPromptTitle}</span>
+            {promptOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+          {promptOpen && (
+            <div className="space-y-3 border-t border-[#77718D]/20 p-4">
+              <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#C9C5D0]">
+                {pickLocalized(data.aiSynthesisPrompt, locale)}
+              </pre>
+              <button
+                type="button"
+                onClick={handleCopyPrompt}
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D2B982]/40 bg-[#171923] px-3 py-1.5 text-xs font-medium text-[#D2B982] hover:bg-[#D2B982]/10"
+              >
+                {copiedPrompt ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{copiedPrompt ? t.spreads.aiPromptCopied : t.spreads.aiPromptCopy}</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>
