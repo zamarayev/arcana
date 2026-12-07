@@ -35,12 +35,15 @@ import { useSwipeBack } from '../hooks/useSwipeBack';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { TarotCardArt } from '../components/TarotCardArt';
+import {
+  loadEncyclopediaReviewConfig,
+  saveEncyclopediaReviewConfig,
+  selectEncyclopediaStandaloneTradition,
+  toggleEncyclopediaAdditionalTradition,
+} from '../infrastructure/encyclopediaReview';
 
 interface EncyclopediaViewProps {
   locale: Locale;
-  preferredTradition?: TraditionId;
-  interpretationConfig?: InterpretationConfigSnapshot;
-  onUpdateInterpretationConfig?: (next: InterpretationConfigSnapshot) => void;
   onBack: () => void;
 }
 
@@ -78,9 +81,6 @@ function resolveStrictLocaleText(
 
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
-  preferredTradition = 'arcana_editorial',
-  interpretationConfig,
-  onUpdateInterpretationConfig,
   onBack,
 }) => {
   const t = UI_COPY[locale];
@@ -91,17 +91,10 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     [traditions]
   );
 
-  const buildDefaultConfig = useCallback(
-    (): InterpretationConfigSnapshot =>
-      interpretationConfig ?? {
-        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
-        enabledAdditionalTraditions: [],
-        interpretationDisplayMode: 'primary',
-      },
-    [interpretationConfig, preferredTradition]
+  const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(() =>
+    loadEncyclopediaReviewConfig()
   );
-
-  const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(buildDefaultConfig);
+  const [additionalsPickerOpen, setAdditionalsPickerOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [arcanaFilter, setArcanaFilter] = useState<'all' | ArcanaType>('all');
   const [suitFilter, setSuitFilter] = useState<'all' | TarotSuit>('all');
@@ -114,18 +107,21 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const openTimerRef = useRef<number | null>(null);
   const catalogScrollRef = useRef(0);
   const hadSelectedCardRef = useRef(false);
+  const reviewPanelRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    setLocalConfig(buildDefaultConfig());
-  }, [buildDefaultConfig]);
+  const updateConfig = useCallback((next: InterpretationConfigSnapshot) => {
+    const saved = saveEncyclopediaReviewConfig(next);
+    setLocalConfig(saved);
+  }, []);
 
-  const updateConfig = useCallback(
-    (next: InterpretationConfigSnapshot) => {
-      setLocalConfig(next);
-      onUpdateInterpretationConfig?.(next);
-    },
-    [onUpdateInterpretationConfig]
-  );
+  const handleOpenAdditionalSelector = useCallback(() => {
+    setAdditionalsPickerOpen(true);
+    if (typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        reviewPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    }
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -396,9 +392,22 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 {cardKeywords.join(' · ')}
               </div>
 
-              {/* Quick Interpretation Mode & Base System Controls */}
-              <div className="space-y-2.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/65 p-3">
-                <div className="flex flex-wrap gap-1.5" data-no-swipe="true">
+              {/* Independent Review & Comparison Controls (isolated from Profile settings) */}
+              <div
+                ref={reviewPanelRef}
+                data-no-swipe="true"
+                className="space-y-2.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/65 p-3"
+              >
+                <div className="space-y-0.5">
+                  <p className="text-[11px] font-semibold text-[#D2B982]">
+                    {t.encyclopedia.reviewModeBadge}
+                  </p>
+                  <p className="text-[11px] leading-snug text-[#AAA5B8]">
+                    {t.encyclopedia.reviewModeSubnote}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
                   {(
                     [
                       { id: 'primary', label: copy.modePrimaryLabel },
@@ -430,34 +439,85 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 </div>
 
                 {!isAdditionalOnly ? (
-                  <div className="flex flex-wrap items-center gap-2" data-no-swipe="true">
-                    <span className="text-[11px] text-[#AAA5B8]">{copy.baseSystemTitle}:</span>
-                    {(['arcana_editorial', 'rws'] as BaseInterpretationSystem[]).map((baseId) => {
-                      const tr = getTradition(baseId);
-                      const isActive = localConfig.baseInterpretationSystem === baseId;
-                      return (
-                        <button
-                          key={baseId}
-                          type="button"
-                          onClick={() =>
-                            updateConfig({
-                              ...localConfig,
-                              baseInterpretationSystem: baseId,
-                            })
-                          }
-                          className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                            isActive
-                              ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
-                              : 'border-[#77718D]/25 bg-[#222438]/70 text-[#C9C5D0] hover:text-[#F5F1F5]'
-                          }`}
-                        >
-                          {tr ? resolveText(tr.name, locale).text : baseId}
-                        </button>
-                      );
-                    })}
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] text-[#AAA5B8]">{copy.baseSystemTitle}:</span>
+                        {(['arcana_editorial', 'rws'] as BaseInterpretationSystem[]).map((baseId) => {
+                          const tr = getTradition(baseId);
+                          const isActive = localConfig.baseInterpretationSystem === baseId;
+                          return (
+                            <button
+                              key={baseId}
+                              type="button"
+                              onClick={() =>
+                                updateConfig({
+                                  ...localConfig,
+                                  baseInterpretationSystem: baseId,
+                                })
+                              }
+                              className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                                isActive
+                                  ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
+                                  : 'border-[#77718D]/25 bg-[#222438]/70 text-[#C9C5D0] hover:text-[#F5F1F5]'
+                              }`}
+                            >
+                              {tr ? resolveText(tr.name, locale).text : baseId}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdditionalsPickerOpen((prev) => !prev)}
+                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#77718D]/30 bg-[#222438]/80 px-2.5 py-1 text-[11px] font-medium text-[#D2B982] hover:border-[#D2B982]/60"
+                      >
+                        <span>
+                          {t.encyclopedia.additionalTraditionsToggle} (
+                          {localConfig.enabledAdditionalTraditions.length})
+                        </span>
+                        {additionalsPickerOpen ? (
+                          <ChevronUp className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+
+                    {additionalsPickerOpen && (
+                      <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-[#77718D]/20 bg-[#222438]/60 p-2.5 sm:grid-cols-2">
+                        {additionalCatalog.map((tr) => {
+                          const addId = tr.id as AdditionalTraditionId;
+                          const checked = localConfig.enabledAdditionalTraditions.includes(addId);
+                          return (
+                            <label
+                              key={tr.id}
+                              className={`flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
+                                checked
+                                  ? 'border-[#D2B982]/60 bg-[#D2B982]/12 text-[#F5F1F5]'
+                                  : 'border-[#77718D]/20 bg-[#171923]/60 text-[#C9C5D0] hover:text-[#F5F1F5]'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={() =>
+                                  updateConfig(
+                                    toggleEncyclopediaAdditionalTradition(localConfig, addId)
+                                  )
+                                }
+                                className="h-3.5 w-3.5 shrink-0 accent-[#D2B982]"
+                              />
+                              <span className="truncate">{resolveText(tr.name, locale).text}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2" data-no-swipe="true">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <select
                       aria-label={copy.standalonePickerLabel}
                       value={localConfig.standaloneTraditionId ?? ''}
@@ -465,16 +525,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         const nextStandalone = (e.target.value || undefined) as
                           | AdditionalTraditionId
                           | undefined;
-                        const nextAdditional =
-                          nextStandalone &&
-                          !localConfig.enabledAdditionalTraditions.includes(nextStandalone)
-                            ? [...localConfig.enabledAdditionalTraditions, nextStandalone]
-                            : localConfig.enabledAdditionalTraditions;
-                        updateConfig({
-                          ...localConfig,
-                          enabledAdditionalTraditions: nextAdditional,
-                          standaloneTraditionId: nextStandalone,
-                        });
+                        updateConfig(
+                          selectEncyclopediaStandaloneTradition(localConfig, nextStandalone)
+                        );
                       }}
                       className="min-w-[180px] flex-1 rounded-lg border border-[#77718D]/35 bg-[#222438] px-3 py-1.5 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
                     >
@@ -529,6 +582,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 card={selectedCard}
                 cardId={selectedCard.id}
                 onUpdateConfig={updateConfig}
+                onOpenAdditionalSelector={handleOpenAdditionalSelector}
               />
             </div>
 

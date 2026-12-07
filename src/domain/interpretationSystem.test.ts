@@ -1,3 +1,5 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   evaluateInterpretationCompleteness,
@@ -10,13 +12,23 @@ import {
   getTraditionCoverage,
   resolveText,
 } from '../adapters/knowledgeAdapter';
+import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { makeLocalizedV4 } from '../data/knowledge/localization';
 import { migrateLegacyReadings } from '../data/knowledge/cardsV4';
 import { UI_COPY } from '../i18n/translations';
 import {
+  DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
+  ENCYCLOPEDIA_REVIEW_STORAGE_KEY,
+  loadEncyclopediaReviewConfig,
+  saveEncyclopediaReviewConfig,
+  selectEncyclopediaStandaloneTradition,
+  toggleEncyclopediaAdditionalTradition,
+} from '../infrastructure/encyclopediaReview';
+import {
   DEFAULT_SETTINGS,
   exportAllLocalData,
+  extractInterpretationConfig,
   importLocalData,
   loadReadings,
   loadSettings,
@@ -26,6 +38,8 @@ import {
   toggleAdditionalTraditionSetting,
   upsertReading,
 } from '../infrastructure/storage';
+import { DailyView } from '../views/DailyView';
+import { EncyclopediaView } from '../views/EncyclopediaView';
 import {
   buildCardInterpretationSnapshots,
   buildEditorialEnglishFallback,
@@ -848,4 +862,381 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(reloaded.interpretationDisplayMode).toBe('primary');
   });
 });
+
+describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () => {
+  const originalWindow = globalThis.window;
+
+  beforeEach(() => {
+    const mockStorage = createMemoryStorage();
+    vi.stubGlobal('window', {
+      localStorage: mockStorage,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalWindow !== undefined) {
+      vi.stubGlobal('window', originalWindow);
+    }
+  });
+
+  it('1. Changing base system in Encyclopedia (ARCANA <-> RWS) does not mutate global interpretationConfig', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'comparison',
+    });
+
+    const savedReview = saveEncyclopediaReviewConfig({
+      ...DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
+      baseInterpretationSystem: 'rws',
+    });
+    expect(savedReview.baseInterpretationSystem).toBe('rws');
+
+    const globalSettings = await loadSettings();
+    expect(globalSettings.baseInterpretationSystem).toBe('arcana_editorial');
+    expect(globalSettings.enabledAdditionalTraditions).toEqual(['golden_dawn']);
+    expect(globalSettings.interpretationDisplayMode).toBe('comparison');
+  });
+
+  it('2. Selecting additional traditions in Encyclopedia does not mutate global enabledAdditionalTraditions', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'primary',
+    });
+
+    let review = loadEncyclopediaReviewConfig();
+    review = toggleEncyclopediaAdditionalTradition(review, 'thoth');
+    review = toggleEncyclopediaAdditionalTradition(review, 'jungian_lens');
+    saveEncyclopediaReviewConfig(review);
+
+    expect(loadEncyclopediaReviewConfig().enabledAdditionalTraditions).toEqual([
+      'thoth',
+      'jungian_lens',
+    ]);
+    const globalSettings = await loadSettings();
+    expect(globalSettings.enabledAdditionalTraditions).toEqual(['marseille']);
+  });
+
+  it('3. Selecting a standalone review tradition in Encyclopedia additional_only does not mutate global standaloneTraditionId', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'golden_dawn',
+    });
+
+    const review = selectEncyclopediaStandaloneTradition(
+      {
+        ...loadEncyclopediaReviewConfig(),
+        interpretationDisplayMode: 'additional_only',
+      },
+      'etteilla'
+    );
+    saveEncyclopediaReviewConfig(review);
+
+    expect(loadEncyclopediaReviewConfig().standaloneTraditionId).toBe('etteilla');
+    const globalSettings = await loadSettings();
+    expect(globalSettings.standaloneTraditionId).toBe('golden_dawn');
+    expect(globalSettings.enabledAdditionalTraditions).toEqual(['golden_dawn']);
+  });
+
+  it('4. Switching display mode in Encyclopedia does not change global interpretationDisplayMode', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth'],
+      interpretationDisplayMode: 'primary',
+    });
+
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['thoth', 'marseille'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'thoth',
+    });
+    expect(loadEncyclopediaReviewConfig().interpretationDisplayMode).toBe('comparison');
+
+    const globalSettings = await loadSettings();
+    expect(globalSettings.interpretationDisplayMode).toBe('primary');
+    expect(globalSettings.baseInterpretationSystem).toBe('rws');
+  });
+
+  it('5. Daily continues using global interpretationConfig from Profile settings', async () => {
+    const globalSettings: UserSettings = {
+      ...DEFAULT_SETTINGS,
+      locale: 'ru',
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'comparison',
+    };
+    await saveSettings(globalSettings);
+
+    // Mutate Encyclopedia review config to completely different setup (RWS + additional_only)
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['etteilla'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'etteilla',
+    });
+
+    const globalConfig = extractInterpretationConfig(await loadSettings());
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const snap = buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'general');
+
+    const todayReading: ReadingRecord = {
+      id: 'daily-isolation-check',
+      kind: 'daily',
+      spreadId: 'daily-card',
+      spreadVersion: '1.0.0',
+      spreadName: { ru: 'Карта дня', uk: 'Карта дня', en: 'Daily Card' },
+      dailyCategory: 'general',
+      localDate: '2026-12-07',
+      traditionId: globalConfig.baseInterpretationSystem,
+      interpretationConfig: globalConfig,
+      cards: [
+        {
+          positionId: 'daily-1',
+          positionKey: 'general',
+          positionName: { ru: 'Общий фон дня', uk: 'Загальний фон дня' },
+          positionDescription: { ru: 'Фокус дня', uk: 'Фокус дня' },
+          cardId: fool.id,
+          cardName: fool.name,
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: snap.interpretationSnapshot,
+          interpretationSnapshots: snap.interpretationSnapshots,
+          interpretationStatuses: snap.interpretationStatuses,
+        },
+      ],
+      note: '',
+      tags: ['daily'],
+      isFavorite: false,
+      createdAt: '2026-12-07T08:00:00.000Z',
+      updatedAt: '2026-12-07T08:00:00.000Z',
+      revision: 1,
+      syncStatus: 'local-only',
+    };
+
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const html = renderToStaticMarkup(
+      React.createElement(DailyView, {
+        locale: 'ru',
+        allowReversed: true,
+        interpretationConfig: globalConfig,
+        localDate: '2026-12-07',
+        todayReadings: [todayReading],
+        syncEnabled: false,
+        onSaveReading: async () => {},
+        onBack: () => {},
+      })
+    );
+    consoleErrorSpy.mockRestore();
+
+    expect(html).toContain(UI_COPY.ru.interpretationSystem.primarySectionHeading);
+    expect(html).toContain(resolveText(getTradition('golden_dawn')!.name, 'ru').text);
+    expect(html).not.toContain(resolveText(getTradition('etteilla')!.name, 'ru').text);
+  });
+
+  it('6. Solar continues using global interpretationConfig from Profile settings', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth'],
+      interpretationDisplayMode: 'comparison',
+    });
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['jungian_lens'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'jungian_lens',
+    });
+
+    const globalConfig = extractInterpretationConfig(await loadSettings());
+    const swords3 = CARDS_BY_ID['swords-03-three'] ?? ALL_CARDS.find((c) => c.suit === 'swords' && c.number === 3)!;
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const snap = buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'month_1');
+    const synthesis = synthesizeReading(
+      [
+        { cardId: fool.id, orientation: 'upright', revealOrder: 1 },
+        { cardId: swords3.id, orientation: 'upright', revealOrder: 2 },
+      ],
+      { traditionId: globalConfig.baseInterpretationSystem }
+    );
+
+    expect(globalConfig.baseInterpretationSystem).toBe('rws');
+    expect(synthesis).toBeDefined();
+    expect(snap.interpretationStatuses.rws).toBe('full');
+    expect(snap.interpretationStatuses.thoth).toBe('full');
+    expect(snap.interpretationStatuses.jungian_lens).toBeUndefined();
+
+    const html = renderToStaticMarkup(
+      React.createElement(CardInterpretationBlocks, {
+        locale: 'ru',
+        config: globalConfig,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+      })
+    );
+    expect(html).toContain(resolveText(getTradition('rws')!.name, 'ru').text);
+    expect(html).toContain(resolveText(getTradition('thoth')!.name, 'ru').text);
+    expect(html).not.toContain(resolveText(getTradition('jungian_lens')!.name, 'ru').text);
+  });
+
+  it('7. Spreads continue using global interpretationConfig from Profile settings', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'marseille',
+    });
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'comparison',
+    });
+
+    const globalConfig = extractInterpretationConfig(await loadSettings());
+    const magician = CARDS_BY_ID['major-01-magician'];
+    const snap = buildCardInterpretationSnapshots(magician, 'upright', globalConfig, 'present');
+
+    expect(snap.interpretationSnapshot.ru).toContain('Le Bateleur');
+    const html = renderToStaticMarkup(
+      React.createElement(CardInterpretationBlocks, {
+        locale: 'ru',
+        config: globalConfig,
+        orientation: 'upright',
+        card: magician,
+        cardId: magician.id,
+      })
+    );
+    expect(html).toContain(resolveText(getTradition('marseille')!.name, 'ru').text);
+    expect(html).not.toContain(resolveText(getTradition('golden_dawn')!.name, 'ru').text);
+  });
+
+  it('8. Exiting Encyclopedia leaves global settings completely unchanged', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn', 'thoth'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'thoth',
+    });
+    const beforeSnapshot = extractInterpretationConfig(await loadSettings());
+
+    // Render EncyclopediaView, mutate review state, then exit/unmount
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const encHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'ru',
+        onBack: () => {},
+      })
+    );
+    consoleErrorSpy.mockRestore();
+    expect(encHtml).toContain(UI_COPY.ru.encyclopedia.title);
+
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['etteilla'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'etteilla',
+    });
+
+    const afterSnapshot = extractInterpretationConfig(await loadSettings());
+    expect(afterSnapshot).toEqual(beforeSnapshot);
+  });
+
+  it('9. Saving and restoring Encyclopedia local review state never alters Profile settings or exports', async () => {
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    });
+
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['golden_dawn', 'marseille', 'jungian_lens'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'marseille',
+    });
+
+    const rawReview = window.localStorage.getItem(ENCYCLOPEDIA_REVIEW_STORAGE_KEY);
+    expect(rawReview).toBeTruthy();
+
+    const restoredReview = loadEncyclopediaReviewConfig();
+    expect(restoredReview.baseInterpretationSystem).toBe('rws');
+    expect(restoredReview.enabledAdditionalTraditions).toEqual([
+      'golden_dawn',
+      'marseille',
+      'jungian_lens',
+    ]);
+    expect(restoredReview.interpretationDisplayMode).toBe('comparison');
+
+    const profileSettings = await loadSettings();
+    expect(profileSettings.baseInterpretationSystem).toBe('arcana_editorial');
+    expect(profileSettings.enabledAdditionalTraditions).toEqual([]);
+    expect(profileSettings.interpretationDisplayMode).toBe('primary');
+
+    const exported = JSON.parse(await exportAllLocalData()) as { settings: UserSettings };
+    expect(exported.settings.baseInterpretationSystem).toBe('arcana_editorial');
+    expect(exported.settings.enabledAdditionalTraditions).toEqual([]);
+  });
+
+  it('10. Empty additional traditions displays compact single-line notice across RU/UK/EN with no bulky block in app views', () => {
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const emptyComparisonConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'comparison',
+    };
+
+    const expectedCompactByLocale = {
+      ru: 'Дополнительные трактовки не подключены',
+      uk: 'Додаткові тлумачення не підключені',
+      en: 'Additional interpretations are not connected',
+    } as const;
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      expect(UI_COPY[loc].interpretationSystem.additionalEmptyHint).toBe(
+        expectedCompactByLocale[loc]
+      );
+
+      // App screens (Daily / Solar / Spreads / History) omit onOpenAdditionalSelector
+      const appHtml = renderToStaticMarkup(
+        React.createElement(CardInterpretationBlocks, {
+          locale: loc,
+          config: emptyComparisonConfig,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+        })
+      );
+      expect(appHtml).toContain(expectedCompactByLocale[loc]);
+      expect(appHtml).not.toContain(UI_COPY[loc].interpretationSystem.configureAdditionalsCta);
+      expect(appHtml).not.toContain(UI_COPY[loc].interpretationSystem.additionalSectionHeading);
+
+      // Encyclopedia review mode passes onOpenAdditionalSelector -> compact action CTA appears beside the compact line
+      const encHtml = renderToStaticMarkup(
+        React.createElement(CardInterpretationBlocks, {
+          locale: loc,
+          config: emptyComparisonConfig,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+          onOpenAdditionalSelector: () => {},
+        })
+      );
+      expect(encHtml).toContain(expectedCompactByLocale[loc]);
+      expect(encHtml).toContain(UI_COPY[loc].interpretationSystem.configureAdditionalsCta);
+    }
+  });
+});
+
 

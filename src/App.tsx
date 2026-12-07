@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, type MainTab } from './components/Navigation';
 import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from './domain/swipe';
-import type { InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './domain/types';
+import type { ReadingRecord, UserSettings } from './domain/types';
 import type { TraditionId } from './domain/types/knowledge';
 import {
   DEFAULT_SETTINGS,
@@ -96,21 +96,6 @@ export function App() {
   const interpretationConfig = useMemo(
     () => extractInterpretationConfig(settings),
     [settings]
-  );
-
-  const handleUpdateInterpretationConfig = useCallback(
-    async (nextConfig: InterpretationConfigSnapshot) => {
-      const nextSettings: UserSettings = {
-        ...settings,
-        baseInterpretationSystem: nextConfig.baseInterpretationSystem,
-        enabledAdditionalTraditions: nextConfig.enabledAdditionalTraditions,
-        interpretationDisplayMode: nextConfig.interpretationDisplayMode,
-        standaloneTraditionId: nextConfig.standaloneTraditionId,
-        preferredTradition: nextConfig.baseInterpretationSystem,
-      };
-      await handleUpdateSettings(nextSettings);
-    },
-    [settings, handleUpdateSettings]
   );
 
   const handlePersistSoundEnabled = useCallback((enabled: boolean) => {
@@ -475,9 +460,6 @@ export function App() {
             ) : subRoute === 'encyclopedia' ? (
               <EncyclopediaView
                 locale={settings.locale}
-                preferredTradition={preferredTradition}
-                interpretationConfig={interpretationConfig}
-                onUpdateInterpretationConfig={handleUpdateInterpretationConfig}
                 onBack={closeSubRoute}
               />
             ) : activeTab === 'home' ? (

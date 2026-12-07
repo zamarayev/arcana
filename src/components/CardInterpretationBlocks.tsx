@@ -44,6 +44,8 @@ interface CardInterpretationBlocksProps {
   onUpdateConfig?: (next: InterpretationConfigSnapshot) => void;
   /** Optional rich mode for Encyclopedia card detail where upright & reversed may be compared */
   showStandaloneSelector?: boolean;
+  /** Optional callback (used only in Encyclopedia review mode) to open local additional traditions selector */
+  onOpenAdditionalSelector?: () => void;
 }
 
 function getStatusBadgeStyle(status: InterpretationCompleteness): string {
@@ -114,6 +116,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   isHistoricalSnapshot = false,
   onUpdateConfig,
   showStandaloneSelector = false,
+  onOpenAdditionalSelector,
 }) => {
   const t = UI_COPY[locale];
   const copy = t.interpretationSystem;
@@ -520,17 +523,27 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
         {renderEntryBody(primaryEntry)}
       </div>
 
-      {/* Additional Traditions (compact collapsible blocks) */}
-      <div className="space-y-2.5">
-        <p className="text-[11px] font-semibold tracking-wide text-[#C9C5D0] uppercase">
-          {copy.additionalSectionHeading}
-        </p>
-
-        {additionalEntries.length === 0 ? (
-          <p className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55 p-3.5 text-xs text-[#AAA5B8]">
-            {copy.additionalEmptyHint}
+      {/* Additional Traditions (compact collapsible blocks or single-line empty notice) */}
+      {additionalEntries.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#AAA5B8]">
+          <span>{copy.additionalEmptyHint}</span>
+          {onOpenAdditionalSelector && (
+            <button
+              type="button"
+              data-no-swipe="true"
+              onClick={onOpenAdditionalSelector}
+              className="min-h-[30px] rounded-lg border border-[#D2B982]/40 bg-[#171923]/65 px-2.5 py-1 text-[11px] font-medium text-[#D2B982] hover:bg-[#D2B982]/15"
+            >
+              {copy.configureAdditionalsCta}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-2.5">
+          <p className="text-[11px] font-semibold tracking-wide text-[#C9C5D0] uppercase">
+            {copy.additionalSectionHeading}
           </p>
-        ) : (
+
           <div className="space-y-2">
             {additionalEntries.map((entry) => {
               const isOpen = expandedAdditional[entry.traditionId] ?? true;
@@ -580,8 +593,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
               );
             })}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
