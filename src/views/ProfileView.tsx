@@ -13,6 +13,8 @@ import {
   exportAllLocalData,
   importLocalData,
   requestPersistentStorage,
+  selectStandaloneTraditionSetting,
+  toggleAdditionalTraditionSetting,
 } from '../infrastructure/storage';
 
 interface ProfileViewProps {
@@ -61,18 +63,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
 
   const handleToggleAdditional = (tradId: AdditionalTraditionId) => {
-    const exists = settings.enabledAdditionalTraditions.includes(tradId);
-    const nextAdditional = exists
-      ? settings.enabledAdditionalTraditions.filter((id) => id !== tradId)
-      : [...settings.enabledAdditionalTraditions, tradId];
-
     // Toggling an additional tradition MUST NOT alter baseInterpretationSystem
-    onUpdateSettings({
-      ...settings,
-      enabledAdditionalTraditions: nextAdditional,
-      standaloneTraditionId:
-        settings.standaloneTraditionId ?? (exists ? undefined : tradId),
-    });
+    // and cleanly updates/resets standaloneTraditionId when a tradition is disabled
+    onUpdateSettings(toggleAdditionalTraditionSetting(settings, tradId));
   };
 
   const handleSelectBaseSystem = (baseId: BaseInterpretationSystem) => {
@@ -319,12 +312,12 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
               id="standalone-tradition-select"
               value={settings.standaloneTraditionId ?? ''}
               onChange={(e) =>
-                onUpdateSettings({
-                  ...settings,
-                  standaloneTraditionId: (e.target.value || undefined) as
-                    | AdditionalTraditionId
-                    | undefined,
-                })
+                onUpdateSettings(
+                  selectStandaloneTraditionSetting(
+                    settings,
+                    (e.target.value || undefined) as AdditionalTraditionId | undefined
+                  )
+                )
               }
               className="w-full rounded-xl border border-[#77718D]/35 bg-[#222438] px-3.5 py-2.5 text-sm text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
             >

@@ -220,6 +220,38 @@ export interface CardInterpretationEntry {
   text: LocalizedText;
 }
 
+function resolveGenuineEnglish(
+  v4Value: Parameters<typeof resolveText>[0],
+  legacyEn?: string
+): string | undefined {
+  if (v4Value) {
+    const resolved = resolveText(v4Value, 'en');
+    if (resolved.localeUsed === 'en' && !resolved.isFallback && resolved.text.trim().length > 0) {
+      return resolved.text;
+    }
+  }
+  if (legacyEn && legacyEn.trim().length > 0) {
+    return legacyEn.trim();
+  }
+  return undefined;
+}
+
+export function buildEditorialEnglishFallback(
+  card: TarotCard,
+  orientation: CardOrientation
+): string {
+  const cardNameEn = card.name.en ?? card.slug;
+  const elementEn = card.element.en ?? '';
+  const orientationEn = orientation === 'upright' ? 'upright' : 'reversed';
+  const keywordsList =
+    orientation === 'upright' ? card.keywords.en : card.reversedKeywords.en;
+  const cuePart =
+    keywordsList && keywordsList.length > 0 ? ` Focus cues: ${keywordsList.join(', ')}.` : '';
+  const metaLabel = elementEn ? `${elementEn}, ${orientationEn}` : orientationEn;
+
+  return `${cardNameEn} (${metaLabel}). Full ARCANA editorial prose is not yet available in English (authored in RU/UK).${cuePart}`;
+}
+
 export function getCardInterpretationEntry(
   card: TarotCard,
   orientation: CardOrientation,
@@ -237,36 +269,84 @@ export function getCardInterpretationEntry(
   });
 
   if (traditionId === 'arcana_editorial') {
-    const enCore = v4Data.interpretation
-      ? `${resolveText(v4Data.interpretation.meaning, 'en').text} Guidance: ${resolveText(v4Data.interpretation.advice, 'en').text}`
-      : `${card.name.en ?? card.name.ru}: ${card.shortSummary.ru}`;
+    const interp = v4Data.interpretation;
+    const enMeaning = resolveGenuineEnglish(
+      interp?.meaning,
+      orientation === 'upright' ? card.uprightDetails.general.en : card.reversedDetails.general.en
+    );
+    const enGuidance = resolveGenuineEnglish(
+      orientation === 'upright' ? interp?.advice : interp?.warning,
+      orientation === 'upright' ? card.uprightDetails.advice.en : card.reversedDetails.warning.en
+    );
+    const enSphere =
+      sphere && interp?.contexts?.[sphere]
+        ? resolveGenuineEnglish(
+            interp.contexts[sphere],
+            orientation === 'upright'
+              ? card.uprightDetails[sphere].en
+              : card.reversedDetails[sphere].en
+          )
+        : undefined;
+
+    const enCore = enMeaning
+      ? [
+          enMeaning,
+          sphere && enSphere ? `${SPHERE_PREFIX[sphere].en}: ${enSphere}` : '',
+          enGuidance
+            ? `${orientation === 'upright' ? 'Guidance' : 'Caution'}: ${enGuidance}`
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : buildEditorialEnglishFallback(card, orientation);
+
+    // Align RU/UK output between Knowledge Package v4.0 and legacy details
+    const block = orientation === 'upright' ? card.uprightDetails : card.reversedDetails;
+    const v4GeneralRu = interp ? resolveText(interp.meaning, 'ru').text : '';
+    const v4GeneralUk = interp ? resolveText(interp.meaning, 'uk').text : '';
+    const generalRu = v4GeneralRu || block.general.ru;
+    const generalUk = v4GeneralUk || block.general.uk;
+
+    const sphereRuText = sphere
+      ? (interp?.contexts[sphere] ? resolveText(interp.contexts[sphere], 'ru').text : '') ||
+        block[sphere].ru
+      : '';
+    const sphereUkText = sphere
+      ? (interp?.contexts[sphere] ? resolveText(interp.contexts[sphere], 'uk').text : '') ||
+        block[sphere].uk
+      : '';
+
+    const sphereRu = sphere && sphereRuText ? ` ${SPHERE_PREFIX[sphere].ru}: ${sphereRuText}` : '';
+    const sphereUk = sphere && sphereUkText ? ` ${SPHERE_PREFIX[sphere].uk}: ${sphereUkText}` : '';
 
     if (orientation === 'upright') {
-      const block = card.uprightDetails;
-      const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
-      const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
+      const adviceRu =
+        (interp ? resolveText(interp.advice, 'ru').text : '') || card.uprightDetails.advice.ru;
+      const adviceUk =
+        (interp ? resolveText(interp.advice, 'uk').text : '') || card.uprightDetails.advice.uk;
 
       return {
         traditionId,
-        status: 'full',
+        status: v4Data.status,
         text: {
-          ru: `${block.general.ru}${sphereRu} Совет карты: ${block.advice.ru}`,
-          uk: `${block.general.uk}${sphereUk} Порада карти: ${block.advice.uk}`,
+          ru: `${generalRu}${sphereRu} Совет карты: ${adviceRu}`,
+          uk: `${generalUk}${sphereUk} Порада карти: ${adviceUk}`,
           en: enCore,
         },
       };
     }
 
-    const block = card.reversedDetails;
-    const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
-    const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
+    const warningRu =
+      (interp ? resolveText(interp.warning, 'ru').text : '') || card.reversedDetails.warning.ru;
+    const warningUk =
+      (interp ? resolveText(interp.warning, 'uk').text : '') || card.reversedDetails.warning.uk;
 
     return {
       traditionId,
-      status: 'full',
+      status: v4Data.status,
       text: {
-        ru: `${block.general.ru}${sphereRu} Предупреждение: ${block.warning.ru}`,
-        uk: `${block.general.uk}${sphereUk} Застереження: ${block.warning.uk}`,
+        ru: `${generalRu}${sphereRu} Предупреждение: ${warningRu}`,
+        uk: `${generalUk}${sphereUk} Застереження: ${warningUk}`,
         en: enCore,
       },
     };
@@ -283,10 +363,16 @@ export function getCardInterpretationEntry(
   if (v4Data.interpretation) {
     const meaningRu = resolveText(v4Data.interpretation.meaning, 'ru').text;
     const meaningUk = resolveText(v4Data.interpretation.meaning, 'uk').text;
-    const meaningEn = resolveText(v4Data.interpretation.meaning, 'en').text;
+    const meaningEnRes = resolveText(v4Data.interpretation.meaning, 'en');
+    const meaningEn =
+      meaningEnRes.localeUsed === 'en' && !meaningEnRes.isFallback
+        ? meaningEnRes.text
+        : buildEditorialEnglishFallback(card, orientation);
     const adviceRu = resolveText(v4Data.interpretation.advice, 'ru').text;
     const adviceUk = resolveText(v4Data.interpretation.advice, 'uk').text;
-    const adviceEn = resolveText(v4Data.interpretation.advice, 'en').text;
+    const adviceEnRes = resolveText(v4Data.interpretation.advice, 'en');
+    const adviceEn =
+      adviceEnRes.localeUsed === 'en' && !adviceEnRes.isFallback ? adviceEnRes.text : '';
 
     return {
       traditionId,

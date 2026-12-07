@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SOLAR_METHOD_CONFIG } from '../data/spreads';
@@ -23,6 +23,7 @@ import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { MEDIA_ASSETS } from '../data/media';
+import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface SolarViewProps {
   locale: Locale;
@@ -116,6 +117,18 @@ export const SolarView: React.FC<SolarViewProps> = ({
       completionTimerRef.current = null;
     }
   };
+
+  const handleBack = useCallback(() => {
+    clearCompletionTimer();
+    setIsCompleting(false);
+    onBack();
+  }, [onBack]);
+
+  const swipeBack = useSwipeBack({
+    enabled: true,
+    onBack: handleBack,
+    resetKey: stage,
+  });
 
   const handleStartSolar = async () => {
     clearCompletionTimer();
@@ -278,10 +291,15 @@ export const SolarView: React.FC<SolarViewProps> = ({
   const activeCard = activeDrawn ? CARDS_BY_ID[activeDrawn.cardId] : undefined;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div
+      ref={swipeBack.containerRef}
+      {...swipeBack.containerProps}
+      className="mx-auto max-w-5xl touch-pan-y"
+    >
+      <div style={swipeBack.dragStyle} className="space-y-6">
       <button
         type="button"
-        onClick={onBack}
+        onClick={handleBack}
         className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
       >
         <ArrowLeft className="h-4 w-4" />
@@ -592,6 +610,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

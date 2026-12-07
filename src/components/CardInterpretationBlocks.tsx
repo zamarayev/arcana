@@ -7,7 +7,11 @@ import {
   resolveText,
   type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
-import { buildHonestUnavailableText } from '../domain/deck';
+import {
+  buildEditorialEnglishFallback,
+  buildHonestUnavailableText,
+  getCardInterpretationEntry,
+} from '../domain/deck';
 import type {
   CardOrientation,
   DrawnCardRecord,
@@ -190,7 +194,23 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       context: contextKey,
     });
 
-    if (traditionId === 'arcana_editorial' && card && locale !== 'en') {
+    if (traditionId === 'arcana_editorial' && card) {
+      if (locale === 'en') {
+        const entry = getCardInterpretationEntry(
+          card,
+          orientation,
+          contextKey,
+          undefined,
+          'arcana_editorial'
+        );
+        return {
+          traditionId,
+          tradition: res.tradition,
+          status: res.status,
+          meaningText: entry.text.en ?? buildEditorialEnglishFallback(card, orientation),
+          liveResult: res,
+        };
+      }
       const meaning =
         orientation === 'upright'
           ? card.uprightDetails.general[locale]
@@ -204,7 +224,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       return {
         traditionId,
         tradition: res.tradition,
-        status: 'full',
+        status: res.status,
         meaningText: meaning,
         adviceOrWarningLabel: auxLabel,
         adviceOrWarningText: auxText,
@@ -226,13 +246,23 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
     }
 
     if (res.interpretation) {
-      const meaningText = resolveText(res.interpretation.meaning, locale).text;
+      const meaningRes = resolveText(res.interpretation.meaning, locale);
+      const meaningText =
+        locale === 'en' && (meaningRes.isFallback || meaningRes.localeUsed !== 'en')
+          ? card
+            ? buildEditorialEnglishFallback(card, orientation)
+            : ''
+          : meaningRes.text;
       const auxLabel =
         orientation === 'upright' ? t.encyclopedia.advice : t.encyclopedia.warning;
+      const auxRes = resolveText(
+        orientation === 'upright' ? res.interpretation.advice : res.interpretation.warning,
+        locale
+      );
       const auxText =
-        orientation === 'upright'
-          ? resolveText(res.interpretation.advice, locale).text
-          : resolveText(res.interpretation.warning, locale).text;
+        locale === 'en' && (auxRes.isFallback || auxRes.localeUsed !== 'en')
+          ? ''
+          : auxRes.text;
       return {
         traditionId,
         tradition: res.tradition,
@@ -324,18 +354,35 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
             {entry.status === 'partial' && entry.liveResult && (entry.liveResult.correspondences.length > 0 || entry.liveResult.symbolism.length > 0) && (
               <div className="space-y-2 rounded-lg border border-[#77718D]/25 bg-[#171923]/55 p-3 text-xs">
                 <p className="font-semibold text-[#D2B982]">{copy.partialAuxHeading}</p>
-                {entry.liveResult.symbolism.map((sym) => (
-                  <div key={sym.id} className="space-y-0.5 text-[#C9C5D0]">
-                    <p>
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.visualObservation}: </strong>
-                      {resolveText(sym.visualObservation, locale).text}
-                    </p>
-                    <p>
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
-                      {resolveText(sym.interpretation, locale).text}
-                    </p>
-                  </div>
-                ))}
+                {entry.liveResult.symbolism.map((sym) => {
+                  const obsRes = resolveText(sym.visualObservation, locale);
+                  const interpRes = resolveText(sym.interpretation, locale);
+                  const obsText =
+                    locale === 'en' && (obsRes.isFallback || obsRes.localeUsed !== 'en')
+                      ? ''
+                      : obsRes.text;
+                  const interpText =
+                    locale === 'en' && (interpRes.isFallback || interpRes.localeUsed !== 'en')
+                      ? ''
+                      : interpRes.text;
+                  if (!obsText && !interpText) return null;
+                  return (
+                    <div key={sym.id} className="space-y-0.5 text-[#C9C5D0]">
+                      {obsText && (
+                        <p>
+                          <strong className="text-[#F5F1F5]">{t.encyclopedia.visualObservation}: </strong>
+                          {obsText}
+                        </p>
+                      )}
+                      {interpText && (
+                        <p>
+                          <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
+                          {interpText}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
                 {entry.liveResult.correspondences.length > 0 && (
                   <ul className="space-y-1 text-[#C9C5D0]">
                     {entry.liveResult.correspondences.map((corr) => (
@@ -370,14 +417,21 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
                 aria-label={copy.standalonePickerLabel}
                 data-no-swipe="true"
                 value={standaloneId ?? ''}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const nextStandalone = (e.target.value || undefined) as
+                    | AdditionalTraditionId
+                    | undefined;
+                  const nextAdditional =
+                    nextStandalone &&
+                    !effectiveConfig.enabledAdditionalTraditions.includes(nextStandalone)
+                      ? [...effectiveConfig.enabledAdditionalTraditions, nextStandalone]
+                      : effectiveConfig.enabledAdditionalTraditions;
                   onUpdateConfig({
                     ...effectiveConfig,
-                    standaloneTraditionId: (e.target.value || undefined) as
-                      | AdditionalTraditionId
-                      | undefined,
-                  })
-                }
+                    enabledAdditionalTraditions: nextAdditional,
+                    standaloneTraditionId: nextStandalone,
+                  });
+                }}
                 className="mt-1.5 w-full rounded-lg border border-[#77718D]/35 bg-[#222438] px-3 py-1.5 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
               >
                 <option value="">{copy.standalonePickerLabel}</option>

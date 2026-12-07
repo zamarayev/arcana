@@ -211,7 +211,9 @@ export function App() {
       if (subRouteRef.current !== 'none') return false;
       if (document.querySelector('[role="dialog"]')) return false;
       const node = target as HTMLElement | null;
-      if (node?.closest('input, textarea, select, [data-no-swipe="true"]')) return false;
+      if (node?.closest('input, textarea, select, [data-no-swipe="true"], [data-swipe-back="true"]')) {
+        return false;
+      }
       return true;
     };
 

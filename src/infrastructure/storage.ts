@@ -99,11 +99,19 @@ export function normalizeInterpretationSettings(
     }
   }
 
-  const displayMode: InterpretationDisplayMode =
+  let displayMode: InterpretationDisplayMode =
     raw?.interpretationDisplayMode &&
     DISPLAY_MODES.has(raw.interpretationDisplayMode as InterpretationDisplayMode)
       ? (raw.interpretationDisplayMode as InterpretationDisplayMode)
       : 'primary';
+
+  // Ensure standaloneTraditionId never points to a disabled tradition
+  if (standaloneTraditionId && !dedupedAdditional.includes(standaloneTraditionId)) {
+    standaloneTraditionId = dedupedAdditional[0];
+    if (!standaloneTraditionId && displayMode === 'additional_only') {
+      displayMode = 'primary';
+    }
+  }
 
   return {
     ...merged,
@@ -112,6 +120,58 @@ export function normalizeInterpretationSettings(
     interpretationDisplayMode: displayMode,
     standaloneTraditionId,
     preferredTradition: baseSystem,
+  };
+}
+
+export function toggleAdditionalTraditionSetting(
+  settings: UserSettings,
+  tradId: AdditionalTraditionId
+): UserSettings {
+  const exists = settings.enabledAdditionalTraditions.includes(tradId);
+  const nextAdditional = exists
+    ? settings.enabledAdditionalTraditions.filter((id) => id !== tradId)
+    : [...settings.enabledAdditionalTraditions, tradId];
+
+  let nextStandalone = settings.standaloneTraditionId;
+  if (exists) {
+    if (nextStandalone === tradId || (nextStandalone && !nextAdditional.includes(nextStandalone))) {
+      nextStandalone = nextAdditional[0];
+    }
+  } else if (!nextStandalone || !nextAdditional.includes(nextStandalone)) {
+    nextStandalone = tradId;
+  }
+
+  const nextMode: InterpretationDisplayMode =
+    settings.interpretationDisplayMode === 'additional_only' && !nextStandalone
+      ? 'primary'
+      : settings.interpretationDisplayMode;
+
+  // Toggling an additional tradition MUST NOT alter baseInterpretationSystem
+  return {
+    ...settings,
+    enabledAdditionalTraditions: nextAdditional,
+    standaloneTraditionId: nextStandalone,
+    interpretationDisplayMode: nextMode,
+  };
+}
+
+export function selectStandaloneTraditionSetting(
+  settings: UserSettings,
+  tradId: AdditionalTraditionId | undefined
+): UserSettings {
+  if (!tradId) {
+    return {
+      ...settings,
+      standaloneTraditionId: undefined,
+    };
+  }
+  const nextAdditional = settings.enabledAdditionalTraditions.includes(tradId)
+    ? settings.enabledAdditionalTraditions
+    : [...settings.enabledAdditionalTraditions, tradId];
+  return {
+    ...settings,
+    enabledAdditionalTraditions: nextAdditional,
+    standaloneTraditionId: tradId,
   };
 }
 

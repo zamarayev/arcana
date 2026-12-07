@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Download, Search, Trash2 } from 'lucide-react';
 import { getTradition, resolveText } from '../adapters/knowledgeAdapter';
 import { CARDS_BY_ID } from '../data/cards';
@@ -9,6 +9,7 @@ import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { Modal } from '../components/Modal';
+import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface HistoryViewProps {
   locale: Locale;
@@ -38,6 +39,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<ReadingRecord | null>(null);
+
+  const handleBackToList = useCallback(() => {
+    onSelectReading(null);
+  }, [onSelectReading]);
+
+  const swipeBack = useSwipeBack({
+    enabled: Boolean(selectedReading),
+    onBack: handleBackToList,
+    resetKey: selectedReading?.id ?? null,
+  });
 
   const openDetail = (reading: ReadingRecord) => {
     onSelectReading(reading);
@@ -133,11 +144,16 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           : t.common.localOnly;
 
     return (
-      <div className="mx-auto max-w-4xl space-y-6">
+      <div
+        ref={swipeBack.containerRef}
+        {...swipeBack.containerProps}
+        className="mx-auto max-w-4xl touch-pan-y"
+      >
+        <div style={swipeBack.dragStyle} className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => onSelectReading(null)}
+            onClick={handleBackToList}
             className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -359,6 +375,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             </button>
           </div>
         </Modal>
+        </div>
       </div>
     );
   }

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  evaluateInterpretationCompleteness,
   getCorrespondences,
   getInterpretation,
   getInterpretationBundle,
@@ -9,7 +10,8 @@ import {
   getTraditionCoverage,
   resolveText,
 } from '../adapters/knowledgeAdapter';
-import { CARDS_BY_ID } from '../data/cards';
+import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
+import { makeLocalizedV4 } from '../data/knowledge/localization';
 import { migrateLegacyReadings } from '../data/knowledge/cardsV4';
 import { UI_COPY } from '../i18n/translations';
 import {
@@ -20,12 +22,18 @@ import {
   loadSettings,
   normalizeInterpretationSettings,
   saveSettings,
+  selectStandaloneTraditionSetting,
+  toggleAdditionalTraditionSetting,
   upsertReading,
 } from '../infrastructure/storage';
-import { buildCardInterpretationSnapshots, getCardInterpretationEntry } from './deck';
+import {
+  buildCardInterpretationSnapshots,
+  buildEditorialEnglishFallback,
+  getCardInterpretationEntry,
+} from './deck';
 import { isSynthesisSupportedForTradition, synthesizeReading } from './synthesis';
 import type { InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './types';
-import type { AdditionalTraditionId, TraditionId } from './types/knowledge';
+import type { AdditionalTraditionId, Interpretation, TraditionId } from './types/knowledge';
 
 function createMemoryStorage(): Storage {
   const store = new Map<string, string>();
@@ -302,12 +310,27 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(foolMarseille).toEqual([]);
   });
 
-  it('13. Isolates psychology profiles to arcana_editorial and jungian_lens only', () => {
+  it('13. Isolates psychology profiles strictly between arcana_editorial (78) and jungian_lens (22 Major only)', () => {
     expect(getPsychologyProfile('major_00_fool', 'rws')).toBeUndefined();
     expect(getPsychologyProfile('major_00_fool', 'marseille')).toBeUndefined();
     expect(getPsychologyProfile('major_00_fool', 'golden_dawn')).toBeUndefined();
-    expect(getPsychologyProfile('major_00_fool', 'arcana_editorial')).toBeDefined();
-    expect(getPsychologyProfile('major_00_fool', 'jungian_lens')).toBeDefined();
+    expect(getPsychologyProfile('major_00_fool', 'thoth')).toBeUndefined();
+    expect(getPsychologyProfile('major_00_fool', 'etteilla')).toBeUndefined();
+    expect(getPsychologyProfile('major_00_fool', 'french_occult')).toBeUndefined();
+
+    const editorialMajor = getPsychologyProfile('major_00_fool', 'arcana_editorial');
+    const jungianMajor = getPsychologyProfile('major_00_fool', 'jungian_lens');
+    expect(editorialMajor).toBeDefined();
+    expect(jungianMajor).toBeDefined();
+    expect(editorialMajor?.traditionId).toBe('arcana_editorial');
+    expect(jungianMajor?.traditionId).toBe('jungian_lens');
+    expect(editorialMajor?.id).not.toBe(jungianMajor?.id);
+    expect(editorialMajor?.claimRefs).toEqual(['claim-editorial-core']);
+    expect(jungianMajor?.claimRefs).toEqual(['claim-jungian-lens-disclaimer']);
+
+    // Minor Arcana must exist in arcana_editorial and be undefined in jungian_lens
+    expect(getPsychologyProfile('minor_swords_03_three', 'arcana_editorial')).toBeDefined();
+    expect(getPsychologyProfile('minor_swords_03_three', 'jungian_lens')).toBeUndefined();
   });
 
   it('14. Preserves trilingual RU/UK/EN texts across traditions, status badges, and snapshot entries', () => {
@@ -556,7 +579,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       { full: number; partial: number; missing: number; revFull: number; revPartial: number }
     > = {
       arcana_editorial: { full: 78, partial: 0, missing: 0, revFull: 78, revPartial: 0 },
-      rws: { full: 3, partial: 1, missing: 74, revFull: 0, revPartial: 0 },
+      rws: { full: 3, partial: 0, missing: 75, revFull: 0, revPartial: 0 },
       golden_dawn: { full: 1, partial: 61, missing: 16, revFull: 0, revPartial: 0 },
       marseille: { full: 2, partial: 0, missing: 76, revFull: 0, revPartial: 0 },
       thoth: { full: 2, partial: 2, missing: 74, revFull: 0, revPartial: 0 },
@@ -576,5 +599,253 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       expect(cov.reversedFullCount).toBe(counts.revFull);
       expect(cov.reversedPartialCount).toBe(counts.revPartial);
     }
+
+    // With explicit RWS deckId, Magician deck-specific symbolism counts as 1 partial
+    const rwsWithDeck = getTraditionCoverage('rws', 'deck_arcana_rws');
+    expect(rwsWithDeck.fullCount).toBe(3);
+    expect(rwsWithDeck.partialCount).toBe(1);
+    expect(rwsWithDeck.missingCount).toBe(74);
+  });
+
+  it('21. Task 1 — Prevents deck_specific symbolism leakage when deckId is omitted or mismatched', () => {
+    const withoutDeck = getSymbolism('major_01_magician');
+    expect(withoutDeck.some((s) => s.scope === 'editorial_general')).toBe(true);
+    expect(withoutDeck.some((s) => s.scope === 'deck_specific')).toBe(false);
+
+    const rwsNoDeckInterp = getInterpretation({
+      cardId: 'major_01_magician',
+      traditionId: 'rws',
+      orientation: 'upright',
+    });
+    expect(rwsNoDeckInterp.symbolism).toEqual([]);
+    expect(rwsNoDeckInterp.status).toBe('missing');
+    expect(rwsNoDeckInterp.hasContent).toBe(false);
+
+    const rwsWithMatchingDeck = getInterpretation({
+      cardId: 'major_01_magician',
+      traditionId: 'rws',
+      orientation: 'upright',
+      deckId: 'deck_arcana_rws',
+    });
+    expect(rwsWithMatchingDeck.symbolism.some((s) => s.deckId === 'deck_arcana_rws')).toBe(true);
+    expect(rwsWithMatchingDeck.status).toBe('partial');
+
+    const otherDeck = getSymbolism('major_01_magician', 'deck_marseille_conver');
+    expect(otherDeck.some((s) => s.deckId === 'deck_arcana_rws')).toBe(false);
+    expect(
+      getSymbolism('major_01_magician', 'deck_marseille_conver', { includeGeneral: false })
+    ).toEqual([]);
+  });
+
+  it('22. Task 2 — Verifies full 78 vs 22 separation of arcana_editorial and jungian_lens psychology profiles', () => {
+    for (const card of ALL_CARDS) {
+      const editorial = getPsychologyProfile(card.id, 'arcana_editorial');
+      const jungian = getPsychologyProfile(card.id, 'jungian_lens');
+      expect(editorial).toBeDefined();
+      expect(editorial?.traditionId).toBe('arcana_editorial');
+
+      if (card.arcanaType === 'major') {
+        expect(jungian).toBeDefined();
+        expect(jungian?.traditionId).toBe('jungian_lens');
+        expect(jungian?.id).not.toBe(editorial?.id);
+        expect(resolveText(jungian?.motivation, 'ru').text).not.toBe(
+          resolveText(editorial?.motivation, 'ru').text
+        );
+        expect(resolveText(jungian?.epistemicNote, 'ru').text).not.toBe(
+          resolveText(editorial?.epistemicNote, 'ru').text
+        );
+      } else {
+        expect(jungian).toBeUndefined();
+      }
+    }
+  });
+
+  it('23. Task 3 — Guarantees English UI never leaks Russian fallback text while keeping RU/UK aligned', () => {
+    const cyrillicPattern = /[а-яА-ЯёЁіїєґІЇЄҐ]/;
+
+    for (const card of ALL_CARDS) {
+      for (const orientation of ['upright', 'reversed'] as const) {
+        const entry = getCardInterpretationEntry(
+          card,
+          orientation,
+          undefined,
+          undefined,
+          'arcana_editorial'
+        );
+        expect(entry.text.en).toBeTruthy();
+        expect(cyrillicPattern.test(entry.text.en ?? '')).toBe(false);
+
+        const details = orientation === 'upright' ? card.uprightDetails : card.reversedDetails;
+        expect(entry.text.ru).toContain(details.general.ru);
+        expect(entry.text.uk).toContain(details.general.uk);
+
+        const explicitFallback = buildEditorialEnglishFallback(card, orientation);
+        expect(cyrillicPattern.test(explicitFallback)).toBe(false);
+        expect(explicitFallback).toContain(card.name.en ?? card.slug);
+      }
+    }
+
+    const rwsCard =
+      CARDS_BY_ID['swords-03-three'] ??
+      ALL_CARDS.find((c) => c.suit === 'swords' && c.number === 3)!;
+    const snap = buildCardInterpretationSnapshots(rwsCard, 'upright', {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['golden_dawn', 'thoth', 'jungian_lens'],
+      interpretationDisplayMode: 'comparison',
+    });
+    for (const locText of Object.values(snap.interpretationSnapshots)) {
+      expect(cyrillicPattern.test(locText.en ?? '')).toBe(false);
+    }
+  });
+
+  it('24. Task 4 — Evaluates completeness honestly from real field content rather than mere object presence', () => {
+    const rws = getTradition('rws')!;
+    const arcana = getTradition('arcana_editorial')!;
+    const gd = getTradition('golden_dawn')!;
+    const jungian = getTradition('jungian_lens')!;
+
+    const sampleLoc = makeLocalizedV4({ ru: 'Текст', uk: 'Текст', en: 'Text' });
+    const emptyLoc = makeLocalizedV4({ ru: '', uk: '', en: '' });
+
+    const incompleteRws: Interpretation = {
+      id: 'test-rws-incomplete',
+      cardId: 'major_00_fool',
+      traditionId: 'rws',
+      orientation: 'upright',
+      meaning: sampleLoc,
+      advice: emptyLoc,
+      light: sampleLoc,
+      shadow: sampleLoc,
+      warning: sampleLoc,
+      motivation: sampleLoc,
+      fears: sampleLoc,
+      needs: sampleLoc,
+      resources: sampleLoc,
+      limitations: sampleLoc,
+      behavior: sampleLoc,
+      reflectionQuestions: [],
+      possibleActions: [],
+      contexts: {},
+      claimRefs: ['claim-rws-core'],
+    };
+
+    expect(
+      evaluateInterpretationCompleteness({
+        tradition: rws,
+        orientation: 'upright',
+        interpretation: incompleteRws,
+        correspondences: [],
+        symbolism: [],
+      })
+    ).toBe('partial');
+
+    const completeRws: Interpretation = {
+      ...incompleteRws,
+      advice: sampleLoc,
+    };
+    expect(
+      evaluateInterpretationCompleteness({
+        tradition: rws,
+        orientation: 'upright',
+        interpretation: completeRws,
+        correspondences: [],
+        symbolism: [],
+      })
+    ).toBe('full');
+
+    // arcana_editorial requires all 4 main contexts and reflectionQuestions
+    const arcanaMissingSpheres: Interpretation = {
+      ...completeRws,
+      traditionId: 'arcana_editorial',
+      contexts: { general: sampleLoc },
+      reflectionQuestions: [sampleLoc],
+    };
+    expect(
+      evaluateInterpretationCompleteness({
+        tradition: arcana,
+        orientation: 'upright',
+        interpretation: arcanaMissingSpheres,
+        correspondences: [],
+        symbolism: [],
+      })
+    ).toBe('partial');
+
+    // golden_dawn requires both full prose and correspondences
+    expect(
+      evaluateInterpretationCompleteness({
+        tradition: gd,
+        orientation: 'upright',
+        interpretation: { ...completeRws, traditionId: 'golden_dawn' },
+        correspondences: [],
+        symbolism: [],
+      })
+    ).toBe('partial');
+
+    // jungian_lens is strictly a reflective lens ('partial'), never 'full'
+    expect(
+      evaluateInterpretationCompleteness({
+        tradition: jungian,
+        orientation: 'upright',
+        interpretation: { ...completeRws, traditionId: 'jungian_lens' },
+        correspondences: [],
+        symbolism: [],
+      })
+    ).toBe('partial');
+
+    // Reversed on non-reversed tradition always returns unsupported_reversal
+    expect(
+      evaluateInterpretationCompleteness({
+        tradition: gd,
+        orientation: 'reversed',
+        interpretation: completeRws,
+        correspondences: [],
+        symbolism: [],
+      })
+    ).toBe('unsupported_reversal');
+  });
+
+  it('25. Task 5 — Synchronizes enabledAdditionalTraditions, standaloneTraditionId, and additional_only on uncheck & reload', async () => {
+    let state: UserSettings = normalizeInterpretationSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth', 'marseille'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'thoth',
+    });
+
+    // Unchecking the active standalone switches standaloneTraditionId to remaining enabled one ('marseille')
+    state = toggleAdditionalTraditionSetting(state, 'thoth');
+    expect(state.baseInterpretationSystem).toBe('rws');
+    expect(state.enabledAdditionalTraditions).toEqual(['marseille']);
+    expect(state.standaloneTraditionId).toBe('marseille');
+    expect(state.interpretationDisplayMode).toBe('additional_only');
+
+    // Unchecking the last remaining additional clears standaloneTraditionId and exits additional_only -> primary
+    state = toggleAdditionalTraditionSetting(state, 'marseille');
+    expect(state.baseInterpretationSystem).toBe('rws');
+    expect(state.enabledAdditionalTraditions).toEqual([]);
+    expect(state.standaloneTraditionId).toBeUndefined();
+    expect(state.interpretationDisplayMode).toBe('primary');
+
+    // Selecting a standalone tradition from picker auto-enables it in enabledAdditionalTraditions
+    state = selectStandaloneTraditionSetting(
+      { ...state, interpretationDisplayMode: 'additional_only' },
+      'golden_dawn'
+    );
+    expect(state.enabledAdditionalTraditions).toEqual(['golden_dawn']);
+    expect(state.standaloneTraditionId).toBe('golden_dawn');
+
+    // Normalization & persistence repair stale standaloneTraditionId pointing to a disabled tradition
+    await saveSettings({
+      ...state,
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'golden_dawn',
+    });
+    const reloaded = await loadSettings();
+    expect(reloaded.enabledAdditionalTraditions).toEqual([]);
+    expect(reloaded.standaloneTraditionId).toBeUndefined();
+    expect(reloaded.interpretationDisplayMode).toBe('primary');
   });
 });
+

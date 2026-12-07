@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronUp, RotateCcw, Search } from 'lucide-react';
 import {
+  getCard,
   getClaimsAndSources,
   getCorrespondences,
   getCourtRankProfile,
@@ -29,7 +30,8 @@ import type {
   InterpretationDisplayMode,
   TraditionId,
 } from '../domain/types/knowledge';
-import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from '../domain/swipe';
+import { buildEditorialEnglishFallback } from '../domain/deck';
+import { useSwipeBack } from '../hooks/useSwipeBack';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { TarotCardArt } from '../components/TarotCardArt';
@@ -61,6 +63,17 @@ function formatCorrespondenceLine(corr: Correspondence): string {
     case 'numerological':
       return `${corr.numberValue} → ${corr.reductionValue}`;
   }
+}
+
+function resolveStrictLocaleText(
+  value: Parameters<typeof resolveText>[0],
+  locale: Locale
+): string {
+  const res = resolveText(value, locale);
+  if (locale === 'en' && (res.isFallback || res.localeUsed !== 'en')) {
+    return '';
+  }
+  return res.text;
 }
 
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
@@ -98,11 +111,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const [symbolismOpen, setSymbolismOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [openingState, setOpeningState] = useState<{ cardId: string; burst: number } | null>(null);
-  const [dragOffsetX, setDragOffsetX] = useState(0);
-  const [snapBack, setSnapBack] = useState(false);
-  const detailRef = useRef<HTMLDivElement | null>(null);
   const openTimerRef = useRef<number | null>(null);
-  const suppressClickRef = useRef(false);
   const catalogScrollRef = useRef(0);
   const hadSelectedCardRef = useRef(false);
 
@@ -127,10 +136,20 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   }, []);
 
   const closeCardDetail = useCallback(() => {
-    setSnapBack(false);
-    setDragOffsetX(0);
     setSelectedCard(null);
   }, []);
+
+  const detailSwipe = useSwipeBack({
+    enabled: Boolean(selectedCard),
+    onBack: closeCardDetail,
+    resetKey: selectedCard?.id ?? null,
+  });
+
+  const catalogSwipe = useSwipeBack({
+    enabled: !selectedCard,
+    onBack,
+    resetKey: 'catalog',
+  });
 
   const handleOpenCardWithWave = (card: TarotCard) => {
     if (openTimerRef.current !== null) {
@@ -188,9 +207,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
       window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
-      if (detailRef.current) {
-        detailRef.current.scrollTop = 0;
-        let parent = detailRef.current.parentElement;
+      if (detailSwipe.containerRef.current) {
+        detailSwipe.containerRef.current.scrollTop = 0;
+        let parent = detailSwipe.containerRef.current.parentElement;
         while (parent) {
           if (parent.scrollTop > 0) {
             parent.scrollTop = 0;
@@ -203,226 +222,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     resetScroll();
     const rafId = window.requestAnimationFrame(resetScroll);
     return () => window.cancelAnimationFrame(rafId);
-  }, [selectedCard]);
-
-  useEffect(() => {
-    if (!selectedCard) return;
-    const el = detailRef.current;
-    if (!el) return;
-
-    const gesture = {
-      active: false,
-      mode: 'none' as 'none' | 'touch' | 'pointer',
-      multiTouch: false,
-      pointerId: -1,
-      startX: 0,
-      startY: 0,
-      lastX: 0,
-      lastY: 0,
-      startTime: 0,
-      locked: 'none' as SwipeLock,
-    };
-
-    const canStartSwipe = (target: EventTarget | null) => {
-      if (document.querySelector('[role="dialog"]')) return false;
-      const node = target as HTMLElement | null;
-      if (node?.closest('input, textarea, select, [data-no-swipe="true"]')) return false;
-      return true;
-    };
-
-    const applyDrag = (dx: number) => {
-      const clamped = Math.max(-96, Math.min(96, dx * 0.5));
-      setSnapBack(false);
-      setDragOffsetX(clamped);
-    };
-
-    const finishGesture = (dx: number, dy: number, allowFromCancel = false) => {
-      const elapsedMs = Date.now() - gesture.startTime;
-      const direction = resolveSwipeDirection({
-        dx,
-        dy,
-        elapsedMs,
-        locked: gesture.locked,
-        allowFromCancel,
-      });
-
-      if (direction === 'prev' || direction === 'next') {
-        closeCardDetail();
-      } else {
-        setSnapBack(true);
-        setDragOffsetX(0);
-      }
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length > 1) {
-        gesture.multiTouch = true;
-        gesture.active = false;
-        gesture.mode = 'none';
-        setSnapBack(true);
-        setDragOffsetX(0);
-        return;
-      }
-      if (gesture.multiTouch || !canStartSwipe(e.target)) return;
-      const tTouch = e.touches[0];
-      gesture.active = true;
-      gesture.mode = 'touch';
-      gesture.startX = tTouch.clientX;
-      gesture.startY = tTouch.clientY;
-      gesture.lastX = tTouch.clientX;
-      gesture.lastY = tTouch.clientY;
-      gesture.startTime = Date.now();
-      gesture.locked = 'none';
-      suppressClickRef.current = false;
-    };
-
-    const onTouchMove = (e: TouchEvent) => {
-      if (e.touches.length > 1) {
-        gesture.multiTouch = true;
-        if (gesture.active) {
-          gesture.active = false;
-          gesture.mode = 'none';
-          setSnapBack(true);
-          setDragOffsetX(0);
-        }
-        return;
-      }
-      if (gesture.multiTouch || !gesture.active || gesture.mode !== 'touch' || e.touches.length !== 1) {
-        return;
-      }
-      const tTouch = e.touches[0];
-      const dx = tTouch.clientX - gesture.startX;
-      const dy = tTouch.clientY - gesture.startY;
-      gesture.lastX = tTouch.clientX;
-      gesture.lastY = tTouch.clientY;
-      gesture.locked = updateSwipeLock(gesture.locked, dx, dy);
-
-      if (gesture.locked === 'horizontal') {
-        if (Math.abs(dx) > 14) {
-          suppressClickRef.current = true;
-        }
-        if (e.cancelable) e.preventDefault();
-        applyDrag(dx);
-      }
-    };
-
-    const onTouchEnd = (e: TouchEvent) => {
-      if (gesture.multiTouch) {
-        if (e.touches.length === 0) {
-          gesture.multiTouch = false;
-        }
-        gesture.active = false;
-        gesture.mode = 'none';
-        return;
-      }
-      if (!gesture.active || gesture.mode !== 'touch') return;
-      gesture.active = false;
-      gesture.mode = 'none';
-      const tTouch = e.changedTouches[0];
-      const dx = (tTouch ? tTouch.clientX : gesture.lastX) - gesture.startX;
-      const dy = (tTouch ? tTouch.clientY : gesture.lastY) - gesture.startY;
-      finishGesture(dx, dy, false);
-      if (suppressClickRef.current) {
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 80);
-      }
-    };
-
-    const onTouchCancel = (e: TouchEvent) => {
-      if (gesture.multiTouch) {
-        if (e.touches.length === 0) {
-          gesture.multiTouch = false;
-        }
-        gesture.active = false;
-        gesture.mode = 'none';
-        setSnapBack(true);
-        setDragOffsetX(0);
-        return;
-      }
-      if (!gesture.active || gesture.mode !== 'touch') return;
-      gesture.active = false;
-      gesture.mode = 'none';
-      const dx = gesture.lastX - gesture.startX;
-      const dy = gesture.lastY - gesture.startY;
-      finishGesture(dx, dy, true);
-      suppressClickRef.current = false;
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.pointerType === 'touch' || e.button !== 0 || !canStartSwipe(e.target)) return;
-      gesture.active = true;
-      gesture.mode = 'pointer';
-      gesture.pointerId = e.pointerId;
-      gesture.startX = e.clientX;
-      gesture.startY = e.clientY;
-      gesture.lastX = e.clientX;
-      gesture.lastY = e.clientY;
-      gesture.startTime = Date.now();
-      gesture.locked = 'none';
-      suppressClickRef.current = false;
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!gesture.active || gesture.mode !== 'pointer' || e.pointerId !== gesture.pointerId) return;
-      const dx = e.clientX - gesture.startX;
-      const dy = e.clientY - gesture.startY;
-      gesture.lastX = e.clientX;
-      gesture.lastY = e.clientY;
-      gesture.locked = updateSwipeLock(gesture.locked, dx, dy);
-
-      if (gesture.locked === 'horizontal') {
-        if (Math.abs(dx) > 18) {
-          suppressClickRef.current = true;
-          window.getSelection()?.removeAllRanges();
-        }
-        applyDrag(dx);
-      }
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      if (!gesture.active || gesture.mode !== 'pointer' || e.pointerId !== gesture.pointerId) return;
-      gesture.active = false;
-      gesture.mode = 'none';
-      const dx = e.clientX - gesture.startX;
-      const dy = e.clientY - gesture.startY;
-      finishGesture(dx, dy, false);
-      if (suppressClickRef.current) {
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 80);
-      }
-    };
-
-    const onPointerCancel = (e: PointerEvent) => {
-      if (!gesture.active || gesture.mode !== 'pointer' || e.pointerId !== gesture.pointerId) return;
-      gesture.active = false;
-      gesture.mode = 'none';
-      suppressClickRef.current = false;
-      setSnapBack(true);
-      setDragOffsetX(0);
-    };
-
-    el.addEventListener('touchstart', onTouchStart, { passive: true });
-    el.addEventListener('touchmove', onTouchMove, { passive: false });
-    el.addEventListener('touchend', onTouchEnd, { passive: true });
-    el.addEventListener('touchcancel', onTouchCancel, { passive: true });
-    el.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
-    window.addEventListener('pointerup', onPointerUp);
-    window.addEventListener('pointercancel', onPointerCancel);
-
-    return () => {
-      el.removeEventListener('touchstart', onTouchStart);
-      el.removeEventListener('touchmove', onTouchMove);
-      el.removeEventListener('touchend', onTouchEnd);
-      el.removeEventListener('touchcancel', onTouchCancel);
-      el.removeEventListener('pointerdown', onPointerDown);
-      window.removeEventListener('pointermove', onPointerMove);
-      window.removeEventListener('pointerup', onPointerUp);
-      window.removeEventListener('pointercancel', onPointerCancel);
-    };
-  }, [selectedCard, closeCardDetail]);
+  }, [selectedCard, detailSwipe.containerRef]);
 
   const filteredCards = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -471,8 +271,13 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     const supportsReversed = activeTraditionObj ? activeTraditionObj.supportsReversed : false;
     const effectiveSphereOrientation = supportsReversed ? sphereOrientation : 'upright';
 
+    const activeDeckId =
+      focusedTraditionId === 'rws' || focusedTraditionId === 'arcana_editorial'
+        ? (getCard(selectedCard.id)?.defaultDeckId ?? 'deck_arcana_rws')
+        : undefined;
+
     const symbolismList = focusedTraditionId
-      ? getSymbolism(selectedCard.id, undefined, {
+      ? getSymbolism(selectedCard.id, activeDeckId, {
           traditionId: focusedTraditionId,
           includeGeneral: focusedTraditionId === 'arcana_editorial',
         })
@@ -481,10 +286,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     const psychologyTraditionId: TraditionId | undefined =
       focusedTraditionId === 'arcana_editorial' || focusedTraditionId === 'jungian_lens'
         ? focusedTraditionId
-        : localConfig.interpretationDisplayMode === 'comparison' &&
-            localConfig.enabledAdditionalTraditions.includes('jungian_lens')
-          ? 'jungian_lens'
-          : undefined;
+        : undefined;
     const psychology = psychologyTraditionId
       ? getPsychologyProfile(selectedCard.id, psychologyTraditionId)
       : undefined;
@@ -527,33 +329,26 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
         : reversedRes?.interpretation;
     const hasExplicitSpheres =
       useNativeEditorial ||
+      (locale !== 'en' &&
+        Boolean(
+          activeV4Interp?.contexts?.love ||
+            activeV4Interp?.contexts?.career ||
+            activeV4Interp?.contexts?.finance
+        )) ||
       Boolean(
-        activeV4Interp?.contexts?.love ||
-          activeV4Interp?.contexts?.career ||
-          activeV4Interp?.contexts?.finance
+        resolveStrictLocaleText(activeV4Interp?.contexts?.love, locale) ||
+          resolveStrictLocaleText(activeV4Interp?.contexts?.career, locale) ||
+          resolveStrictLocaleText(activeV4Interp?.contexts?.finance, locale)
       );
 
     return (
       <div
-        ref={detailRef}
+        ref={detailSwipe.containerRef}
         key={selectedCard.id}
-        onClickCapture={(e) => {
-          if (suppressClickRef.current) {
-            e.preventDefault();
-            e.stopPropagation();
-            suppressClickRef.current = false;
-          }
-        }}
+        {...detailSwipe.containerProps}
         className="animate-view-up mx-auto max-w-3xl touch-pan-y"
       >
-        <div
-          style={{
-            transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
-            opacity: dragOffsetX !== 0 ? Math.max(0.68, 1 - Math.abs(dragOffsetX) / 260) : undefined,
-            transition: snapBack ? 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease-out' : 'none',
-          }}
-          className="space-y-6"
-        >
+        <div style={detailSwipe.dragStyle} className="space-y-6">
         <button
           type="button"
           onClick={closeCardDetail}
@@ -592,7 +387,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 )}
               </div>
               <p className="text-sm leading-relaxed text-[#C9C5D0]">
-                {pickLocalized(selectedCard.shortSummary, locale)}
+                {locale === 'en' && !selectedCard.shortSummary.en
+                  ? buildEditorialEnglishFallback(selectedCard, 'upright')
+                  : pickLocalized(selectedCard.shortSummary, locale)}
               </p>
               <div className="pt-1 text-xs text-[#C9C5D0]">
                 <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.keywords}: </span>
@@ -664,14 +461,21 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     <select
                       aria-label={copy.standalonePickerLabel}
                       value={localConfig.standaloneTraditionId ?? ''}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const nextStandalone = (e.target.value || undefined) as
+                          | AdditionalTraditionId
+                          | undefined;
+                        const nextAdditional =
+                          nextStandalone &&
+                          !localConfig.enabledAdditionalTraditions.includes(nextStandalone)
+                            ? [...localConfig.enabledAdditionalTraditions, nextStandalone]
+                            : localConfig.enabledAdditionalTraditions;
                         updateConfig({
                           ...localConfig,
-                          standaloneTraditionId: (e.target.value || undefined) as
-                            | AdditionalTraditionId
-                            | undefined,
-                        })
-                      }
+                          enabledAdditionalTraditions: nextAdditional,
+                          standaloneTraditionId: nextStandalone,
+                        });
+                      }}
                       className="min-w-[180px] flex-1 rounded-lg border border-[#77718D]/35 bg-[#222438] px-3 py-1.5 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
                     >
                       <option value="">{copy.standalonePickerLabel}</option>
@@ -759,28 +563,34 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   <span className="font-semibold text-[#D2B982]">{t.encyclopedia.treeOfLifePath}: </span>
                   <span className="text-[#F5F1F5]">{majorEsoteric.treeOfLifePath}</span>
                 </div>
-                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5 text-xs">
-                  <p className="font-semibold text-[#D2B982]">{t.encyclopedia.jungianArchetype}</p>
-                  <p className="mt-1 text-sm text-[#F5F1F5]">
-                    {pickLocalized(majorEsoteric.jungianArchetype, locale)}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5 text-xs">
-                  <p className="font-semibold text-[#B8A6A0]">{t.encyclopedia.shadowAspect}</p>
-                  <p className="mt-1 text-sm text-[#F5F1F5]">
-                    {pickLocalized(majorEsoteric.shadowAspect, locale)}
-                  </p>
-                </div>
+                {locale !== 'en' && (
+                  <>
+                    <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5 text-xs">
+                      <p className="font-semibold text-[#D2B982]">{t.encyclopedia.jungianArchetype}</p>
+                      <p className="mt-1 text-sm text-[#F5F1F5]">
+                        {pickLocalized(majorEsoteric.jungianArchetype, locale)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5 text-xs">
+                      <p className="font-semibold text-[#B8A6A0]">{t.encyclopedia.shadowAspect}</p>
+                      <p className="mt-1 text-sm text-[#F5F1F5]">
+                        {pickLocalized(majorEsoteric.shadowAspect, locale)}
+                      </p>
+                    </div>
+                  </>
+                )}
               </div>
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#303044]/40 px-4 py-3 text-xs text-[#C9C5D0]">
-                <span className="font-semibold text-[#D2B982]">{t.encyclopedia.timingLabel}: </span>
-                {pickLocalized(majorEsoteric.timing, locale)}
-              </div>
+              {locale !== 'en' && (
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#303044]/40 px-4 py-3 text-xs text-[#C9C5D0]">
+                  <span className="font-semibold text-[#D2B982]">{t.encyclopedia.timingLabel}: </span>
+                  {pickLocalized(majorEsoteric.timing, locale)}
+                </div>
+              )}
             </div>
           )}
 
           {/* Minor Numerology (1-10) & Major reduction */}
-          {numerologyList.length > 0 && (
+          {numerologyList.length > 0 && locale !== 'en' && (
             <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
               <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
                 {t.encyclopedia.minorNumerologyTitle}
@@ -805,7 +615,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           )}
 
           {/* Court Matrix (Page / Knight / Queen / King) */}
-          {courtProfile && (
+          {courtProfile && locale !== 'en' && (
             <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
               <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
                 {t.encyclopedia.courtMatrixTitle} · {resolveText(courtProfile.archetype, locale).text}
@@ -842,6 +652,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {correspondences.map((corr) => {
                   const corrTrad = getTradition(corr.traditionId);
+                  const corrNotes = corr.notes
+                    ? resolveStrictLocaleText(corr.notes, locale)
+                    : '';
                   return (
                     <div
                       key={corr.id}
@@ -856,10 +669,8 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         )}
                       </div>
                       <p className="mt-0.5 text-sm text-[#F5F1F5]">{formatCorrespondenceLine(corr)}</p>
-                      {corr.notes && (
-                        <p className="mt-0.5 text-[11px] text-[#AAA5B8]">
-                          {resolveText(corr.notes, locale).text}
-                        </p>
+                      {corrNotes && (
+                        <p className="mt-0.5 text-[11px] text-[#AAA5B8]">{corrNotes}</p>
                       )}
                     </div>
                   );
@@ -869,12 +680,13 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           )}
 
           {/* Symbolism & Collapsible Atomic Breakdown (strictly scoped to active tradition) */}
-          {(showEditorialLayers || symbolismList.length > 0) && (
+          {((showEditorialLayers && (locale !== 'en' || Boolean(selectedCard.symbolism.en))) ||
+            symbolismList.length > 0) && (
             <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
               <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
                 {t.encyclopedia.symbolism}
               </h2>
-              {showEditorialLayers && (
+              {showEditorialLayers && (locale !== 'en' || Boolean(selectedCard.symbolism.en)) && (
                 <p className="text-sm leading-relaxed text-[#C9C5D0]">
                   {pickLocalized(selectedCard.symbolism, locale)}
                 </p>
@@ -894,30 +706,39 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   </button>
                   {symbolismOpen && (
                     <div className="space-y-3 border-t border-[#77718D]/20 p-4">
-                      {symbolismList.map((sym) => (
-                        <div
-                          key={sym.id}
-                          className="space-y-1 rounded-lg border border-[#77718D]/15 bg-[#222438]/70 p-3 text-xs"
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-semibold text-[#D2B982]">{sym.category}</span>
-                            {sym.scope === 'deck_specific' && (
-                              <span className="rounded border border-[#D2B982]/35 bg-[#D2B982]/10 px-1.5 py-0.5 text-[10px] text-[#D2B982]">
-                                {t.encyclopedia.deckSpecificBadge}:{' '}
-                                {resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId}
-                              </span>
+                      {symbolismList.map((sym) => {
+                        const obsText = resolveStrictLocaleText(sym.visualObservation, locale);
+                        const interpText = resolveStrictLocaleText(sym.interpretation, locale);
+                        if (!obsText && !interpText) return null;
+                        return (
+                          <div
+                            key={sym.id}
+                            className="space-y-1 rounded-lg border border-[#77718D]/15 bg-[#222438]/70 p-3 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-[#D2B982]">{sym.category}</span>
+                              {sym.scope === 'deck_specific' && (
+                                <span className="rounded border border-[#D2B982]/35 bg-[#D2B982]/10 px-1.5 py-0.5 text-[10px] text-[#D2B982]">
+                                  {t.encyclopedia.deckSpecificBadge}:{' '}
+                                  {resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId}
+                                </span>
+                              )}
+                            </div>
+                            {obsText && (
+                              <p className="text-[#AAA5B8]">
+                                <strong className="text-[#F5F1F5]">{t.encyclopedia.visualObservation}: </strong>
+                                {obsText}
+                              </p>
+                            )}
+                            {interpText && (
+                              <p className="text-[#C9C5D0]">
+                                <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
+                                {interpText}
+                              </p>
                             )}
                           </div>
-                          <p className="text-[#AAA5B8]">
-                            <strong className="text-[#F5F1F5]">{t.encyclopedia.visualObservation}: </strong>
-                            {resolveText(sym.visualObservation, locale).text}
-                          </p>
-                          <p className="text-[#C9C5D0]">
-                            <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
-                            {resolveText(sym.interpretation, locale).text}
-                          </p>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -940,46 +761,70 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 </button>
                 {psychologyOpen && (
                   <div className="space-y-3 border-t border-[#77718D]/20 p-4 text-xs">
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyArchetypes}: </strong>
-                      {psychology.archetypes.map((a) => resolveText(a, locale).text).join(' · ')}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyConflicts}: </strong>
-                      {resolveText(psychology.innerConflicts, locale).text}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyMotivation}: </strong>
-                      {resolveText(psychology.motivation, locale).text}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyFears}: </strong>
-                      {resolveText(psychology.fears, locale).text}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyNeeds}: </strong>
-                      {resolveText(psychology.needs, locale).text}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyDefenses}: </strong>
-                      {resolveText(psychology.defenseStrategies, locale).text}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyResources}: </strong>
-                      {resolveText(psychology.resources, locale).text}
-                    </p>
-                    <p className="text-[#C9C5D0]">
-                      <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyDevelopment}: </strong>
-                      {resolveText(psychology.development, locale).text}
-                    </p>
-                    <div className="rounded-lg border border-[#D2B982]/20 bg-[#222438]/70 p-3">
-                      <p className="font-semibold text-[#D2B982]">{t.encyclopedia.psychologyQuestions}</p>
-                      <ul className="mt-1 list-disc space-y-1 pl-4 text-[#F5F1F5]">
-                        {psychology.reflectionQuestions.map((q, i) => (
-                          <li key={i}>{resolveText(q, locale).text}</li>
-                        ))}
-                      </ul>
-                    </div>
+                    {psychology.archetypes.some((a) => resolveStrictLocaleText(a, locale)) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyArchetypes}: </strong>
+                        {psychology.archetypes
+                          .map((a) => resolveStrictLocaleText(a, locale))
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.innerConflicts, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyConflicts}: </strong>
+                        {resolveStrictLocaleText(psychology.innerConflicts, locale)}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.motivation, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyMotivation}: </strong>
+                        {resolveStrictLocaleText(psychology.motivation, locale)}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.fears, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyFears}: </strong>
+                        {resolveStrictLocaleText(psychology.fears, locale)}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.needs, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyNeeds}: </strong>
+                        {resolveStrictLocaleText(psychology.needs, locale)}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.defenseStrategies, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyDefenses}: </strong>
+                        {resolveStrictLocaleText(psychology.defenseStrategies, locale)}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.resources, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyResources}: </strong>
+                        {resolveStrictLocaleText(psychology.resources, locale)}
+                      </p>
+                    )}
+                    {resolveStrictLocaleText(psychology.development, locale) && (
+                      <p className="text-[#C9C5D0]">
+                        <strong className="text-[#F5F1F5]">{t.encyclopedia.psychologyDevelopment}: </strong>
+                        {resolveStrictLocaleText(psychology.development, locale)}
+                      </p>
+                    )}
+                    {psychology.reflectionQuestions.some((q) => resolveStrictLocaleText(q, locale)) && (
+                      <div className="rounded-lg border border-[#D2B982]/20 bg-[#222438]/70 p-3">
+                        <p className="font-semibold text-[#D2B982]">{t.encyclopedia.psychologyQuestions}</p>
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-[#F5F1F5]">
+                          {psychology.reflectionQuestions
+                            .map((q) => resolveStrictLocaleText(q, locale))
+                            .filter(Boolean)
+                            .map((qText, i) => (
+                              <li key={i}>{qText}</li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
                     <p className="text-[11px] text-[#AAA5B8]">
                       {resolveText(psychology.epistemicNote, locale).text}
                     </p>
@@ -1026,60 +871,71 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 )}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                  <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextLove}</p>
-                  <p className="mt-1 text-sm text-[#F5F1F5]">
-                    {useNativeEditorial
-                      ? effectiveSphereOrientation === 'upright'
-                        ? selectedCard.uprightDetails.love[locale]
-                        : selectedCard.reversedDetails.love[locale]
-                      : resolveText(activeV4Interp?.contexts.love, locale).text}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                  <p className="text-xs font-semibold text-[#D2B982]">
-                    {t.encyclopedia.contextCareer}
-                  </p>
-                  <p className="mt-1 text-sm text-[#F5F1F5]">
-                    {useNativeEditorial
-                      ? effectiveSphereOrientation === 'upright'
-                        ? selectedCard.uprightDetails.career[locale]
-                        : selectedCard.reversedDetails.career[locale]
-                      : resolveText(activeV4Interp?.contexts.career, locale).text}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                  <p className="text-xs font-semibold text-[#D2B982]">
-                    {t.encyclopedia.contextFinance}
-                  </p>
-                  <p className="mt-1 text-sm text-[#F5F1F5]">
-                    {useNativeEditorial
-                      ? effectiveSphereOrientation === 'upright'
-                        ? selectedCard.uprightDetails.finance[locale]
-                        : selectedCard.reversedDetails.finance[locale]
-                      : resolveText(activeV4Interp?.contexts.finance, locale).text}
-                  </p>
-                </div>
-                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                  <p
-                    className={`text-xs font-semibold ${
-                      effectiveSphereOrientation === 'upright' ? 'text-[#D2B982]' : 'text-[#B8A6A0]'
-                    }`}
-                  >
-                    {effectiveSphereOrientation === 'upright'
-                      ? t.encyclopedia.advice
-                      : t.encyclopedia.warning}
-                  </p>
-                  <p className="mt-1 text-sm text-[#F5F1F5]">
-                    {useNativeEditorial
-                      ? effectiveSphereOrientation === 'upright'
-                        ? selectedCard.uprightDetails.advice[locale]
-                        : selectedCard.reversedDetails.warning[locale]
-                      : effectiveSphereOrientation === 'upright'
-                        ? resolveText(uprightRes?.interpretation?.advice, locale).text
-                        : resolveText(reversedRes?.interpretation?.warning, locale).text}
-                  </p>
-                </div>
+                {(() => {
+                  const loveText = useNativeEditorial
+                    ? effectiveSphereOrientation === 'upright'
+                      ? selectedCard.uprightDetails.love[locale]
+                      : selectedCard.reversedDetails.love[locale]
+                    : resolveStrictLocaleText(activeV4Interp?.contexts.love, locale);
+                  const careerText = useNativeEditorial
+                    ? effectiveSphereOrientation === 'upright'
+                      ? selectedCard.uprightDetails.career[locale]
+                      : selectedCard.reversedDetails.career[locale]
+                    : resolveStrictLocaleText(activeV4Interp?.contexts.career, locale);
+                  const financeText = useNativeEditorial
+                    ? effectiveSphereOrientation === 'upright'
+                      ? selectedCard.uprightDetails.finance[locale]
+                      : selectedCard.reversedDetails.finance[locale]
+                    : resolveStrictLocaleText(activeV4Interp?.contexts.finance, locale);
+                  const guidanceText = useNativeEditorial
+                    ? effectiveSphereOrientation === 'upright'
+                      ? selectedCard.uprightDetails.advice[locale]
+                      : selectedCard.reversedDetails.warning[locale]
+                    : effectiveSphereOrientation === 'upright'
+                      ? resolveStrictLocaleText(uprightRes?.interpretation?.advice, locale)
+                      : resolveStrictLocaleText(reversedRes?.interpretation?.warning, locale);
+
+                  return (
+                    <>
+                      {loveText && (
+                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                          <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextLove}</p>
+                          <p className="mt-1 text-sm text-[#F5F1F5]">{loveText}</p>
+                        </div>
+                      )}
+                      {careerText && (
+                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                          <p className="text-xs font-semibold text-[#D2B982]">
+                            {t.encyclopedia.contextCareer}
+                          </p>
+                          <p className="mt-1 text-sm text-[#F5F1F5]">{careerText}</p>
+                        </div>
+                      )}
+                      {financeText && (
+                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                          <p className="text-xs font-semibold text-[#D2B982]">
+                            {t.encyclopedia.contextFinance}
+                          </p>
+                          <p className="mt-1 text-sm text-[#F5F1F5]">{financeText}</p>
+                        </div>
+                      )}
+                      {guidanceText && (
+                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                          <p
+                            className={`text-xs font-semibold ${
+                              effectiveSphereOrientation === 'upright' ? 'text-[#D2B982]' : 'text-[#B8A6A0]'
+                            }`}
+                          >
+                            {effectiveSphereOrientation === 'upright'
+                              ? t.encyclopedia.advice
+                              : t.encyclopedia.warning}
+                          </p>
+                          <p className="mt-1 text-sm text-[#F5F1F5]">{guidanceText}</p>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           )}
@@ -1138,7 +994,13 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   }
 
   return (
-    <div key="catalog" className="animate-view-up space-y-6">
+    <div
+      ref={catalogSwipe.containerRef}
+      key="catalog"
+      {...catalogSwipe.containerProps}
+      className="animate-view-up touch-pan-y"
+    >
+      <div style={catalogSwipe.dragStyle} className="space-y-6">
       <button
         type="button"
         onClick={onBack}
@@ -1247,6 +1109,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           })}
         </div>
       )}
+      </div>
     </div>
   );
 };

@@ -349,23 +349,26 @@ export const SYMBOL_ELEMENTS: SymbolElement[] = CARDS_V4.flatMap((card) => {
   return [baseGeneral, ...curated];
 });
 
-// Psychology Profiles for all 78 cards (incorporating Jungian archetypes from Expansion Module for Major Arcana)
-export const PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.map((card) => {
+// Psychology Profiles:
+// 1) ARCANA Editorial reflective psychology layer across all 78 cards (`traditionId: 'arcana_editorial'`)
+// 2) Independent Jungian Lens archetypal/shadow profiles strictly for the 22 Major Arcana (`traditionId: 'jungian_lens'`)
+const EDITORIAL_PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.map((card) => {
   const raw = rawById[card.slug];
-  const esoteric = card.arcanaType === 'major' ? MAJOR_ESOTERIC_BY_JSON_ID[card.slug] : undefined;
+  const cardRu = card.name.translations.ru?.text ?? card.slug;
+  const cardUk = card.name.translations.uk?.text ?? card.slug;
+  const cardEn = card.name.translations.en?.text ?? card.slug;
 
   return {
-    id: `psych-${card.id}`,
+    id: `psych-editorial-${card.id}`,
     cardId: card.id,
-    traditionId: 'jungian_lens',
-    archetypes: esoteric
-      ? [makeLocalizedV4(esoteric.jungianArchetype)]
-      : [
-          makeLocalizedV4({
-            ru: `${card.name.translations.ru?.text ?? card.slug} — динамика стихии (${card.element})`,
-            uk: `${card.name.translations.uk?.text ?? card.slug} — динаміка стихії (${card.element})`,
-          }),
-        ],
+    traditionId: 'arcana_editorial',
+    archetypes: [
+      makeLocalizedV4({
+        ru: `${cardRu} — образ и урок стихии (${card.element})`,
+        uk: `${cardUk} — образ і урок стихії (${card.element})`,
+        en: `${cardEn} (${card.element} editorial reflection)`,
+      }),
+    ],
     innerConflicts: makeLocalizedV4({
       ru: `Баланс между импульсом (${card.keywordsUpright.ru.slice(0, 2).join(', ')}) и риском перекоса (${card.keywordsReversed.ru.slice(0, 2).join(', ')}).`,
       uk: `Баланс між імпульсом (${card.keywordsUpright.uk.slice(0, 2).join(', ')}) та ризиком перекосу (${card.keywordsReversed.uk.slice(0, 2).join(', ')}).`,
@@ -374,28 +377,89 @@ export const PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.map((card) => {
     fears: makeLocalizedV4(raw.reversed.warning),
     needs: makeLocalizedV4(raw.upright.advice),
     defenseStrategies: makeLocalizedV4(raw.reversed.general),
-    shadow: esoteric
-      ? makeLocalizedV4(esoteric.shadowAspect)
-      : makeLocalizedV4(raw.reversed.general),
+    shadow: makeLocalizedV4(raw.reversed.general),
     resources: makeLocalizedV4(raw.upright.advice),
     development: makeLocalizedV4({
-      ru: `Осознанная интеграция урока карты через практический шаг: ${raw.upright.advice.ru}`,
-      uk: `Усвідомлена інтеграція уроку карти через практичний крок: ${raw.upright.advice.uk}`,
+      ru: `Осознанная интеграция редакционного урока карты через практический шаг: ${raw.upright.advice.ru}`,
+      uk: `Усвідомлена інтеграція редакційного уроку карти через практичний крок: ${raw.upright.advice.uk}`,
     }),
     reflectionQuestions: [
       makeLocalizedV4({
-        ru: `Где в моей текущей ситуации проявляется тема карты «${card.name.translations.ru?.text ?? card.slug}»?`,
-        uk: `Де в моїй поточній ситуації проявляється тема карти «${card.name.translations.uk?.text ?? card.slug}»?`,
+        ru: `Где в моей текущей ситуации проявляется тема карты «${cardRu}»?`,
+        uk: `Де в моїй поточній ситуації проявляється тема карти «${cardUk}»?`,
       }),
     ],
     epistemicNote: makeLocalizedV4({
-      ru: 'Метафорическая юнгианская оптика для личной рефлексии; не является клинической диагностикой.',
-      uk: 'Метафорична юнгіанська оптика для особистої рефлексії; не є клінічною діагностикою.',
-      en: 'Symbolic reflective lens; not a clinical or empirical diagnostic test.',
+      ru: 'Авторский психологический слой ARCANA Editorial для личной рефлексии; не является клинической диагностикой или исторической школой Юнга.',
+      uk: 'Авторський психологічний шар ARCANA Editorial для особистої рефлексії; не є клінічною діагностикою або історичною школою Юнга.',
+      en: 'ARCANA Editorial reflective psychology layer; distinct from classical Jungian Lens and not a clinical test.',
+    }),
+    claimRefs: ['claim-editorial-core'],
+  };
+});
+
+const JUNGIAN_LENS_PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.flatMap((card) => {
+  if (card.arcanaType !== 'major') return [];
+  const esoteric = MAJOR_ESOTERIC_BY_JSON_ID[card.slug];
+  if (!esoteric) return [];
+
+  const cardEn = card.name.translations.en?.text ?? card.slug;
+
+  const profile: PsychologyProfile = {
+    id: `psych-jungian-${card.id}`,
+    cardId: card.id,
+    traditionId: 'jungian_lens',
+    archetypes: [makeLocalizedV4(esoteric.jungianArchetype)],
+    innerConflicts: makeLocalizedV4({
+      ru: `Напряжение между осознанием архетипа «${esoteric.jungianArchetype.ru}» и захватом тенью (${esoteric.shadowAspect.ru}).`,
+      uk: `Напруга між усвідомленням архетипу «${esoteric.jungianArchetype.uk}» і захопленням тінню (${esoteric.shadowAspect.uk}).`,
+      en: `Dynamic tension between conscious integration of ${cardEn} and identification with its Shadow polarity.`,
+    }),
+    motivation: makeLocalizedV4({
+      ru: `Импульс индивидуации через проживание архетипа: ${esoteric.jungianArchetype.ru}.`,
+      uk: `Імпульс індивідуації через проживання архетипу: ${esoteric.jungianArchetype.uk}.`,
+      en: `Individuation drive expressed through the ${cardEn} archetype.`,
+    }),
+    fears: makeLocalizedV4(esoteric.shadowAspect),
+    needs: makeLocalizedV4({
+      ru: `Признание и интеграция теневого полюса («${esoteric.shadowAspect.ru}») с учётом темпа: ${esoteric.timing.ru}.`,
+      uk: `Визнання та інтеграція тіньового полюса («${esoteric.shadowAspect.uk}») з урахуванням темпу: ${esoteric.timing.uk}.`,
+      en: `Conscious recognition and integration of the Shadow polarity in ${cardEn}.`,
+    }),
+    defenseStrategies: makeLocalizedV4({
+      ru: `Теневое защитное смещение: ${esoteric.shadowAspect.ru}.`,
+      uk: `Тіньовий захисний зсув: ${esoteric.shadowAspect.uk}.`,
+      en: `Defensive projection or distortion of the ${cardEn} motif.`,
+    }),
+    shadow: makeLocalizedV4(esoteric.shadowAspect),
+    resources: makeLocalizedV4(esoteric.jungianArchetype),
+    development: makeLocalizedV4({
+      ru: `Диалог Эго и архетипа «${esoteric.jungianArchetype.ru}» без отождествления и вытеснения тени.`,
+      uk: `Діалог Его й архетипу «${esoteric.jungianArchetype.uk}» без ототожнення та витіснення тіні.`,
+      en: `Dialogue between conscious awareness and the ${cardEn} archetype without Shadow repression.`,
+    }),
+    reflectionQuestions: [
+      makeLocalizedV4({
+        ru: `Как в вашей ситуации проявляется светлый полюс архетипа «${esoteric.jungianArchetype.ru}» и где заметна его тень («${esoteric.shadowAspect.ru}»)?`,
+        uk: `Як у вашій ситуації проявляється світлий полюс архетипу «${esoteric.jungianArchetype.uk}» і де помітна його тінь («${esoteric.shadowAspect.uk}»)?`,
+        en: `Where do the archetypal and Shadow poles of ${cardEn} appear in your reflection?`,
+      }),
+    ],
+    epistemicNote: makeLocalizedV4({
+      ru: 'Метафорическая юнгианская оптика (не историческая гадательная традиция и не клиническая диагностика). Заполнена только для 22 Старших Арканов.',
+      uk: 'Метафорична юнгіанська оптика (не історична ворожильна традиція і не клінічна діагностика). Заповнена лише для 22 Старших Арканів.',
+      en: 'Reflective Jungian lens (not a historical tarot tradition or clinical tool); authored strictly for the 22 Major Arcana.',
     }),
     claimRefs: ['claim-jungian-lens-disclaimer'],
   };
+
+  return [profile];
 });
+
+export const PSYCHOLOGY_PROFILES: PsychologyProfile[] = [
+  ...EDITORIAL_PSYCHOLOGY_PROFILES,
+  ...JUNGIAN_LENS_PSYCHOLOGY_PROFILES,
+];
 
 // Numerology Profiles from ARCANA_Module_Data (1..10) + Major reductions/cycles
 export const NUMEROLOGY_PROFILES: NumerologyProfile[] = [

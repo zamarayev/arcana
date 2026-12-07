@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Search, Sun } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SPREAD_CATALOG, SPREAD_CATEGORIES } from '../data/spreads';
@@ -24,6 +24,7 @@ import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
+import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface SpreadsViewProps {
   locale: Locale;
@@ -129,6 +130,22 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       completionTimerRef.current = null;
     }
   };
+
+  const handleStageBack = useCallback(() => {
+    if (stage === 'draw') {
+      clearCompletionTimer();
+      setIsCompleting(false);
+      setStage('detail');
+    } else if (stage === 'detail' || stage === 'result') {
+      setStage('catalog');
+    }
+  }, [stage]);
+
+  const swipeBack = useSwipeBack({
+    enabled: stage !== 'catalog',
+    onBack: handleStageBack,
+    resetKey: stage,
+  });
 
   const beginDrawSession = () => {
     if (!activeSpread) return;
@@ -305,10 +322,16 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     ];
 
     return (
-      <div key="detail" className="animate-view-up mx-auto max-w-3xl space-y-6">
+      <div
+        ref={swipeBack.containerRef}
+        key="detail"
+        {...swipeBack.containerProps}
+        className="animate-view-up mx-auto max-w-3xl touch-pan-y"
+      >
+        <div style={swipeBack.dragStyle} className="space-y-6">
         <button
           type="button"
-          onClick={() => setStage('catalog')}
+          onClick={handleStageBack}
           className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -457,6 +480,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             {t.spreads.startReading}
           </button>
         </div>
+        </div>
       </div>
     );
   }
@@ -464,15 +488,17 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   if (stage === 'draw' && activeSpread) {
     const nextPos = activeSpread.positions[drawnCards.length];
     return (
-      <div key="draw" className="animate-view-up mx-auto max-w-4xl space-y-6">
+      <div
+        ref={swipeBack.containerRef}
+        key="draw"
+        {...swipeBack.containerProps}
+        className="animate-view-up mx-auto max-w-4xl touch-pan-y"
+      >
+        <div style={swipeBack.dragStyle} className="space-y-6">
         <div className="flex items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => {
-              clearCompletionTimer();
-              setIsCompleting(false);
-              setStage('detail');
-            }}
+            onClick={handleStageBack}
             className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -555,17 +581,24 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             </button>
           </div>
         </div>
+        </div>
       </div>
     );
   }
 
   if (stage === 'result' && activeSpread && savedReading) {
     return (
-      <div key="result" className="animate-view-up mx-auto max-w-4xl space-y-6">
+      <div
+        ref={swipeBack.containerRef}
+        key="result"
+        {...swipeBack.containerProps}
+        className="animate-view-up mx-auto max-w-4xl touch-pan-y"
+      >
+        <div style={swipeBack.dragStyle} className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <button
             type="button"
-            onClick={() => setStage('catalog')}
+            onClick={handleStageBack}
             className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -696,6 +729,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               </button>
             </div>
           </div>
+        </div>
         </div>
       </div>
     );

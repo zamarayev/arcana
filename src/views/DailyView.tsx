@@ -13,6 +13,7 @@ import type { TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { TarotCardArt } from '../components/TarotCardArt';
+import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface DailyViewProps {
   locale: Locale;
@@ -52,6 +53,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
   onBack,
 }) => {
   const t = UI_COPY[locale];
+  const swipeBack = useSwipeBack({ enabled: true, onBack });
   const effectiveConfig: InterpretationConfigSnapshot = useMemo(
     () =>
       interpretationConfig ?? {
@@ -197,7 +199,12 @@ export const DailyView: React.FC<DailyViewProps> = ({
   const card = drawnCardRecord ? CARDS_BY_ID[drawnCardRecord.cardId] : undefined;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div
+      ref={swipeBack.containerRef}
+      {...swipeBack.containerProps}
+      className="mx-auto max-w-3xl touch-pan-y"
+    >
+      <div style={swipeBack.dragStyle} className="space-y-6">
       <button
         type="button"
         onClick={onBack}
@@ -372,6 +379,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
             </div>
           </div>
         )}
+      </div>
       </div>
     </div>
   );
