@@ -55,10 +55,19 @@ const EN_ELEMENT_LABELS: Record<TarotElement, string> = {
   Земля: 'Earth',
 };
 
+export function isSynthesisSupportedForTradition(traditionId: TraditionId): boolean {
+  return traditionId === 'arcana_editorial' || traditionId === 'rws';
+}
+
 export function synthesizeReading(
   drawnCards: SynthesisInputItem[],
   options: SynthesizeReadingOptions = {}
 ): ReadingSynthesis | undefined {
+  const traditionId: TraditionId = options.traditionId ?? 'arcana_editorial';
+  if (!isSynthesisSupportedForTradition(traditionId)) {
+    return undefined;
+  }
+
   const ordered: ResolvedDrawItem[] = [...drawnCards]
     .sort((a, b) => a.revealOrder - b.revealOrder)
     .map((item): ResolvedDrawItem | null => {
@@ -77,7 +86,6 @@ export function synthesizeReading(
     return undefined;
   }
 
-  const traditionId: TraditionId = options.traditionId ?? 'arcana_editorial';
   const contextKey: InterpretationContextKey = options.contextKey ?? 'general';
 
   // 1. Match keyCombinations across any pair of drawn cards

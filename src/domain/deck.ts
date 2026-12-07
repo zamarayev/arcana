@@ -1,11 +1,21 @@
-import { getInterpretation, resolveText } from '../adapters/knowledgeAdapter';
+import {
+  getInterpretation,
+  resolveText,
+  type ResolvedInterpretationResult,
+} from '../adapters/knowledgeAdapter';
 import type {
   CardOrientation,
+  InterpretationConfigSnapshot,
   LocalizedText,
   SpreadCategorySlug,
   TarotCard,
 } from './types';
-import type { InterpretationContextKey, TraditionId } from './types/knowledge';
+import type {
+  Correspondence,
+  InterpretationCompleteness,
+  InterpretationContextKey,
+  TraditionId,
+} from './types/knowledge';
 
 export interface ShuffledDrawItem {
   card: TarotCard;
@@ -105,13 +115,118 @@ const SPHERE_PREFIX: Record<SphereKey, LocalizedText> = {
   },
 };
 
-export function getCardInterpretation(
+function formatCorrespondenceBrief(corr: Correspondence, locale: 'ru' | 'uk' | 'en'): string {
+  switch (corr.kind) {
+    case 'hebrew_letter':
+      return locale === 'uk'
+        ? `Літера івриту: ${corr.letterName} (${corr.hebrewChar})`
+        : locale === 'en'
+          ? `Hebrew Letter: ${corr.letterName} (${corr.hebrewChar})`
+          : `Буква иврита: ${corr.letterName} (${corr.hebrewChar})`;
+    case 'tree_of_life_path':
+      return locale === 'uk'
+        ? `Шлях на Дереві Життя: ${corr.label}`
+        : locale === 'en'
+          ? `Tree of Life Path: ${corr.label}`
+          : `Путь на Древе Жизни: ${corr.label}`;
+    case 'sephirah':
+      return locale === 'uk'
+        ? `Сефіра: ${corr.sephirahNumber} · ${corr.sephirahName}`
+        : locale === 'en'
+          ? `Sephirah: ${corr.sephirahNumber} · ${corr.sephirahName}`
+          : `Сефира: ${corr.sephirahNumber} · ${corr.sephirahName}`;
+    case 'astrological_decan':
+      return locale === 'uk'
+        ? `Астрологічний декан: ${corr.sign} (${corr.rulerPlanet}, ${corr.degreeRange})`
+        : locale === 'en'
+          ? `Astrological Decan: ${corr.sign} (${corr.rulerPlanet}, ${corr.degreeRange})`
+          : `Астрологический декан: ${corr.sign} (${corr.rulerPlanet}, ${corr.degreeRange})`;
+    case 'elemental':
+      return locale === 'uk'
+        ? `Стихія: ${corr.element}`
+        : locale === 'en'
+          ? `Element: ${corr.element}`
+          : `Стихия: ${corr.element}`;
+    default:
+      return '';
+  }
+}
+
+function buildPartialAuxText(res: ResolvedInterpretationResult): LocalizedText {
+  const tradNameRu = resolveText(res.tradition.name, 'ru').text;
+  const tradNameUk = resolveText(res.tradition.name, 'uk').text;
+  const tradNameEn = resolveText(res.tradition.name, 'en').text;
+
+  const symRu = res.symbolism
+    .map((s) => `${resolveText(s.visualObservation, 'ru').text} — ${resolveText(s.interpretation, 'ru').text}`)
+    .filter(Boolean);
+  const symUk = res.symbolism
+    .map((s) => `${resolveText(s.visualObservation, 'uk').text} — ${resolveText(s.interpretation, 'uk').text}`)
+    .filter(Boolean);
+  const symEn = res.symbolism
+    .map((s) => `${resolveText(s.visualObservation, 'en').text} — ${resolveText(s.interpretation, 'en').text}`)
+    .filter(Boolean);
+
+  const corrRu = res.correspondences.map((c) => formatCorrespondenceBrief(c, 'ru')).filter(Boolean);
+  const corrUk = res.correspondences.map((c) => formatCorrespondenceBrief(c, 'uk')).filter(Boolean);
+  const corrEn = res.correspondences.map((c) => formatCorrespondenceBrief(c, 'en')).filter(Boolean);
+
+  return {
+    ru: [
+      `Частичные данные (${tradNameRu}): отдельного текста трактовки пока нет, доступны только аутентичные соответствия и символика.`,
+      ...symRu,
+      ...corrRu,
+    ].join(' '),
+    uk: [
+      `Часткові дані (${tradNameUk}): окремого тексту тлумачення поки немає, доступні лише автентичні відповідності та символіка.`,
+      ...symUk,
+      ...corrUk,
+    ].join(' '),
+    en: [
+      `Partial data (${tradNameEn}): standalone prose reading is not yet filled; verified correspondences and symbolism are listed below.`,
+      ...symEn,
+      ...corrEn,
+    ].join(' '),
+  };
+}
+
+export function buildHonestUnavailableText(
+  traditionId: TraditionId,
+  status: 'missing' | 'unsupported_reversal'
+): LocalizedText {
+  const res = getInterpretation({ cardId: 'major_00_fool', traditionId, orientation: 'upright' });
+  const tradRu = resolveText(res.tradition.name, 'ru').text;
+  const tradUk = resolveText(res.tradition.name, 'uk').text;
+  const tradEn = resolveText(res.tradition.name, 'en').text;
+
+  if (status === 'unsupported_reversal') {
+    return {
+      ru: `Не поддерживается этой системой (${tradRu}): традиция в классическом виде не использует перевёрнутые карты.`,
+      uk: `Не підтримується цією системою (${tradUk}): традиція у класичному вигляді не використовує перевернуті карти.`,
+      en: `Not supported by this system (${tradEn}): this tradition classically omits reversed card meanings.`,
+    };
+  }
+
+  return {
+    ru: `Нет данных для этой карты в системе «${tradRu}». Подмена текстом другой традиции не выполняется.`,
+    uk: `Немає даних для цієї карти в системі «${tradUk}». Підміна текстом іншої традиції не виконується.`,
+    en: `No data available for this card in ${tradEn}. Text from another tradition is never substituted.`,
+  };
+}
+
+export interface CardInterpretationEntry {
+  traditionId: TraditionId;
+  status: InterpretationCompleteness;
+  text: LocalizedText;
+}
+
+export function getCardInterpretationEntry(
   card: TarotCard,
   orientation: CardOrientation,
   contextKey?: string,
   spreadCategories?: SpreadCategorySlug[],
   traditionId: TraditionId = 'arcana_editorial'
-): LocalizedText {
+): CardInterpretationEntry {
   const sphere = resolveSphereKey(contextKey, spreadCategories);
   const v4Context = resolveV4ContextKey(contextKey, spreadCategories);
   const v4Data = getInterpretation({
@@ -121,53 +236,147 @@ export function getCardInterpretation(
     context: v4Context,
   });
 
-  if (traditionId !== 'arcana_editorial' && v4Data.interpretation) {
+  if (traditionId === 'arcana_editorial') {
+    const enCore = v4Data.interpretation
+      ? `${resolveText(v4Data.interpretation.meaning, 'en').text} Guidance: ${resolveText(v4Data.interpretation.advice, 'en').text}`
+      : `${card.name.en ?? card.name.ru}: ${card.shortSummary.ru}`;
+
+    if (orientation === 'upright') {
+      const block = card.uprightDetails;
+      const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
+      const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
+
+      return {
+        traditionId,
+        status: 'full',
+        text: {
+          ru: `${block.general.ru}${sphereRu} Совет карты: ${block.advice.ru}`,
+          uk: `${block.general.uk}${sphereUk} Порада карти: ${block.advice.uk}`,
+          en: enCore,
+        },
+      };
+    }
+
+    const block = card.reversedDetails;
+    const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
+    const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
+
+    return {
+      traditionId,
+      status: 'full',
+      text: {
+        ru: `${block.general.ru}${sphereRu} Предупреждение: ${block.warning.ru}`,
+        uk: `${block.general.uk}${sphereUk} Застереження: ${block.warning.uk}`,
+        en: enCore,
+      },
+    };
+  }
+
+  if (v4Data.status === 'unsupported_reversal') {
+    return {
+      traditionId,
+      status: 'unsupported_reversal',
+      text: buildHonestUnavailableText(traditionId, 'unsupported_reversal'),
+    };
+  }
+
+  if (v4Data.interpretation) {
     const meaningRu = resolveText(v4Data.interpretation.meaning, 'ru').text;
     const meaningUk = resolveText(v4Data.interpretation.meaning, 'uk').text;
     const meaningEn = resolveText(v4Data.interpretation.meaning, 'en').text;
     const adviceRu = resolveText(v4Data.interpretation.advice, 'ru').text;
     const adviceUk = resolveText(v4Data.interpretation.advice, 'uk').text;
     const adviceEn = resolveText(v4Data.interpretation.advice, 'en').text;
-    const noteRu = v4Data.reversalUnsupported
-      ? ' (Примечание: выбранная традиция не использует перевёрнутые карты; приведено прямое значение.)'
-      : '';
-    const noteUk = v4Data.reversalUnsupported
-      ? ' (Примітка: обрана традиція не використовує перевернуті карти; наведено пряме значення.)'
-      : '';
-    const noteEn = v4Data.reversalUnsupported
-      ? ' (Note: selected tradition omits card reversals; showing upright interpretation.)'
-      : '';
 
     return {
-      ru: `${meaningRu}${noteRu} Совет: ${adviceRu}`,
-      uk: `${meaningUk}${noteUk} Порада: ${adviceUk}`,
-      en: `${meaningEn}${noteEn} Guidance: ${adviceEn}`,
+      traditionId,
+      status: v4Data.status,
+      text: {
+        ru: adviceRu ? `${meaningRu} Совет: ${adviceRu}` : meaningRu,
+        uk: adviceUk ? `${meaningUk} Порада: ${adviceUk}` : meaningUk,
+        en: adviceEn ? `${meaningEn} Guidance: ${adviceEn}` : meaningEn,
+      },
     };
   }
 
-  const enCore = v4Data.interpretation
-    ? `${resolveText(v4Data.interpretation.meaning, 'en').text} Guidance: ${resolveText(v4Data.interpretation.advice, 'en').text}`
-    : `${card.name.en ?? card.name.ru}: ${card.shortSummary.ru}`;
-
-  if (orientation === 'upright') {
-    const block = card.uprightDetails;
-    const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
-    const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
-
+  if (v4Data.status === 'partial') {
     return {
-      ru: `${block.general.ru}${sphereRu} Совет карты: ${block.advice.ru}`,
-      uk: `${block.general.uk}${sphereUk} Порада карти: ${block.advice.uk}`,
-      en: enCore,
+      traditionId,
+      status: 'partial',
+      text: buildPartialAuxText(v4Data),
     };
   }
-
-  const block = card.reversedDetails;
-  const sphereRu = sphere ? ` ${SPHERE_PREFIX[sphere].ru}: ${block[sphere].ru}` : '';
-  const sphereUk = sphere ? ` ${SPHERE_PREFIX[sphere].uk}: ${block[sphere].uk}` : '';
 
   return {
-    ru: `${block.general.ru}${sphereRu} Предупреждение: ${block.warning.ru}`,
-    uk: `${block.general.uk}${sphereUk} Застереження: ${block.warning.uk}`,
-    en: enCore,
+    traditionId,
+    status: 'missing',
+    text: buildHonestUnavailableText(traditionId, 'missing'),
+  };
+}
+
+export function getCardInterpretation(
+  card: TarotCard,
+  orientation: CardOrientation,
+  contextKey?: string,
+  spreadCategories?: SpreadCategorySlug[],
+  traditionId: TraditionId = 'arcana_editorial'
+): LocalizedText {
+  return getCardInterpretationEntry(
+    card,
+    orientation,
+    contextKey,
+    spreadCategories,
+    traditionId
+  ).text;
+}
+
+export function buildCardInterpretationSnapshots(
+  card: TarotCard,
+  orientation: CardOrientation,
+  config: InterpretationConfigSnapshot,
+  contextKey?: string,
+  spreadCategories?: SpreadCategorySlug[]
+): {
+  interpretationSnapshot: LocalizedText;
+  interpretationSnapshots: Record<string, LocalizedText>;
+  interpretationStatuses: Record<string, InterpretationCompleteness>;
+} {
+  const traditionIds = new Set<TraditionId>([
+    config.baseInterpretationSystem,
+    ...config.enabledAdditionalTraditions,
+  ]);
+  if (config.standaloneTraditionId) {
+    traditionIds.add(config.standaloneTraditionId);
+  }
+
+  const interpretationSnapshots: Record<string, LocalizedText> = {};
+  const interpretationStatuses: Record<string, InterpretationCompleteness> = {};
+
+  for (const tid of traditionIds) {
+    const entry = getCardInterpretationEntry(
+      card,
+      orientation,
+      contextKey,
+      spreadCategories,
+      tid
+    );
+    interpretationSnapshots[tid] = entry.text;
+    interpretationStatuses[tid] = entry.status;
+  }
+
+  const primaryKey: TraditionId =
+    config.interpretationDisplayMode === 'additional_only' && config.standaloneTraditionId
+      ? config.standaloneTraditionId
+      : config.baseInterpretationSystem;
+
+  const interpretationSnapshot: LocalizedText =
+    interpretationSnapshots[primaryKey] ??
+    interpretationSnapshots[config.baseInterpretationSystem] ??
+    buildHonestUnavailableText(primaryKey, 'missing');
+
+  return {
+    interpretationSnapshot,
+    interpretationSnapshots,
+    interpretationStatuses,
   };
 }

@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Download, Search, Trash2 } from 'lucide-react';
+import { getTradition, resolveText } from '../adapters/knowledgeAdapter';
 import { CARDS_BY_ID } from '../data/cards';
 import type { Locale, ReadingRecord } from '../domain/types';
+import type { TraditionId } from '../domain/types/knowledge';
 import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
+import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { Modal } from '../components/Modal';
@@ -183,12 +186,40 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               <span>
                 {t.history.snapshotNotice} {selectedReading.spreadVersion}
               </span>
-              {selectedReading.traditionId && (
+              {selectedReading.interpretationConfig ? (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span>{selectedReading.traditionId}</span>
+                  <span>
+                    {selectedReading.interpretationConfig.interpretationDisplayMode ===
+                      'additional_only' &&
+                    selectedReading.interpretationConfig.standaloneTraditionId
+                      ? resolveText(
+                          getTradition(
+                            selectedReading.interpretationConfig.standaloneTraditionId
+                          )?.name,
+                          locale
+                        ).text
+                      : resolveText(
+                          getTradition(
+                            selectedReading.interpretationConfig.baseInterpretationSystem
+                          )?.name,
+                          locale
+                        ).text}
+                  </span>
                 </>
-              )}
+              ) : selectedReading.traditionId ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    {getTradition(selectedReading.traditionId as TraditionId)
+                      ? resolveText(
+                          getTradition(selectedReading.traditionId as TraditionId)?.name,
+                          locale
+                        ).text
+                      : selectedReading.traditionId}
+                  </span>
+                </>
+              ) : null}
               <span aria-hidden="true">·</span>
               <span className="text-[#D2B982]">{syncText}</span>
             </div>
@@ -236,9 +267,15 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <h2 className="font-display text-2xl font-semibold text-[#F5F1F5]">
                       {pickLocalized(item.cardName, locale)}
                     </h2>
-                    <p className="text-sm leading-relaxed text-[#F5F1F5]">
-                      {pickLocalized(item.interpretationSnapshot, locale)}
-                    </p>
+                    <CardInterpretationBlocks
+                      locale={locale}
+                      config={selectedReading.interpretationConfig}
+                      orientation={item.orientation}
+                      card={card}
+                      cardId={item.cardId}
+                      savedRecord={item}
+                      isHistoricalSnapshot
+                    />
                   </div>
                 </div>
               );
@@ -248,6 +285,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           <ReadingSynthesisPanel
             cards={selectedReading.cards}
             synthesis={selectedReading.synthesisSnapshot}
+            interpretationConfig={selectedReading.interpretationConfig}
             locale={locale}
           />
 

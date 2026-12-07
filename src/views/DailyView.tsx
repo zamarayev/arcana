@@ -2,16 +2,23 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, RotateCcw } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { DAILY_READING_CONFIG } from '../data/spreads';
-import { getCardInterpretation, shuffleCards } from '../domain/deck';
-import type { DailyCategorySlug, Locale, ReadingRecord } from '../domain/types';
+import { buildCardInterpretationSnapshots, shuffleCards } from '../domain/deck';
+import type {
+  DailyCategorySlug,
+  InterpretationConfigSnapshot,
+  Locale,
+  ReadingRecord,
+} from '../domain/types';
 import type { TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { TarotCardArt } from '../components/TarotCardArt';
 
 interface DailyViewProps {
   locale: Locale;
   allowReversed: boolean;
   preferredTradition?: TraditionId;
+  interpretationConfig?: InterpretationConfigSnapshot;
   localDate?: string;
   todayReadings?: ReadingRecord[];
   syncEnabled: boolean;
@@ -37,6 +44,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
   locale,
   allowReversed,
   preferredTradition = 'arcana_editorial',
+  interpretationConfig,
   localDate,
   todayReadings = [],
   syncEnabled,
@@ -44,6 +52,15 @@ export const DailyView: React.FC<DailyViewProps> = ({
   onBack,
 }) => {
   const t = UI_COPY[locale];
+  const effectiveConfig: InterpretationConfigSnapshot = useMemo(
+    () =>
+      interpretationConfig ?? {
+        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+        enabledAdditionalTraditions: [],
+        interpretationDisplayMode: 'primary',
+      },
+    [interpretationConfig, preferredTradition]
+  );
   const [selectedCategory, setSelectedCategory] = useState<DailyCategorySlug>('general');
 
   const readingsByCategory = useMemo(() => {
@@ -87,6 +104,19 @@ export const DailyView: React.FC<DailyViewProps> = ({
     const categoryLabelUk = UI_COPY.uk.daily.categories[selectedCategory];
     const categoryLabelEn = UI_COPY.en.daily.categories[selectedCategory];
 
+    const activeTraditionId: TraditionId =
+      effectiveConfig.interpretationDisplayMode === 'additional_only' &&
+      effectiveConfig.standaloneTraditionId
+        ? effectiveConfig.standaloneTraditionId
+        : effectiveConfig.baseInterpretationSystem;
+
+    const snapshots = buildCardInterpretationSnapshots(
+      drawn.card,
+      drawn.orientation,
+      effectiveConfig,
+      selectedCategory
+    );
+
     const record: ReadingRecord = {
       id: crypto.randomUUID(),
       kind: 'daily',
@@ -99,7 +129,8 @@ export const DailyView: React.FC<DailyViewProps> = ({
       },
       dailyCategory: selectedCategory,
       localDate: resolvedLocalDate,
-      traditionId: preferredTradition,
+      traditionId: activeTraditionId,
+      interpretationConfig: effectiveConfig,
       cards: [
         {
           positionId: pos.id,
@@ -114,13 +145,9 @@ export const DailyView: React.FC<DailyViewProps> = ({
           cardName: drawn.card.name,
           orientation: drawn.orientation,
           revealOrder: 1,
-          interpretationSnapshot: getCardInterpretation(
-            drawn.card,
-            drawn.orientation,
-            selectedCategory,
-            undefined,
-            preferredTradition
-          ),
+          interpretationSnapshot: snapshots.interpretationSnapshot,
+          interpretationSnapshots: snapshots.interpretationSnapshots,
+          interpretationStatuses: snapshots.interpretationStatuses,
         },
       ],
       note: '',
@@ -288,14 +315,26 @@ export const DailyView: React.FC<DailyViewProps> = ({
                   </p>
                 </div>
 
-                <p className="text-base leading-relaxed text-[#F5F1F5]">
-                  {pickLocalized(drawnCardRecord.interpretationSnapshot, locale)}
-                </p>
+                <CardInterpretationBlocks
+                  locale={locale}
+                  config={activeReading.interpretationConfig ?? effectiveConfig}
+                  orientation={drawnCardRecord.orientation}
+                  card={card}
+                  cardId={drawnCardRecord.cardId}
+                  contextKey={selectedCategory}
+                  savedRecord={drawnCardRecord}
+                  isHistoricalSnapshot={Boolean(drawnCardRecord.interpretationSnapshots)}
+                />
 
-                <div className="border-t border-[#77718D]/20 pt-3 text-xs leading-relaxed text-[#C9C5D0]">
-                  <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.symbolism}: </span>
-                  {pickLocalized(card.symbolism, locale)}
-                </div>
+                {(activeReading.interpretationConfig ?? effectiveConfig).interpretationDisplayMode !==
+                  'additional_only' &&
+                  (activeReading.interpretationConfig ?? effectiveConfig).baseInterpretationSystem ===
+                    'arcana_editorial' && (
+                    <div className="border-t border-[#77718D]/20 pt-3 text-xs leading-relaxed text-[#C9C5D0]">
+                      <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.symbolism}: </span>
+                      {pickLocalized(card.symbolism, locale)}
+                    </div>
+                  )}
               </div>
             </div>
 

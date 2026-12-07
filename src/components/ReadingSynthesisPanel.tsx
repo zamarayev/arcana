@@ -1,32 +1,72 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lucide-react';
-import { synthesizeReading } from '../domain/synthesis';
-import type { DrawnCardRecord, Locale, ReadingSynthesis } from '../domain/types';
+import { isSynthesisSupportedForTradition, synthesizeReading } from '../domain/synthesis';
+import type {
+  DrawnCardRecord,
+  InterpretationConfigSnapshot,
+  Locale,
+  ReadingSynthesis,
+} from '../domain/types';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 
 interface ReadingSynthesisPanelProps {
   cards: DrawnCardRecord[];
   synthesis?: ReadingSynthesis;
+  interpretationConfig?: InterpretationConfigSnapshot;
   locale: Locale;
 }
 
 export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   cards,
   synthesis,
+  interpretationConfig,
   locale,
 }) => {
   const t = UI_COPY[locale];
   const [promptOpen, setPromptOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
+  const isAdditionalOnlyUnsupported =
+    interpretationConfig?.interpretationDisplayMode === 'additional_only' &&
+    (!interpretationConfig.standaloneTraditionId ||
+      !isSynthesisSupportedForTradition(interpretationConfig.standaloneTraditionId));
+
   const data = useMemo(() => {
+    if (isAdditionalOnlyUnsupported) {
+      return undefined;
+    }
     if (synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand) {
       return synthesis;
     }
+    if (interpretationConfig) {
+      const targetTradition =
+        interpretationConfig.interpretationDisplayMode === 'additional_only' &&
+        interpretationConfig.standaloneTraditionId
+          ? interpretationConfig.standaloneTraditionId
+          : interpretationConfig.baseInterpretationSystem;
+      return synthesizeReading(cards, { traditionId: targetTradition });
+    }
     return synthesizeReading(cards);
-  }, [synthesis, cards]);
+  }, [synthesis, cards, interpretationConfig, isAdditionalOnlyUnsupported]);
 
-  if (!data || cards.length < 2) {
+  if (cards.length < 2) {
+    return null;
+  }
+
+  if (isAdditionalOnlyUnsupported) {
+    return (
+      <section className="rounded-2xl border border-[#77718D]/25 bg-[#171923]/75 p-5 sm:p-6">
+        <p className="font-display text-xl font-semibold text-[#F5F1F5]">
+          {t.interpretationSystem.synthesisUnsupportedTitle}
+        </p>
+        <p className="mt-1.5 text-xs leading-relaxed text-[#C9C5D0]">
+          {t.interpretationSystem.synthesisUnsupportedBody}
+        </p>
+      </section>
+    );
+  }
+
+  if (!data) {
     return null;
   }
 

@@ -128,17 +128,22 @@ export const TRADITION_SCHEMA: JsonSchemaNode = {
   type: 'object',
   required: [
     'id',
+    'role',
     'name',
     'category',
     'historicalPeriod',
     'supportsReversed',
     'isPsychologicalLens',
     'description',
+    'differenceFromBase',
     'distinguishingNotes',
+    'availableDataKinds',
+    'limitations',
     'sourceRefs',
   ],
   properties: {
     id: { $ref: '#/$defs/TraditionId' },
+    role: { enum: ['base', 'additional'] },
     name: { $ref: '#/$defs/LocalizedTextV4' },
     category: {
       enum: ['historical_tarot', 'esoteric_order', 'psychological_lens', 'editorial_system'],
@@ -147,7 +152,14 @@ export const TRADITION_SCHEMA: JsonSchemaNode = {
     supportsReversed: { type: 'boolean' },
     isPsychologicalLens: { type: 'boolean' },
     description: { $ref: '#/$defs/LocalizedTextV4' },
+    differenceFromBase: { $ref: '#/$defs/LocalizedTextV4' },
     distinguishingNotes: { $ref: '#/$defs/LocalizedTextV4' },
+    availableDataKinds: {
+      type: 'array',
+      minItems: 1,
+      items: { enum: ['interpretation', 'correspondences', 'symbolism', 'psychology'] },
+    },
+    limitations: { $ref: '#/$defs/LocalizedTextV4' },
     sourceRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
   },
 };

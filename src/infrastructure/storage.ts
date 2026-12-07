@@ -1,5 +1,15 @@
 import { migrateLegacyReadings } from '../data/knowledge/cardsV4';
-import type { ReadingRecord, SyncOperation, UserSettings } from '../domain/types';
+import type {
+  InterpretationConfigSnapshot,
+  ReadingRecord,
+  SyncOperation,
+  UserSettings,
+} from '../domain/types';
+import type {
+  AdditionalTraditionId,
+  BaseInterpretationSystem,
+  InterpretationDisplayMode,
+} from '../domain/types/knowledge';
 
 const DB_NAME = 'arcana_local_db';
 const DB_VERSION = 1;
@@ -8,6 +18,21 @@ const STORE_SETTINGS = 'settings';
 const STORE_SYNC_QUEUE = 'sync_queue';
 const FALLBACK_STORAGE_KEY = 'arcana_fallback_state_v1';
 
+const BASE_SYSTEMS = new Set<BaseInterpretationSystem>(['arcana_editorial', 'rws']);
+const ADDITIONAL_TRADITIONS = new Set<AdditionalTraditionId>([
+  'golden_dawn',
+  'marseille',
+  'thoth',
+  'etteilla',
+  'french_occult',
+  'jungian_lens',
+]);
+const DISPLAY_MODES = new Set<InterpretationDisplayMode>([
+  'primary',
+  'comparison',
+  'additional_only',
+]);
+
 export const DEFAULT_SETTINGS: UserSettings = {
   locale: 'ru',
   displayName: '',
@@ -15,10 +40,91 @@ export const DEFAULT_SETTINGS: UserSettings = {
   birthDay: 15,
   feb29Policy: 'march-1',
   allowReversedCards: true,
+  baseInterpretationSystem: 'arcana_editorial',
+  enabledAdditionalTraditions: [],
+  interpretationDisplayMode: 'primary',
+  standaloneTraditionId: undefined,
   preferredTradition: 'arcana_editorial',
   soundEnabled: false,
   syncEnabled: false,
 };
+
+export function normalizeInterpretationSettings(
+  raw?: Partial<UserSettings> | null
+): UserSettings {
+  const merged = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
+
+  const hasExplicitBase =
+    raw?.baseInterpretationSystem !== undefined &&
+    BASE_SYSTEMS.has(raw.baseInterpretationSystem as BaseInterpretationSystem);
+
+  const legacyPreferred = raw?.preferredTradition;
+
+  let baseSystem: BaseInterpretationSystem = hasExplicitBase
+    ? (raw!.baseInterpretationSystem as BaseInterpretationSystem)
+    : legacyPreferred === 'rws'
+      ? 'rws'
+      : 'arcana_editorial';
+
+  const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
+    ? raw.enabledAdditionalTraditions.filter((id): id is AdditionalTraditionId =>
+        ADDITIONAL_TRADITIONS.has(id as AdditionalTraditionId)
+      )
+    : [];
+
+  const dedupedAdditional: AdditionalTraditionId[] = Array.from(new Set(rawAdditional));
+
+  // Lossless legacy migration: if preferredTradition was one of the 6 additional traditions
+  // and enabledAdditionalTraditions wasn't explicitly set yet, keep base = arcana_editorial
+  // and retain the former tradition inside enabledAdditionalTraditions + standaloneTraditionId.
+  let standaloneTraditionId: AdditionalTraditionId | undefined =
+    raw?.standaloneTraditionId &&
+    ADDITIONAL_TRADITIONS.has(raw.standaloneTraditionId as AdditionalTraditionId)
+      ? (raw.standaloneTraditionId as AdditionalTraditionId)
+      : undefined;
+
+  if (
+    !hasExplicitBase &&
+    raw?.enabledAdditionalTraditions === undefined &&
+    legacyPreferred &&
+    ADDITIONAL_TRADITIONS.has(legacyPreferred as AdditionalTraditionId)
+  ) {
+    const legacyAdditional = legacyPreferred as AdditionalTraditionId;
+    baseSystem = 'arcana_editorial';
+    if (!dedupedAdditional.includes(legacyAdditional)) {
+      dedupedAdditional.push(legacyAdditional);
+    }
+    if (!standaloneTraditionId) {
+      standaloneTraditionId = legacyAdditional;
+    }
+  }
+
+  const displayMode: InterpretationDisplayMode =
+    raw?.interpretationDisplayMode &&
+    DISPLAY_MODES.has(raw.interpretationDisplayMode as InterpretationDisplayMode)
+      ? (raw.interpretationDisplayMode as InterpretationDisplayMode)
+      : 'primary';
+
+  return {
+    ...merged,
+    baseInterpretationSystem: baseSystem,
+    enabledAdditionalTraditions: dedupedAdditional,
+    interpretationDisplayMode: displayMode,
+    standaloneTraditionId,
+    preferredTradition: baseSystem,
+  };
+}
+
+export function extractInterpretationConfig(
+  settings: UserSettings
+): InterpretationConfigSnapshot {
+  return {
+    baseInterpretationSystem: settings.baseInterpretationSystem,
+    enabledAdditionalTraditions: [...settings.enabledAdditionalTraditions],
+    interpretationDisplayMode: settings.interpretationDisplayMode,
+    standaloneTraditionId: settings.standaloneTraditionId,
+  };
+}
 
 interface FallbackState {
   readings: ReadingRecord[];
@@ -33,7 +139,7 @@ function readFallback(): FallbackState {
     const parsed = JSON.parse(raw) as Partial<FallbackState>;
     return {
       readings: Array.isArray(parsed.readings) ? parsed.readings : [],
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
+      settings: normalizeInterpretationSettings(parsed.settings),
       syncQueue: Array.isArray(parsed.syncQueue) ? parsed.syncQueue : [],
     };
   } catch {
@@ -85,24 +191,25 @@ export async function loadSettings(): Promise<UserSettings> {
     const store = tx.objectStore(STORE_SETTINGS);
     const req = store.get('user_settings');
     req.onsuccess = () => {
-      const value = req.result?.value as UserSettings | undefined;
-      resolve(value ? { ...DEFAULT_SETTINGS, ...value } : DEFAULT_SETTINGS);
+      const value = req.result?.value as Partial<UserSettings> | undefined;
+      resolve(normalizeInterpretationSettings(value));
     };
     req.onerror = () => resolve(readFallback().settings);
   });
 }
 
 export async function saveSettings(settings: UserSettings): Promise<void> {
+  const normalized = normalizeInterpretationSettings(settings);
   const db = await openDatabase();
   if (!db) {
     const state = readFallback();
-    writeFallback({ ...state, settings });
+    writeFallback({ ...state, settings: normalized });
     return;
   }
 
   await new Promise<void>((resolve) => {
     const tx = db.transaction(STORE_SETTINGS, 'readwrite');
-    tx.objectStore(STORE_SETTINGS).put({ key: 'user_settings', value: settings });
+    tx.objectStore(STORE_SETTINGS).put({ key: 'user_settings', value: normalized });
     tx.oncomplete = () => resolve();
     tx.onerror = () => resolve();
   });
@@ -242,7 +349,7 @@ export async function importLocalData(jsonText: string): Promise<{
   let nextSettings: UserSettings | undefined;
   if (parsed.settings) {
     const current = await loadSettings();
-    nextSettings = { ...current, ...parsed.settings };
+    nextSettings = normalizeInterpretationSettings({ ...current, ...parsed.settings });
     await saveSettings(nextSettings);
   }
 

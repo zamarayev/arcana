@@ -2,12 +2,24 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SOLAR_METHOD_CONFIG } from '../data/spreads';
-import { getCardInterpretation, shuffleCards, type ShuffledDrawItem } from '../domain/deck';
+import {
+  buildCardInterpretationSnapshots,
+  shuffleCards,
+  type ShuffledDrawItem,
+} from '../domain/deck';
 import { computeSolarCycle, daysInMonth, formatIsoDateShort } from '../domain/solar';
 import { synthesizeReading } from '../domain/synthesis';
-import type { DrawnCardRecord, Feb29Policy, Locale, ReadingRecord, UserSettings } from '../domain/types';
+import type {
+  DrawnCardRecord,
+  Feb29Policy,
+  InterpretationConfigSnapshot,
+  Locale,
+  ReadingRecord,
+  UserSettings,
+} from '../domain/types';
 import type { TraditionId } from '../domain/types/knowledge';
 import { getMonthsList, pickLocalized, UI_COPY } from '../i18n/translations';
+import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { MEDIA_ASSETS } from '../data/media';
@@ -16,6 +28,7 @@ interface SolarViewProps {
   locale: Locale;
   settings: UserSettings;
   preferredTradition?: TraditionId;
+  interpretationConfig?: InterpretationConfigSnapshot;
   onUpdateSettings: (next: UserSettings) => Promise<void>;
   onSaveReading: (reading: ReadingRecord) => Promise<void>;
   onBack: () => void;
@@ -27,11 +40,21 @@ export const SolarView: React.FC<SolarViewProps> = ({
   locale,
   settings,
   preferredTradition = 'arcana_editorial',
+  interpretationConfig,
   onUpdateSettings,
   onSaveReading,
   onBack,
 }) => {
   const t = UI_COPY[locale];
+  const effectiveConfig: InterpretationConfigSnapshot = useMemo(
+    () =>
+      interpretationConfig ?? {
+        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+        enabledAdditionalTraditions: [],
+        interpretationDisplayMode: 'primary',
+      },
+    [interpretationConfig, preferredTradition]
+  );
   const monthsList = useMemo(() => getMonthsList(locale), [locale]);
 
   const [birthMonth, setBirthMonth] = useState<number>(settings.birthMonth ?? 5);
@@ -122,6 +145,11 @@ export const SolarView: React.FC<SolarViewProps> = ({
     clearCompletionTimer();
     setIsCompleting(true);
     const now = new Date().toISOString();
+    const activeTraditionForReading: TraditionId =
+      effectiveConfig.interpretationDisplayMode === 'additional_only'
+        ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
+        : effectiveConfig.baseInterpretationSystem;
+
     const record: ReadingRecord = {
       id: crypto.randomUUID(),
       kind: 'solar',
@@ -129,13 +157,17 @@ export const SolarView: React.FC<SolarViewProps> = ({
       spreadVersion: SOLAR_METHOD_CONFIG.version,
       spreadName: SOLAR_METHOD_CONFIG.name,
       selectedPeriod: 'solar',
-      traditionId: preferredTradition,
+      traditionId: activeTraditionForReading,
+      interpretationConfig: effectiveConfig,
       cards: cardsList,
-      synthesisSnapshot: synthesizeReading(cardsList, {
-        traditionId: preferredTradition,
-        contextKey: 'general',
-        spreadName: SOLAR_METHOD_CONFIG.name,
-      }),
+      synthesisSnapshot:
+        effectiveConfig.interpretationDisplayMode === 'additional_only'
+          ? undefined
+          : synthesizeReading(cardsList, {
+              traditionId: effectiveConfig.baseInterpretationSystem,
+              contextKey: 'general',
+              spreadName: SOLAR_METHOD_CONFIG.name,
+            }),
       note: '',
       tags: ['solar'],
       isFavorite: false,
@@ -162,6 +194,13 @@ export const SolarView: React.FC<SolarViewProps> = ({
     const picked = deckPool[idx];
     if (!picked) return;
 
+    const snapshots = buildCardInterpretationSnapshots(
+      picked.card,
+      picked.orientation,
+      effectiveConfig,
+      position.key
+    );
+
     const entry: DrawnCardRecord = {
       positionId: position.id,
       positionKey: position.key,
@@ -171,13 +210,9 @@ export const SolarView: React.FC<SolarViewProps> = ({
       cardName: picked.card.name,
       orientation: picked.orientation,
       revealOrder: idx + 1,
-      interpretationSnapshot: getCardInterpretation(
-        picked.card,
-        picked.orientation,
-        position.key,
-        undefined,
-        preferredTradition
-      ),
+      interpretationSnapshot: snapshots.interpretationSnapshot,
+      interpretationSnapshots: snapshots.interpretationSnapshots,
+      interpretationStatuses: snapshots.interpretationStatuses,
       dateRangeLabel,
     };
 
@@ -197,6 +232,12 @@ export const SolarView: React.FC<SolarViewProps> = ({
       const { position, dateRangeLabel } = allSolarPositions[idx];
       const picked = deckPool[idx];
       if (!picked) break;
+      const snapshots = buildCardInterpretationSnapshots(
+        picked.card,
+        picked.orientation,
+        effectiveConfig,
+        position.key
+      );
       next.push({
         positionId: position.id,
         positionKey: position.key,
@@ -206,13 +247,9 @@ export const SolarView: React.FC<SolarViewProps> = ({
         cardName: picked.card.name,
         orientation: picked.orientation,
         revealOrder: idx + 1,
-        interpretationSnapshot: getCardInterpretation(
-          picked.card,
-          picked.orientation,
-          position.key,
-          undefined,
-          preferredTradition
-        ),
+        interpretationSnapshot: snapshots.interpretationSnapshot,
+        interpretationSnapshots: snapshots.interpretationSnapshots,
+        interpretationStatuses: snapshots.interpretationStatuses,
         dateRangeLabel,
       });
     }
@@ -498,9 +535,15 @@ export const SolarView: React.FC<SolarViewProps> = ({
                 <p className="text-xs text-[#AAA5B8]">
                   {pickLocalized(activeDrawn.positionDescription, locale)}
                 </p>
-                <p className="text-sm leading-relaxed text-[#F5F1F5]">
-                  {pickLocalized(activeDrawn.interpretationSnapshot, locale)}
-                </p>
+                <CardInterpretationBlocks
+                  locale={locale}
+                  config={savedRecord?.interpretationConfig ?? effectiveConfig}
+                  orientation={activeDrawn.orientation}
+                  card={activeCard}
+                  cardId={activeDrawn.cardId}
+                  savedRecord={activeDrawn}
+                  isHistoricalSnapshot={Boolean(activeDrawn.interpretationSnapshots)}
+                />
               </div>
             </div>
           ) : (
@@ -519,6 +562,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
             <ReadingSynthesisPanel
               cards={drawnCards}
               synthesis={savedRecord?.synthesisSnapshot}
+              interpretationConfig={savedRecord?.interpretationConfig ?? effectiveConfig}
               locale={locale}
             />
           )}

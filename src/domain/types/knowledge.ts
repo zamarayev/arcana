@@ -23,6 +23,24 @@ export type TraditionId =
   | 'jungian_lens'
   | 'arcana_editorial';
 
+export type BaseInterpretationSystem = 'arcana_editorial' | 'rws';
+
+export type AdditionalTraditionId =
+  | 'golden_dawn'
+  | 'marseille'
+  | 'thoth'
+  | 'etteilla'
+  | 'french_occult'
+  | 'jungian_lens';
+
+export type InterpretationDisplayMode = 'primary' | 'comparison' | 'additional_only';
+
+export type InterpretationCompleteness =
+  | 'full'
+  | 'partial'
+  | 'missing'
+  | 'unsupported_reversal';
+
 export type SuitV4 = 'wands' | 'cups' | 'swords' | 'pentacles';
 
 export type MinorRankV4 =
@@ -74,15 +92,25 @@ export interface MinorCardV4 extends TarotCardV4Base {
 
 export type TarotCardV4 = MajorCardV4 | MinorCardV4;
 
+export type TraditionDataKind =
+  | 'interpretation'
+  | 'correspondences'
+  | 'symbolism'
+  | 'psychology';
+
 export interface Tradition {
   id: TraditionId;
+  role: 'base' | 'additional';
   name: LocalizedTextV4;
   category: 'historical_tarot' | 'esoteric_order' | 'psychological_lens' | 'editorial_system';
   historicalPeriod: string;
   supportsReversed: boolean;
   isPsychologicalLens: boolean;
   description: LocalizedTextV4;
+  differenceFromBase: LocalizedTextV4;
   distinguishingNotes: LocalizedTextV4;
+  availableDataKinds: TraditionDataKind[];
+  limitations: LocalizedTextV4;
   sourceRefs: string[];
 }
 

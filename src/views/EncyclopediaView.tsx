@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, RotateCcw, Search } from 'lucide-react';
 import {
   getClaimsAndSources,
   getCorrespondences,
@@ -10,19 +10,35 @@ import {
   getNumerologyProfilesForCard,
   getPsychologyProfile,
   getSymbolism,
+  getTradition,
   getTraditions,
   resolveText,
 } from '../adapters/knowledgeAdapter';
 import { ALL_CARDS } from '../data/cards';
-import type { ArcanaType, Locale, TarotCard, TarotSuit } from '../domain/types';
-import type { Correspondence, TraditionId } from '../domain/types/knowledge';
+import type {
+  ArcanaType,
+  InterpretationConfigSnapshot,
+  Locale,
+  TarotCard,
+  TarotSuit,
+} from '../domain/types';
+import type {
+  AdditionalTraditionId,
+  BaseInterpretationSystem,
+  Correspondence,
+  InterpretationDisplayMode,
+  TraditionId,
+} from '../domain/types/knowledge';
 import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from '../domain/swipe';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { TarotCardArt } from '../components/TarotCardArt';
 
 interface EncyclopediaViewProps {
   locale: Locale;
   preferredTradition?: TraditionId;
+  interpretationConfig?: InterpretationConfigSnapshot;
+  onUpdateInterpretationConfig?: (next: InterpretationConfigSnapshot) => void;
   onBack: () => void;
 }
 
@@ -50,12 +66,29 @@ function formatCorrespondenceLine(corr: Correspondence): string {
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
   preferredTradition = 'arcana_editorial',
+  interpretationConfig,
+  onUpdateInterpretationConfig,
   onBack,
 }) => {
   const t = UI_COPY[locale];
-  const traditions = getTraditions();
+  const copy = t.interpretationSystem;
+  const traditions = useMemo(() => getTraditions(), []);
+  const additionalCatalog = useMemo(
+    () => traditions.filter((tr) => tr.role === 'additional'),
+    [traditions]
+  );
 
-  const [selectedTradition, setSelectedTradition] = useState<TraditionId>(preferredTradition);
+  const buildDefaultConfig = useCallback(
+    (): InterpretationConfigSnapshot =>
+      interpretationConfig ?? {
+        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+        enabledAdditionalTraditions: [],
+        interpretationDisplayMode: 'primary',
+      },
+    [interpretationConfig, preferredTradition]
+  );
+
+  const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(buildDefaultConfig);
   const [search, setSearch] = useState('');
   const [arcanaFilter, setArcanaFilter] = useState<'all' | ArcanaType>('all');
   const [suitFilter, setSuitFilter] = useState<'all' | TarotSuit>('all');
@@ -74,8 +107,16 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const hadSelectedCardRef = useRef(false);
 
   useEffect(() => {
-    setSelectedTradition(preferredTradition);
-  }, [preferredTradition]);
+    setLocalConfig(buildDefaultConfig());
+  }, [buildDefaultConfig]);
+
+  const updateConfig = useCallback(
+    (next: InterpretationConfigSnapshot) => {
+      setLocalConfig(next);
+      onUpdateInterpretationConfig?.(next);
+    },
+    [onUpdateInterpretationConfig]
+  );
 
   useEffect(() => {
     return () => {
@@ -404,32 +445,73 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   }, [search, arcanaFilter, suitFilter, locale]);
 
   if (selectedCard) {
-    const uprightRes = getInterpretation({
-      cardId: selectedCard.id,
-      traditionId: selectedTradition,
-      orientation: 'upright',
-      context: 'general',
-    });
-    const reversedRes = getInterpretation({
-      cardId: selectedCard.id,
-      traditionId: selectedTradition,
-      orientation: 'reversed',
-      context: 'general',
-    });
-    const activeTraditionObj = uprightRes.tradition;
-    const supportsReversed = activeTraditionObj.supportsReversed;
+    const isAdditionalOnly = localConfig.interpretationDisplayMode === 'additional_only';
+    const focusedTraditionId: TraditionId | undefined = isAdditionalOnly
+      ? localConfig.standaloneTraditionId
+      : localConfig.baseInterpretationSystem;
+
+    const uprightRes = focusedTraditionId
+      ? getInterpretation({
+          cardId: selectedCard.id,
+          traditionId: focusedTraditionId,
+          orientation: 'upright',
+          context: 'general',
+        })
+      : undefined;
+    const reversedRes = focusedTraditionId
+      ? getInterpretation({
+          cardId: selectedCard.id,
+          traditionId: focusedTraditionId,
+          orientation: 'reversed',
+          context: 'general',
+        })
+      : undefined;
+
+    const activeTraditionObj = focusedTraditionId ? getTradition(focusedTraditionId) : undefined;
+    const supportsReversed = activeTraditionObj ? activeTraditionObj.supportsReversed : false;
     const effectiveSphereOrientation = supportsReversed ? sphereOrientation : 'upright';
 
-    const symbolismList = getSymbolism(selectedCard.id);
-    const psychology = getPsychologyProfile(selectedCard.id);
-    const correspondences = getCorrespondences(selectedCard.id, selectedTradition);
-    const numerologyList = getNumerologyProfilesForCard(selectedCard.id);
-    const courtProfile = getCourtRankProfile(selectedCard.id);
-    const majorEsoteric = getMajorEsotericLayer(selectedCard.id);
+    const symbolismList = focusedTraditionId
+      ? getSymbolism(selectedCard.id, undefined, {
+          traditionId: focusedTraditionId,
+          includeGeneral: focusedTraditionId === 'arcana_editorial',
+        })
+      : [];
+
+    const psychologyTraditionId: TraditionId | undefined =
+      focusedTraditionId === 'arcana_editorial' || focusedTraditionId === 'jungian_lens'
+        ? focusedTraditionId
+        : localConfig.interpretationDisplayMode === 'comparison' &&
+            localConfig.enabledAdditionalTraditions.includes('jungian_lens')
+          ? 'jungian_lens'
+          : undefined;
+    const psychology = psychologyTraditionId
+      ? getPsychologyProfile(selectedCard.id, psychologyTraditionId)
+      : undefined;
+
+    const corrTraditionsToLoad: TraditionId[] = [];
+    if (focusedTraditionId) corrTraditionsToLoad.push(focusedTraditionId);
+    if (localConfig.interpretationDisplayMode === 'comparison') {
+      for (const addId of localConfig.enabledAdditionalTraditions) {
+        if (!corrTraditionsToLoad.includes(addId)) corrTraditionsToLoad.push(addId);
+      }
+    }
+    const correspondences = corrTraditionsToLoad.flatMap((tid) =>
+      getCorrespondences(selectedCard.id, tid)
+    );
+
+    const showEditorialLayers = focusedTraditionId === 'arcana_editorial';
+    const numerologyList = showEditorialLayers
+      ? getNumerologyProfilesForCard(selectedCard.id)
+      : [];
+    const courtProfile = showEditorialLayers ? getCourtRankProfile(selectedCard.id) : undefined;
+    const majorEsoteric = showEditorialLayers
+      ? getMajorEsotericLayer(selectedCard.id)
+      : undefined;
 
     const claimRefIds = new Set<string>();
-    uprightRes.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
-    reversedRes.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+    uprightRes?.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+    reversedRes?.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
     symbolismList.forEach((s) => s.claimRefs.forEach((c) => claimRefIds.add(c)));
     psychology?.claimRefs.forEach((c) => claimRefIds.add(c));
     correspondences.forEach((corr) => corr.claimRefs.forEach((c) => claimRefIds.add(c)));
@@ -437,32 +519,19 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     courtProfile?.claimRefs.forEach((c) => claimRefIds.add(c));
     const provenance = getClaimsAndSources(Array.from(claimRefIds));
 
-    const useNativeEditorial = selectedTradition === 'arcana_editorial' && locale !== 'en';
+    const useNativeEditorial = focusedTraditionId === 'arcana_editorial' && locale !== 'en';
     const cardKeywords = selectedCard.keywords[locale] ?? selectedCard.keywords.ru;
-    const cardRevKeywords = selectedCard.reversedKeywords[locale] ?? selectedCard.reversedKeywords.ru;
-
-    const uprightText = useNativeEditorial
-      ? selectedCard.uprightDetails.general[locale]
-      : resolveText(uprightRes.interpretation?.meaning, locale).text;
-    const uprightAdvice = useNativeEditorial
-      ? selectedCard.uprightDetails.advice[locale]
-      : resolveText(uprightRes.interpretation?.advice, locale).text;
-
-    const reversedText = useNativeEditorial
-      ? selectedCard.reversedDetails.general[locale]
-      : reversedRes.interpretation
-        ? resolveText(reversedRes.interpretation.meaning, locale).text
-        : '';
-    const reversedWarning = useNativeEditorial
-      ? selectedCard.reversedDetails.warning[locale]
-      : reversedRes.interpretation
-        ? resolveText(reversedRes.interpretation.warning, locale).text
-        : '';
-
     const activeV4Interp =
       effectiveSphereOrientation === 'upright'
-        ? uprightRes.interpretation
-        : reversedRes.interpretation;
+        ? uprightRes?.interpretation
+        : reversedRes?.interpretation;
+    const hasExplicitSpheres =
+      useNativeEditorial ||
+      Boolean(
+        activeV4Interp?.contexts?.love ||
+          activeV4Interp?.contexts?.career ||
+          activeV4Interp?.contexts?.finance
+      );
 
     return (
       <div
@@ -530,68 +599,147 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 {cardKeywords.join(' · ')}
               </div>
 
-              {/* Tradition Selector */}
-              <div className="pt-2">
-                <label
-                  htmlFor="encyclopedia-tradition"
-                  className="block text-[11px] font-semibold text-[#D2B982]"
-                >
-                  {t.encyclopedia.traditionLabel}
-                </label>
-                <select
-                  id="encyclopedia-tradition"
-                  data-no-swipe="true"
-                  value={selectedTradition}
-                  onChange={(e) => setSelectedTradition(e.target.value as TraditionId)}
-                  className="mt-1 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3 py-2 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
-                >
-                  {traditions.map((tr) => (
-                    <option key={tr.id} value={tr.id}>
-                      {resolveText(tr.name, locale).text}
-                    </option>
+              {/* Quick Interpretation Mode & Base System Controls */}
+              <div className="space-y-2.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/65 p-3">
+                <div className="flex flex-wrap gap-1.5" data-no-swipe="true">
+                  {(
+                    [
+                      { id: 'primary', label: copy.modePrimaryLabel },
+                      { id: 'comparison', label: copy.modeComparisonLabel },
+                      { id: 'additional_only', label: copy.modeAdditionalOnlyLabel },
+                    ] as Array<{ id: InterpretationDisplayMode; label: string }>
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        updateConfig({
+                          ...localConfig,
+                          interpretationDisplayMode: m.id,
+                          standaloneTraditionId:
+                            localConfig.standaloneTraditionId ??
+                            localConfig.enabledAdditionalTraditions[0],
+                        })
+                      }
+                      className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                        localConfig.interpretationDisplayMode === m.id
+                          ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
+                          : 'border-[#77718D]/30 bg-[#222438] text-[#C9C5D0] hover:text-[#F5F1F5]'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
                   ))}
-                </select>
-                <p className="mt-1.5 text-[11px] leading-relaxed text-[#AAA5B8]">
-                  {resolveText(activeTraditionObj.distinguishingNotes, locale).text}
-                </p>
+                </div>
+
+                {!isAdditionalOnly ? (
+                  <div className="flex flex-wrap items-center gap-2" data-no-swipe="true">
+                    <span className="text-[11px] text-[#AAA5B8]">{copy.baseSystemTitle}:</span>
+                    {(['arcana_editorial', 'rws'] as BaseInterpretationSystem[]).map((baseId) => {
+                      const tr = getTradition(baseId);
+                      const isActive = localConfig.baseInterpretationSystem === baseId;
+                      return (
+                        <button
+                          key={baseId}
+                          type="button"
+                          onClick={() =>
+                            updateConfig({
+                              ...localConfig,
+                              baseInterpretationSystem: baseId,
+                            })
+                          }
+                          className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                            isActive
+                              ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
+                              : 'border-[#77718D]/25 bg-[#222438]/70 text-[#C9C5D0] hover:text-[#F5F1F5]'
+                          }`}
+                        >
+                          {tr ? resolveText(tr.name, locale).text : baseId}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-2" data-no-swipe="true">
+                    <select
+                      aria-label={copy.standalonePickerLabel}
+                      value={localConfig.standaloneTraditionId ?? ''}
+                      onChange={(e) =>
+                        updateConfig({
+                          ...localConfig,
+                          standaloneTraditionId: (e.target.value || undefined) as
+                            | AdditionalTraditionId
+                            | undefined,
+                        })
+                      }
+                      className="min-w-[180px] flex-1 rounded-lg border border-[#77718D]/35 bg-[#222438] px-3 py-1.5 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
+                    >
+                      <option value="">{copy.standalonePickerLabel}</option>
+                      {additionalCatalog.map((tr) => (
+                        <option key={tr.id} value={tr.id}>
+                          {resolveText(tr.name, locale).text}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateConfig({
+                          ...localConfig,
+                          interpretationDisplayMode: 'primary',
+                        })
+                      }
+                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D2B982]/45 bg-[#222438] px-2.5 py-1 text-[11px] font-medium text-[#D2B982] hover:bg-[#D2B982] hover:text-[#171923]"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{copy.returnToPrimaryCta}</span>
+                    </button>
+                  </div>
+                )}
+
+                {activeTraditionObj && (
+                  <p className="text-[11px] leading-relaxed text-[#AAA5B8]">
+                    {resolveText(activeTraditionObj.distinguishingNotes, locale).text}
+                  </p>
+                )}
               </div>
             </div>
           </div>
 
-          {!supportsReversed && (
+          {focusedTraditionId && !supportsReversed && (
             <div className="rounded-xl border border-[#D2B982]/30 bg-[#171923]/65 px-4 py-3 text-xs text-[#D2B982]">
               {t.encyclopedia.reversalUnsupportedBanner}
             </div>
           )}
 
-          {/* Upright & Reversed (omitted cleanly when tradition does not support reversals) */}
-          <div
-            className={`grid grid-cols-1 gap-4 border-t border-[#77718D]/20 pt-5 ${
-              supportsReversed ? 'sm:grid-cols-2' : ''
-            }`}
-          >
-            <div className="space-y-3 rounded-xl border border-[#77718D]/20 bg-[#303044]/60 p-4">
+          {/* Upright & Reversed via CardInterpretationBlocks */}
+          <div className="space-y-5 border-t border-[#77718D]/20 pt-5">
+            <div className="space-y-2.5">
               <h2 className="font-display text-xl font-semibold text-[#D2B982]">
                 {t.common.upright}
               </h2>
-              <p className="text-xs text-[#C9C5D0]">{cardKeywords.join(' · ')}</p>
-              <p className="text-sm leading-relaxed text-[#F5F1F5]">{uprightText}</p>
-              <div className="rounded-lg border border-[#D2B982]/25 bg-[#171923]/60 p-3 text-xs leading-relaxed text-[#C9C5D0]">
-                <span className="font-semibold text-[#D2B982]">{t.encyclopedia.advice}: </span>
-                {uprightAdvice}
-              </div>
+              <CardInterpretationBlocks
+                locale={locale}
+                config={localConfig}
+                orientation="upright"
+                card={selectedCard}
+                cardId={selectedCard.id}
+                onUpdateConfig={updateConfig}
+              />
             </div>
-            {supportsReversed && (
-              <div className="space-y-3 rounded-xl border border-[#77718D]/20 bg-[#303044]/60 p-4">
+
+            {(!isAdditionalOnly || !focusedTraditionId || supportsReversed) && (
+              <div className="space-y-2.5 border-t border-[#77718D]/15 pt-4">
                 <h2 className="font-display text-xl font-semibold text-[#B8A6A0]">
                   {t.common.reversed}
                 </h2>
-                <p className="text-xs text-[#C9C5D0]">{cardRevKeywords.join(' · ')}</p>
-                <p className="text-sm leading-relaxed text-[#F5F1F5]">{reversedText}</p>
-                <div className="rounded-lg border border-[#B8A6A0]/25 bg-[#171923]/60 p-3 text-xs leading-relaxed text-[#C9C5D0]">
-                  <span className="font-semibold text-[#B8A6A0]">{t.encyclopedia.warning}: </span>
-                  {reversedWarning}
-                </div>
+                <CardInterpretationBlocks
+                  locale={locale}
+                  config={localConfig}
+                  orientation="reversed"
+                  card={selectedCard}
+                  cardId={selectedCard.id}
+                />
               </div>
             )}
           </div>
@@ -692,76 +840,90 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 {t.encyclopedia.correspondencesTitle}
               </h2>
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                {correspondences.map((corr) => (
-                  <div
-                    key={corr.id}
-                    className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 px-3.5 py-2.5 text-xs"
-                  >
-                    <p className="font-semibold text-[#D2B982]">{corr.kind}</p>
-                    <p className="mt-0.5 text-sm text-[#F5F1F5]">{formatCorrespondenceLine(corr)}</p>
-                    {corr.notes && (
-                      <p className="mt-0.5 text-[11px] text-[#AAA5B8]">
-                        {resolveText(corr.notes, locale).text}
-                      </p>
-                    )}
-                  </div>
-                ))}
+                {correspondences.map((corr) => {
+                  const corrTrad = getTradition(corr.traditionId);
+                  return (
+                    <div
+                      key={corr.id}
+                      className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-[#D2B982]">{corr.kind}</p>
+                        {corrTrad && (
+                          <span className="text-[10px] text-[#AAA5B8]">
+                            {resolveText(corrTrad.name, locale).text}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-sm text-[#F5F1F5]">{formatCorrespondenceLine(corr)}</p>
+                      {corr.notes && (
+                        <p className="mt-0.5 text-[11px] text-[#AAA5B8]">
+                          {resolveText(corr.notes, locale).text}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
 
-          {/* Symbolism & Collapsible Atomic Breakdown */}
-          <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
-            <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-              {t.encyclopedia.symbolism}
-            </h2>
-            <p className="text-sm leading-relaxed text-[#C9C5D0]">
-              {pickLocalized(selectedCard.symbolism, locale)}
-            </p>
-            {symbolismList.length > 0 && (
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
-                <button
-                  type="button"
-                  data-no-swipe="true"
-                  onClick={() => setSymbolismOpen((prev) => !prev)}
-                  className="flex min-h-[42px] w-full items-center justify-between px-4 py-2 text-left text-xs font-semibold text-[#D2B982]"
-                >
-                  <span>
-                    {t.encyclopedia.atomicSymbolismTitle} ({symbolismList.length})
-                  </span>
-                  {symbolismOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
-                {symbolismOpen && (
-                  <div className="space-y-3 border-t border-[#77718D]/20 p-4">
-                    {symbolismList.map((sym) => (
-                      <div
-                        key={sym.id}
-                        className="space-y-1 rounded-lg border border-[#77718D]/15 bg-[#222438]/70 p-3 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-[#D2B982]">{sym.category}</span>
-                          {sym.scope === 'deck_specific' && (
-                            <span className="rounded border border-[#D2B982]/35 bg-[#D2B982]/10 px-1.5 py-0.5 text-[10px] text-[#D2B982]">
-                              {t.encyclopedia.deckSpecificBadge}:{' '}
-                              {resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId}
-                            </span>
-                          )}
+          {/* Symbolism & Collapsible Atomic Breakdown (strictly scoped to active tradition) */}
+          {(showEditorialLayers || symbolismList.length > 0) && (
+            <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
+              <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+                {t.encyclopedia.symbolism}
+              </h2>
+              {showEditorialLayers && (
+                <p className="text-sm leading-relaxed text-[#C9C5D0]">
+                  {pickLocalized(selectedCard.symbolism, locale)}
+                </p>
+              )}
+              {symbolismList.length > 0 && (
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
+                  <button
+                    type="button"
+                    data-no-swipe="true"
+                    onClick={() => setSymbolismOpen((prev) => !prev)}
+                    className="flex min-h-[42px] w-full items-center justify-between px-4 py-2 text-left text-xs font-semibold text-[#D2B982]"
+                  >
+                    <span>
+                      {t.encyclopedia.atomicSymbolismTitle} ({symbolismList.length})
+                    </span>
+                    {symbolismOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {symbolismOpen && (
+                    <div className="space-y-3 border-t border-[#77718D]/20 p-4">
+                      {symbolismList.map((sym) => (
+                        <div
+                          key={sym.id}
+                          className="space-y-1 rounded-lg border border-[#77718D]/15 bg-[#222438]/70 p-3 text-xs"
+                        >
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-[#D2B982]">{sym.category}</span>
+                            {sym.scope === 'deck_specific' && (
+                              <span className="rounded border border-[#D2B982]/35 bg-[#D2B982]/10 px-1.5 py-0.5 text-[10px] text-[#D2B982]">
+                                {t.encyclopedia.deckSpecificBadge}:{' '}
+                                {resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[#AAA5B8]">
+                            <strong className="text-[#F5F1F5]">{t.encyclopedia.visualObservation}: </strong>
+                            {resolveText(sym.visualObservation, locale).text}
+                          </p>
+                          <p className="text-[#C9C5D0]">
+                            <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
+                            {resolveText(sym.interpretation, locale).text}
+                          </p>
                         </div>
-                        <p className="text-[#AAA5B8]">
-                          <strong className="text-[#F5F1F5]">{t.encyclopedia.visualObservation}: </strong>
-                          {resolveText(sym.visualObservation, locale).text}
-                        </p>
-                        <p className="text-[#C9C5D0]">
-                          <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
-                          {resolveText(sym.interpretation, locale).text}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Collapsible Psychology Profile */}
           {psychology && (
@@ -827,98 +989,100 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
             </div>
           )}
 
-          {/* Contexts */}
-          <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-                {t.encyclopedia.contextsTitle}
-              </h2>
-              {supportsReversed && (
-                <div className="flex gap-1.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/70 p-1">
-                  <button
-                    type="button"
-                    data-no-swipe="true"
-                    onClick={() => setSphereOrientation('upright')}
-                    className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                      effectiveSphereOrientation === 'upright'
-                        ? 'bg-[#D2B982] text-[#171923]'
-                        : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
-                    }`}
-                  >
-                    {t.common.upright}
-                  </button>
-                  <button
-                    type="button"
-                    data-no-swipe="true"
-                    onClick={() => setSphereOrientation('reversed')}
-                    className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
-                      effectiveSphereOrientation === 'reversed'
-                        ? 'bg-[#B8A6A0] text-[#171923]'
-                        : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
-                    }`}
-                  >
-                    {t.common.reversed}
-                  </button>
+          {/* Contexts (only shown when active tradition has sphere interpretations) */}
+          {hasExplicitSpheres && (
+            <div className="space-y-3 border-t border-[#77718D]/20 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+                  {t.encyclopedia.contextsTitle}
+                </h2>
+                {supportsReversed && (
+                  <div className="flex gap-1.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/70 p-1">
+                    <button
+                      type="button"
+                      data-no-swipe="true"
+                      onClick={() => setSphereOrientation('upright')}
+                      className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                        effectiveSphereOrientation === 'upright'
+                          ? 'bg-[#D2B982] text-[#171923]'
+                          : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
+                      }`}
+                    >
+                      {t.common.upright}
+                    </button>
+                    <button
+                      type="button"
+                      data-no-swipe="true"
+                      onClick={() => setSphereOrientation('reversed')}
+                      className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                        effectiveSphereOrientation === 'reversed'
+                          ? 'bg-[#B8A6A0] text-[#171923]'
+                          : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
+                      }`}
+                    >
+                      {t.common.reversed}
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                  <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextLove}</p>
+                  <p className="mt-1 text-sm text-[#F5F1F5]">
+                    {useNativeEditorial
+                      ? effectiveSphereOrientation === 'upright'
+                        ? selectedCard.uprightDetails.love[locale]
+                        : selectedCard.reversedDetails.love[locale]
+                      : resolveText(activeV4Interp?.contexts.love, locale).text}
+                  </p>
                 </div>
-              )}
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextLove}</p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">
-                  {useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.love[locale]
-                      : selectedCard.reversedDetails.love[locale]
-                    : resolveText(activeV4Interp?.contexts.love ?? activeV4Interp?.meaning, locale).text}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p className="text-xs font-semibold text-[#D2B982]">
-                  {t.encyclopedia.contextCareer}
-                </p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">
-                  {useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.career[locale]
-                      : selectedCard.reversedDetails.career[locale]
-                    : resolveText(activeV4Interp?.contexts.career ?? activeV4Interp?.meaning, locale).text}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p className="text-xs font-semibold text-[#D2B982]">
-                  {t.encyclopedia.contextFinance}
-                </p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">
-                  {useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.finance[locale]
-                      : selectedCard.reversedDetails.finance[locale]
-                    : resolveText(activeV4Interp?.contexts.finance ?? activeV4Interp?.meaning, locale).text}
-                </p>
-              </div>
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                <p
-                  className={`text-xs font-semibold ${
-                    effectiveSphereOrientation === 'upright' ? 'text-[#D2B982]' : 'text-[#B8A6A0]'
-                  }`}
-                >
-                  {effectiveSphereOrientation === 'upright'
-                    ? t.encyclopedia.advice
-                    : t.encyclopedia.warning}
-                </p>
-                <p className="mt-1 text-sm text-[#F5F1F5]">
-                  {useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.advice[locale]
-                      : selectedCard.reversedDetails.warning[locale]
-                    : effectiveSphereOrientation === 'upright'
-                      ? resolveText(uprightRes.interpretation?.advice, locale).text
-                      : resolveText(reversedRes.interpretation?.warning, locale).text}
-                </p>
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                  <p className="text-xs font-semibold text-[#D2B982]">
+                    {t.encyclopedia.contextCareer}
+                  </p>
+                  <p className="mt-1 text-sm text-[#F5F1F5]">
+                    {useNativeEditorial
+                      ? effectiveSphereOrientation === 'upright'
+                        ? selectedCard.uprightDetails.career[locale]
+                        : selectedCard.reversedDetails.career[locale]
+                      : resolveText(activeV4Interp?.contexts.career, locale).text}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                  <p className="text-xs font-semibold text-[#D2B982]">
+                    {t.encyclopedia.contextFinance}
+                  </p>
+                  <p className="mt-1 text-sm text-[#F5F1F5]">
+                    {useNativeEditorial
+                      ? effectiveSphereOrientation === 'upright'
+                        ? selectedCard.uprightDetails.finance[locale]
+                        : selectedCard.reversedDetails.finance[locale]
+                      : resolveText(activeV4Interp?.contexts.finance, locale).text}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                  <p
+                    className={`text-xs font-semibold ${
+                      effectiveSphereOrientation === 'upright' ? 'text-[#D2B982]' : 'text-[#B8A6A0]'
+                    }`}
+                  >
+                    {effectiveSphereOrientation === 'upright'
+                      ? t.encyclopedia.advice
+                      : t.encyclopedia.warning}
+                  </p>
+                  <p className="mt-1 text-sm text-[#F5F1F5]">
+                    {useNativeEditorial
+                      ? effectiveSphereOrientation === 'upright'
+                        ? selectedCard.uprightDetails.advice[locale]
+                        : selectedCard.reversedDetails.warning[locale]
+                      : effectiveSphereOrientation === 'upright'
+                        ? resolveText(uprightRes?.interpretation?.advice, locale).text
+                        : resolveText(reversedRes?.interpretation?.warning, locale).text}
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
           {/* Sources & Provenance (Collapsed by default) */}
           <div className="space-y-3 border-t border-[#77718D]/20 pt-4 text-xs text-[#AAA5B8]">

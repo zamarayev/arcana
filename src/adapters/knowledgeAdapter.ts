@@ -15,6 +15,7 @@ import { resolveLocalizedV4 } from '../data/knowledge/localization';
 import { CLAIMS_BY_ID, SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
 import { SOLAR_MODEL_V4, SPREADS_V4, SPREADS_V4_BY_ID } from '../data/knowledge/spreadsV4';
 import { DECKS, DECKS_BY_ID, TRADITIONS, TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
+import type { InterpretationConfigSnapshot } from '../domain/types';
 import type {
   Bcp47Locale,
   CardIdV4,
@@ -24,6 +25,7 @@ import type {
   CourtRankV4,
   Deck,
   Interpretation,
+  InterpretationCompleteness,
   InterpretationContextKey,
   LocalizedTextV4,
   NumerologyProfile,
@@ -36,6 +38,34 @@ import type {
   Tradition,
   TraditionId,
 } from '../domain/types/knowledge';
+
+export interface ResolvedInterpretationResult {
+  card?: TarotCardV4;
+  tradition: Tradition;
+  interpretation?: Interpretation;
+  contextText?: LocalizedTextV4;
+  status: InterpretationCompleteness;
+  isPartial: boolean;
+  reversalUnsupported: boolean;
+  hasContent: boolean;
+  correspondences: Correspondence[];
+  symbolism: SymbolElement[];
+}
+
+export interface TraditionCoverageStats {
+  traditionId: TraditionId;
+  totalCards: number;
+  fullCardIds: CardIdV4[];
+  partialCardIds: CardIdV4[];
+  missingCardIds: CardIdV4[];
+  fullCount: number;
+  partialCount: number;
+  missingCount: number;
+  reversedFullCount: number;
+  reversedPartialCount: number;
+  supportsReversed: boolean;
+  isPsychologicalLens: boolean;
+}
 
 export function getCard(cardIdOrLegacy: string): TarotCardV4 | undefined {
   const v4Id = resolveCardIdToV4(cardIdOrLegacy);
@@ -63,53 +93,50 @@ export function getDeck(deckId: string): Deck | undefined {
   return DECKS_BY_ID[deckId];
 }
 
-export function getInterpretation(params: {
-  cardId: string;
-  traditionId?: TraditionId;
-  orientation?: 'upright' | 'reversed';
-  context?: InterpretationContextKey;
-}): {
-  card?: TarotCardV4;
-  tradition: Tradition;
-  interpretation?: Interpretation;
-  contextText?: LocalizedTextV4;
-  reversalUnsupported: boolean;
-} {
-  const traditionId = params.traditionId ?? 'arcana_editorial';
-  const tradition = TRADITIONS_BY_ID[traditionId] ?? TRADITIONS_BY_ID.arcana_editorial;
-  const card = getCard(params.cardId);
-
-  if (!card) {
-    return { tradition, reversalUnsupported: false };
-  }
-
-  const orientation = params.orientation ?? 'upright';
-  const res = getInterpretationV4(card.id, tradition.id, orientation);
-  const contextKey = params.context ?? 'general';
-  const contextText = res.interpretation?.contexts[contextKey];
-
-  return {
-    card,
-    tradition,
-    interpretation: res.interpretation,
-    contextText,
-    reversalUnsupported: res.reversalUnsupported,
-  };
-}
-
-export function getSymbolism(cardIdOrLegacy: string, deckId?: string): SymbolElement[] {
+export function getSymbolism(
+  cardIdOrLegacy: string,
+  deckId?: string,
+  options?: { includeGeneral?: boolean; traditionId?: TraditionId }
+): SymbolElement[] {
   const v4Id = resolveCardIdToV4(cardIdOrLegacy);
   if (!v4Id) return [];
+
+  const includeGeneral =
+    options?.includeGeneral ??
+    (!options?.traditionId || options.traditionId === 'arcana_editorial');
+
   return SYMBOL_ELEMENTS.filter((sym) => {
     if (sym.cardId !== v4Id) return false;
-    if (deckId && sym.scope === 'deck_specific') {
-      return sym.deckId === deckId;
+
+    if (sym.scope === 'deck_specific') {
+      if (deckId && sym.deckId !== deckId) return false;
+      if (options?.traditionId && sym.traditionId && sym.traditionId !== options.traditionId) {
+        return false;
+      }
+      return true;
     }
-    return true;
+
+    if (sym.scope === 'tradition_general') {
+      if (options?.traditionId) return sym.traditionId === options.traditionId;
+      return true;
+    }
+
+    // editorial_general
+    return includeGeneral;
   });
 }
 
-export function getPsychologyProfile(cardIdOrLegacy: string): PsychologyProfile | undefined {
+export function getPsychologyProfile(
+  cardIdOrLegacy: string,
+  traditionId?: TraditionId
+): PsychologyProfile | undefined {
+  if (
+    traditionId &&
+    traditionId !== 'arcana_editorial' &&
+    traditionId !== 'jungian_lens'
+  ) {
+    return undefined;
+  }
   const v4Id = resolveCardIdToV4(cardIdOrLegacy);
   if (!v4Id) return undefined;
   return PSYCHOLOGY_PROFILES.find((p) => p.cardId === v4Id);
@@ -124,10 +151,183 @@ export function getCorrespondences(
   return CORRESPONDENCES.filter((corr) => {
     if (corr.cardId !== v4Id) return false;
     if (traditionId) {
-      return corr.traditionId === traditionId || corr.traditionId === 'arcana_editorial';
+      return corr.traditionId === traditionId;
     }
     return true;
   });
+}
+
+export function getInterpretation(params: {
+  cardId: string;
+  traditionId?: TraditionId;
+  orientation?: 'upright' | 'reversed';
+  context?: InterpretationContextKey;
+}): ResolvedInterpretationResult {
+  const traditionId = params.traditionId ?? 'arcana_editorial';
+  const tradition = TRADITIONS_BY_ID[traditionId] ?? TRADITIONS_BY_ID.arcana_editorial;
+  const card = getCard(params.cardId);
+
+  if (!card) {
+    return {
+      tradition,
+      status: 'missing',
+      isPartial: false,
+      reversalUnsupported: false,
+      hasContent: false,
+      correspondences: [],
+      symbolism: [],
+    };
+  }
+
+  const orientation = params.orientation ?? 'upright';
+  const res = getInterpretationV4(card.id, tradition.id, orientation);
+
+  if (res.reversalUnsupported) {
+    return {
+      card,
+      tradition,
+      interpretation: undefined,
+      contextText: undefined,
+      status: 'unsupported_reversal',
+      isPartial: false,
+      reversalUnsupported: true,
+      hasContent: false,
+      correspondences: [],
+      symbolism: [],
+    };
+  }
+
+  const correspondences = getCorrespondences(card.id, tradition.id);
+  const symbolism = getSymbolism(card.id, undefined, {
+    traditionId: tradition.id,
+    includeGeneral: tradition.id === 'arcana_editorial',
+  });
+
+  const contextKey = params.context ?? 'general';
+  const contextText = res.interpretation?.contexts[contextKey];
+
+  if (res.interpretation) {
+    const status: InterpretationCompleteness =
+      tradition.id === 'jungian_lens' ? 'partial' : 'full';
+    return {
+      card,
+      tradition,
+      interpretation: res.interpretation,
+      contextText,
+      status,
+      isPartial: status === 'partial',
+      reversalUnsupported: false,
+      hasContent: true,
+      correspondences,
+      symbolism,
+    };
+  }
+
+  const hasUprightAuxData =
+    orientation === 'upright' && (correspondences.length > 0 || symbolism.length > 0);
+
+  const status: InterpretationCompleteness = hasUprightAuxData ? 'partial' : 'missing';
+
+  return {
+    card,
+    tradition,
+    interpretation: undefined,
+    contextText: undefined,
+    status,
+    isPartial: status === 'partial',
+    reversalUnsupported: false,
+    hasContent: status === 'partial',
+    correspondences: orientation === 'upright' ? correspondences : [],
+    symbolism: orientation === 'upright' ? symbolism : [],
+  };
+}
+
+export function getInterpretationBundle(params: {
+  cardId: string;
+  config: InterpretationConfigSnapshot;
+  orientation?: 'upright' | 'reversed';
+  context?: InterpretationContextKey;
+}): {
+  mode: InterpretationConfigSnapshot['interpretationDisplayMode'];
+  primary: ResolvedInterpretationResult;
+  additionals: ResolvedInterpretationResult[];
+  standalone?: ResolvedInterpretationResult;
+} {
+  const orientation = params.orientation ?? 'upright';
+  const primary = getInterpretation({
+    cardId: params.cardId,
+    traditionId: params.config.baseInterpretationSystem,
+    orientation,
+    context: params.context,
+  });
+  const additionals = params.config.enabledAdditionalTraditions.map((tradId) =>
+    getInterpretation({
+      cardId: params.cardId,
+      traditionId: tradId,
+      orientation,
+      context: params.context,
+    })
+  );
+  const standalone = params.config.standaloneTraditionId
+    ? getInterpretation({
+        cardId: params.cardId,
+        traditionId: params.config.standaloneTraditionId,
+        orientation,
+        context: params.context,
+      })
+    : undefined;
+
+  return {
+    mode: params.config.interpretationDisplayMode,
+    primary,
+    additionals,
+    standalone,
+  };
+}
+
+export function getTraditionCoverage(traditionId: TraditionId): TraditionCoverageStats {
+  const tradition = TRADITIONS_BY_ID[traditionId] ?? TRADITIONS_BY_ID.arcana_editorial;
+  const fullCardIds: CardIdV4[] = [];
+  const partialCardIds: CardIdV4[] = [];
+  const missingCardIds: CardIdV4[] = [];
+  let reversedFullCount = 0;
+  let reversedPartialCount = 0;
+
+  for (const card of CARDS_V4) {
+    const up = getInterpretation({
+      cardId: card.id,
+      traditionId: tradition.id,
+      orientation: 'upright',
+    });
+    if (up.status === 'full') fullCardIds.push(card.id);
+    else if (up.status === 'partial') partialCardIds.push(card.id);
+    else missingCardIds.push(card.id);
+
+    if (tradition.supportsReversed) {
+      const rev = getInterpretation({
+        cardId: card.id,
+        traditionId: tradition.id,
+        orientation: 'reversed',
+      });
+      if (rev.status === 'full') reversedFullCount += 1;
+      else if (rev.status === 'partial') reversedPartialCount += 1;
+    }
+  }
+
+  return {
+    traditionId: tradition.id,
+    totalCards: CARDS_V4.length,
+    fullCardIds,
+    partialCardIds,
+    missingCardIds,
+    fullCount: fullCardIds.length,
+    partialCount: partialCardIds.length,
+    missingCount: missingCardIds.length,
+    reversedFullCount,
+    reversedPartialCount,
+    supportsReversed: tradition.supportsReversed,
+    isPsychologicalLens: tradition.isPsychologicalLens,
+  };
 }
 
 export function getNumerologyProfilesForCard(cardIdOrLegacy: string): NumerologyProfile[] {

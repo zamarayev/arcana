@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, type MainTab } from './components/Navigation';
 import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from './domain/swipe';
-import type { ReadingRecord, UserSettings } from './domain/types';
+import type { InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './domain/types';
 import type { TraditionId } from './domain/types/knowledge';
 import {
   DEFAULT_SETTINGS,
+  extractInterpretationConfig,
   loadReadings,
   loadSettings,
   loadSyncQueueCount,
@@ -91,6 +92,26 @@ export function App() {
     setSettings(next);
     await saveSettings(next);
   }, []);
+
+  const interpretationConfig = useMemo(
+    () => extractInterpretationConfig(settings),
+    [settings]
+  );
+
+  const handleUpdateInterpretationConfig = useCallback(
+    async (nextConfig: InterpretationConfigSnapshot) => {
+      const nextSettings: UserSettings = {
+        ...settings,
+        baseInterpretationSystem: nextConfig.baseInterpretationSystem,
+        enabledAdditionalTraditions: nextConfig.enabledAdditionalTraditions,
+        interpretationDisplayMode: nextConfig.interpretationDisplayMode,
+        standaloneTraditionId: nextConfig.standaloneTraditionId,
+        preferredTradition: nextConfig.baseInterpretationSystem,
+      };
+      await handleUpdateSettings(nextSettings);
+    },
+    [settings, handleUpdateSettings]
+  );
 
   const handlePersistSoundEnabled = useCallback((enabled: boolean) => {
     setSettings((prev) => {
@@ -360,7 +381,7 @@ export function App() {
   };
 
   const todayLocalDate = getLocalIsoDate();
-  const preferredTradition = (settings.preferredTradition ?? 'arcana_editorial') as TraditionId;
+  const preferredTradition = settings.baseInterpretationSystem as TraditionId;
 
   const todayDailyReadings = useMemo(
     () =>
@@ -432,6 +453,7 @@ export function App() {
                 locale={settings.locale}
                 allowReversed={settings.allowReversedCards}
                 preferredTradition={preferredTradition}
+                interpretationConfig={interpretationConfig}
                 localDate={todayLocalDate}
                 todayReadings={todayDailyReadings}
                 syncEnabled={settings.syncEnabled}
@@ -443,6 +465,7 @@ export function App() {
                 locale={settings.locale}
                 settings={settings}
                 preferredTradition={preferredTradition}
+                interpretationConfig={interpretationConfig}
                 onUpdateSettings={handleUpdateSettings}
                 onSaveReading={handleSaveReading}
                 onBack={closeSubRoute}
@@ -451,6 +474,8 @@ export function App() {
               <EncyclopediaView
                 locale={settings.locale}
                 preferredTradition={preferredTradition}
+                interpretationConfig={interpretationConfig}
+                onUpdateInterpretationConfig={handleUpdateInterpretationConfig}
                 onBack={closeSubRoute}
               />
             ) : activeTab === 'home' ? (
@@ -474,6 +499,7 @@ export function App() {
                 locale={settings.locale}
                 allowReversed={settings.allowReversedCards}
                 preferredTradition={preferredTradition}
+                interpretationConfig={interpretationConfig}
                 syncEnabled={settings.syncEnabled}
                 onSaveReading={handleSaveReading}
                 onOpenEncyclopedia={() => openSubRoute('encyclopedia')}

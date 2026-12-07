@@ -2,10 +2,15 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Search, Sun } from 'lucide-react';
 import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
 import { SPREAD_CATALOG, SPREAD_CATEGORIES } from '../data/spreads';
-import { getCardInterpretation, shuffleCards, type ShuffledDrawItem } from '../domain/deck';
+import {
+  buildCardInterpretationSnapshots,
+  shuffleCards,
+  type ShuffledDrawItem,
+} from '../domain/deck';
 import { synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
+  InterpretationConfigSnapshot,
   Locale,
   ReadingRecord,
   Spread,
@@ -16,6 +21,7 @@ import type {
 import { getSpread, resolveText } from '../adapters/knowledgeAdapter';
 import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 
@@ -23,6 +29,7 @@ interface SpreadsViewProps {
   locale: Locale;
   allowReversed: boolean;
   preferredTradition?: TraditionId;
+  interpretationConfig?: InterpretationConfigSnapshot;
   syncEnabled: boolean;
   onSaveReading: (reading: ReadingRecord) => Promise<void>;
   onOpenEncyclopedia: () => void;
@@ -36,6 +43,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   locale,
   allowReversed,
   preferredTradition = 'arcana_editorial',
+  interpretationConfig,
   syncEnabled,
   onSaveReading,
   onOpenEncyclopedia,
@@ -43,6 +51,15 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   onOpenHistory,
 }) => {
   const t = UI_COPY[locale];
+  const effectiveConfig: InterpretationConfigSnapshot = useMemo(
+    () =>
+      interpretationConfig ?? {
+        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+        enabledAdditionalTraditions: [],
+        interpretationDisplayMode: 'primary',
+      },
+    [interpretationConfig, preferredTradition]
+  );
 
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'all' | SpreadCategorySlug>('all');
@@ -148,6 +165,11 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           ? contextSlug
           : 'general';
 
+    const activeTraditionForReading: TraditionId =
+      effectiveConfig.interpretationDisplayMode === 'additional_only'
+        ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
+        : effectiveConfig.baseInterpretationSystem;
+
     const record: ReadingRecord = {
       id: crypto.randomUUID(),
       kind: 'spread',
@@ -155,15 +177,19 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       spreadVersion: activeSpread.version,
       spreadName: activeSpread.name,
       selectedPeriod: chosenPeriod,
-      traditionId: preferredTradition,
+      traditionId: activeTraditionForReading,
+      interpretationConfig: effectiveConfig,
       question: question.trim() || undefined,
       cards: finalCards,
-      synthesisSnapshot: synthesizeReading(finalCards, {
-        traditionId: preferredTradition,
-        contextKey: mappedContext,
-        spreadName: activeSpread.name,
-        question: question.trim() || undefined,
-      }),
+      synthesisSnapshot:
+        effectiveConfig.interpretationDisplayMode === 'additional_only'
+          ? undefined
+          : synthesizeReading(finalCards, {
+              traditionId: effectiveConfig.baseInterpretationSystem,
+              contextKey: mappedContext,
+              spreadName: activeSpread.name,
+              question: question.trim() || undefined,
+            }),
       note: '',
       tags: [...activeSpread.categorySlugs],
       isFavorite: false,
@@ -189,6 +215,14 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     const picked = deckPool[nextIdx];
     if (!picked) return;
 
+    const snapshots = buildCardInterpretationSnapshots(
+      picked.card,
+      picked.orientation,
+      effectiveConfig,
+      position.key,
+      activeSpread.categorySlugs
+    );
+
     const entry: DrawnCardRecord = {
       positionId: position.id,
       positionKey: position.key,
@@ -198,13 +232,9 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       cardName: picked.card.name,
       orientation: picked.orientation,
       revealOrder: nextIdx + 1,
-      interpretationSnapshot: getCardInterpretation(
-        picked.card,
-        picked.orientation,
-        position.key,
-        activeSpread.categorySlugs,
-        preferredTradition
-      ),
+      interpretationSnapshot: snapshots.interpretationSnapshot,
+      interpretationSnapshots: snapshots.interpretationSnapshots,
+      interpretationStatuses: snapshots.interpretationStatuses,
     };
 
     const nextDrawn = [...drawnCards, entry];
@@ -222,6 +252,13 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       const position = activeSpread.positions[idx];
       const picked = deckPool[idx];
       if (!picked) break;
+      const snapshots = buildCardInterpretationSnapshots(
+        picked.card,
+        picked.orientation,
+        effectiveConfig,
+        position.key,
+        activeSpread.categorySlugs
+      );
       nextDrawn.push({
         positionId: position.id,
         positionKey: position.key,
@@ -231,13 +268,9 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         cardName: picked.card.name,
         orientation: picked.orientation,
         revealOrder: idx + 1,
-        interpretationSnapshot: getCardInterpretation(
-          picked.card,
-          picked.orientation,
-          position.key,
-          activeSpread.categorySlugs,
-          preferredTradition
-        ),
+        interpretationSnapshot: snapshots.interpretationSnapshot,
+        interpretationSnapshots: snapshots.interpretationSnapshots,
+        interpretationStatuses: snapshots.interpretationStatuses,
       });
     }
     setDrawnCards(nextDrawn);
@@ -592,9 +625,15 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                       {pickLocalized(card.name, locale)}
                     </h2>
                     <p className="text-xs text-[#AAA5B8]">{pickLocalized(item.positionDescription, locale)}</p>
-                    <p className="text-sm leading-relaxed text-[#F5F1F5]">
-                      {pickLocalized(item.interpretationSnapshot, locale)}
-                    </p>
+                    <CardInterpretationBlocks
+                      locale={locale}
+                      config={savedReading.interpretationConfig ?? effectiveConfig}
+                      orientation={item.orientation}
+                      card={card}
+                      cardId={item.cardId}
+                      savedRecord={item}
+                      isHistoricalSnapshot={Boolean(item.interpretationSnapshots)}
+                    />
                   </div>
                 </div>
               );
@@ -604,6 +643,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           <ReadingSynthesisPanel
             cards={savedReading.cards}
             synthesis={savedReading.synthesisSnapshot}
+            interpretationConfig={savedReading.interpretationConfig ?? effectiveConfig}
             locale={locale}
           />
 

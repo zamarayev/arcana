@@ -1,3 +1,10 @@
+import type {
+  AdditionalTraditionId,
+  BaseInterpretationSystem,
+  InterpretationCompleteness,
+  InterpretationDisplayMode,
+} from './types/knowledge';
+
 export type Locale = 'ru' | 'uk' | 'en';
 
 export type LocalizedText = {
@@ -234,6 +241,13 @@ export type ReadingKind = 'spread' | 'daily' | 'solar';
 
 export type SyncStatus = 'local-only' | 'pending' | 'synced' | 'error';
 
+export interface InterpretationConfigSnapshot {
+  baseInterpretationSystem: BaseInterpretationSystem;
+  enabledAdditionalTraditions: AdditionalTraditionId[];
+  interpretationDisplayMode: InterpretationDisplayMode;
+  standaloneTraditionId?: AdditionalTraditionId;
+}
+
 export interface DrawnCardRecord {
   positionId: string;
   positionKey: string;
@@ -244,6 +258,8 @@ export interface DrawnCardRecord {
   orientation: CardOrientation;
   revealOrder: number;
   interpretationSnapshot: LocalizedText;
+  interpretationSnapshots?: Record<string, LocalizedText>;
+  interpretationStatuses?: Record<string, InterpretationCompleteness>;
   dateRangeLabel?: string; // Used for Solar personal months
 }
 
@@ -257,6 +273,7 @@ export interface ReadingRecord {
   dailyCategory?: DailyCategorySlug;
   localDate?: string;
   traditionId?: string;
+  interpretationConfig?: InterpretationConfigSnapshot;
   question?: string;
   cards: DrawnCardRecord[];
   synthesisSnapshot?: ReadingSynthesis;
@@ -290,6 +307,10 @@ export interface UserSettings {
   birthDay?: number;
   feb29Policy: Feb29Policy;
   allowReversedCards: boolean;
+  baseInterpretationSystem: BaseInterpretationSystem;
+  enabledAdditionalTraditions: AdditionalTraditionId[];
+  interpretationDisplayMode: InterpretationDisplayMode;
+  standaloneTraditionId?: AdditionalTraditionId;
   preferredTradition?: string;
   soundEnabled?: boolean;
   syncEnabled: boolean;
