@@ -113,14 +113,14 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(switched.baseInterpretationSystem).toBe('rws');
     expect(switched.enabledAdditionalTraditions).toEqual([]);
 
-    const missingRws = getInterpretation({
+    // In v4.1 RWS covers High Priestess with Waite (1910) text distinct from ARCANA editorial prose
+    const rwsPriestess = getInterpretation({
       cardId: 'major_02_high_priestess',
       traditionId: 'rws',
       orientation: 'upright',
     });
-    expect(missingRws.status).toBe('missing');
-    expect(missingRws.interpretation).toBeUndefined();
-    expect(missingRws.hasContent).toBe(false);
+    expect(rwsPriestess.status).toBe('full');
+    expect(rwsPriestess.hasContent).toBe(true);
 
     const highPriestess = CARDS_BY_ID['major-02-high-priestess'];
     const arcanaEntry = getCardInterpretationEntry(
@@ -137,9 +137,30 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       undefined,
       'rws'
     );
-    expect(rwsEntry.status).toBe('missing');
+    expect(rwsEntry.status).toBe('full');
     expect(rwsEntry.text.ru).not.toContain(highPriestess.uprightDetails.general.ru);
     expect(rwsEntry.text.ru).not.toBe(arcanaEntry.text.ru);
+
+    // Unverified historical gaps (e.g. Etteilla Creation slots, Marseille Minors) stay missing with zero ARCANA fallback
+    const missingEtteilla = getInterpretation({
+      cardId: 'major_02_high_priestess',
+      traditionId: 'etteilla',
+      orientation: 'upright',
+    });
+    expect(missingEtteilla.status).toBe('missing');
+    expect(missingEtteilla.interpretation).toBeUndefined();
+    expect(missingEtteilla.hasContent).toBe(false);
+
+    const etteillaEntry = getCardInterpretationEntry(
+      highPriestess,
+      'upright',
+      undefined,
+      undefined,
+      'etteilla'
+    );
+    expect(etteillaEntry.status).toBe('missing');
+    expect(etteillaEntry.text.ru).not.toContain(highPriestess.uprightDetails.general.ru);
+    expect(etteillaEntry.text.ru).not.toBe(arcanaEntry.text.ru);
   });
 
   it('3. Enabling an additional tradition checkbox keeps baseInterpretationSystem untouched', () => {
@@ -270,16 +291,38 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(returned.standaloneTraditionId).toBe('thoth');
   });
 
-  it('9. Missing cards in etteilla, marseille, and rws report status="missing" with zero ARCANA fallback', () => {
-    for (const traditionId of ['etteilla', 'marseille', 'rws'] as const) {
+  it('9. Uncovered slots in etteilla, marseille, and french_occult report status="missing" with zero ARCANA fallback', () => {
+    // Creation slot major_05_hierophant in Etteilla remains honestly missing
+    const etteillaMajor5 = getInterpretation({
+      cardId: 'major_05_hierophant',
+      traditionId: 'etteilla',
+      orientation: 'upright',
+    });
+    expect(etteillaMajor5.status).toBe('missing');
+    expect(etteillaMajor5.interpretation).toBeUndefined();
+    expect(etteillaMajor5.hasContent).toBe(false);
+
+    // Minor Arcana in Marseille, Etteilla, and French Occult remain honestly missing
+    for (const traditionId of ['etteilla', 'marseille', 'french_occult'] as const) {
       const res = getInterpretation({
-        cardId: 'major_05_hierophant',
+        cardId: 'minor_wands_05_five',
         traditionId,
         orientation: 'upright',
       });
       expect(res.status).toBe('missing');
       expect(res.interpretation).toBeUndefined();
       expect(res.hasContent).toBe(false);
+    }
+
+    // Covered Major Arcana in RWS & Marseille return full Waite/Marseille content
+    for (const traditionId of ['rws', 'marseille'] as const) {
+      const covered = getInterpretation({
+        cardId: 'major_05_hierophant',
+        traditionId,
+        orientation: 'upright',
+      });
+      expect(covered.status).toBe('full');
+      expect(covered.hasContent).toBe(true);
     }
   });
 
@@ -407,18 +450,33 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     const highPriestess = CARDS_BY_ID['major-02-high-priestess'];
     const comparisonSnap = buildCardInterpretationSnapshots(highPriestess, 'upright', {
       baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['marseille', 'jungian_lens'],
+      enabledAdditionalTraditions: ['marseille', 'jungian_lens', 'etteilla'],
       interpretationDisplayMode: 'comparison',
     });
 
-    expect(comparisonSnap.interpretationStatuses.rws).toBe('missing');
-    expect(comparisonSnap.interpretationStatuses.marseille).toBe('missing');
+    expect(comparisonSnap.interpretationStatuses.rws).toBe('full');
+    expect(comparisonSnap.interpretationStatuses.marseille).toBe('full');
     expect(comparisonSnap.interpretationStatuses.jungian_lens).toBe('partial');
+    expect(comparisonSnap.interpretationStatuses.etteilla).toBe('missing');
     expect(comparisonSnap.interpretationSnapshots.rws.ru).not.toContain(
+      highPriestess.uprightDetails.general.ru
+    );
+    expect(comparisonSnap.interpretationSnapshots.etteilla.ru).not.toContain(
       highPriestess.uprightDetails.general.ru
     );
     expect(comparisonSnap.interpretationSnapshot.ru).toBe(
       comparisonSnap.interpretationSnapshots.rws.ru
+    );
+
+    const wands5 = CARDS_BY_ID['wands-05-five'];
+    const marseilleMinorSnap = buildCardInterpretationSnapshots(wands5, 'upright', {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'comparison',
+    });
+    expect(marseilleMinorSnap.interpretationStatuses.marseille).toBe('missing');
+    expect(marseilleMinorSnap.interpretationSnapshots.marseille.ru).not.toContain(
+      wands5.uprightDetails.general.ru
     );
 
     const magician = CARDS_BY_ID['major-01-magician'];
@@ -595,13 +653,13 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       { full: number; partial: number; missing: number; revFull: number; revPartial: number }
     > = {
       arcana_editorial: { full: 78, partial: 0, missing: 0, revFull: 78, revPartial: 0 },
-      rws: { full: 3, partial: 0, missing: 75, revFull: 0, revPartial: 0 },
-      golden_dawn: { full: 1, partial: 61, missing: 16, revFull: 0, revPartial: 0 },
-      marseille: { full: 2, partial: 0, missing: 76, revFull: 0, revPartial: 0 },
-      thoth: { full: 2, partial: 2, missing: 74, revFull: 0, revPartial: 0 },
-      etteilla: { full: 1, partial: 0, missing: 77, revFull: 0, revPartial: 0 },
-      french_occult: { full: 1, partial: 0, missing: 77, revFull: 0, revPartial: 0 },
-      jungian_lens: { full: 0, partial: 22, missing: 56, revFull: 0, revPartial: 22 },
+      rws: { full: 78, partial: 0, missing: 0, revFull: 78, revPartial: 0 },
+      golden_dawn: { full: 78, partial: 0, missing: 0, revFull: 0, revPartial: 0 },
+      marseille: { full: 22, partial: 0, missing: 56, revFull: 0, revPartial: 0 },
+      thoth: { full: 78, partial: 0, missing: 0, revFull: 0, revPartial: 0 },
+      etteilla: { full: 16, partial: 0, missing: 62, revFull: 16, revPartial: 0 },
+      french_occult: { full: 22, partial: 0, missing: 56, revFull: 0, revPartial: 0 },
+      jungian_lens: { full: 0, partial: 78, missing: 0, revFull: 0, revPartial: 78 },
     };
 
     for (const [tradId, counts] of Object.entries(expected) as Array<
@@ -616,11 +674,10 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       expect(cov.reversedPartialCount).toBe(counts.revPartial);
     }
 
-    // With explicit RWS deckId, Magician deck-specific symbolism counts as 1 partial
     const rwsWithDeck = getTraditionCoverage('rws', 'deck_arcana_rws');
-    expect(rwsWithDeck.fullCount).toBe(3);
-    expect(rwsWithDeck.partialCount).toBe(1);
-    expect(rwsWithDeck.missingCount).toBe(74);
+    expect(rwsWithDeck.fullCount).toBe(78);
+    expect(rwsWithDeck.partialCount).toBe(0);
+    expect(rwsWithDeck.missingCount).toBe(0);
   });
 
   it('21. Task 1 — Prevents deck_specific symbolism leakage when deckId is omitted or mismatched', () => {
@@ -634,8 +691,8 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       orientation: 'upright',
     });
     expect(rwsNoDeckInterp.symbolism).toEqual([]);
-    expect(rwsNoDeckInterp.status).toBe('missing');
-    expect(rwsNoDeckInterp.hasContent).toBe(false);
+    expect(rwsNoDeckInterp.status).toBe('full');
+    expect(rwsNoDeckInterp.hasContent).toBe(true);
 
     const rwsWithMatchingDeck = getInterpretation({
       cardId: 'major_01_magician',
@@ -644,7 +701,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       deckId: 'deck_arcana_rws',
     });
     expect(rwsWithMatchingDeck.symbolism.some((s) => s.deckId === 'deck_arcana_rws')).toBe(true);
-    expect(rwsWithMatchingDeck.status).toBe('partial');
+    expect(rwsWithMatchingDeck.status).toBe('full');
 
     const otherDeck = getSymbolism('major_01_magician', 'deck_marseille_conver');
     expect(otherDeck.some((s) => s.deckId === 'deck_arcana_rws')).toBe(false);
@@ -1381,6 +1438,39 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       standaloneTraditionId: 'thoth',
     });
   });
+
+  it('14. Opened card detail header exposes compact Settings gear button in RU/UK/EN and preserves backToCardCta', () => {
+    const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['golden_dawn', 'thoth'],
+      interpretationDisplayMode: 'comparison',
+    });
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      expect(UI_COPY[loc].encyclopedia.backToCardCta.length).toBeGreaterThan(3);
+
+      const cardDetailHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(EncyclopediaView, {
+            locale: loc,
+            onBack: () => {},
+            initialCardId: 'major-02-high-priestess',
+          })
+        )
+      );
+
+      expect(cardDetailHtml).toContain(`aria-label="${UI_COPY[loc].encyclopedia.settingsButtonLabel}"`);
+      expect(cardDetailHtml).toContain(`title="${UI_COPY[loc].encyclopedia.settingsButtonLabel}"`);
+      expect(cardDetailHtml).toContain(UI_COPY[loc].encyclopedia.title);
+      expect(cardDetailHtml).toContain(UI_COPY[loc].encyclopedia.sourcesAndClaimsBtn);
+    }
+
+    consoleErrorSpy.mockRestore();
+  });
 });
+
 
 

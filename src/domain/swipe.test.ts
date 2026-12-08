@@ -52,21 +52,19 @@ describe('Horizontal tab swipe helpers', () => {
     ).toBeNull();
   });
 
-  it('ignores interactive targets, text inside buttons, open modals, and horizontal scroll containers', () => {
+  it('allows swipes starting on cards, buttons, links, and checkboxes while ignoring text inputs, open modals, and horizontal scroll containers', () => {
     class MockNode {
       parentElement: MockHTMLElement | null = null;
     }
     class MockElement extends MockNode {
-      private selectorHits = new Set<string>();
-      constructor(private opts: { interactive?: boolean } = {}) {
+      constructor(private opts: { excludedControl?: boolean } = {}) {
         super();
-        if (opts.interactive) this.selectorHits.add('interactive');
       }
       closest(selector: string) {
-        if (this.opts.interactive && selector.includes('button')) return this;
+        if (this.opts.excludedControl && selector.includes('textarea')) return this;
         let p = this.parentElement;
         while (p) {
-          if (p.opts.interactive && selector.includes('button')) return p;
+          if (p.opts.excludedControl && selector.includes('textarea')) return p;
           p = p.parentElement;
         }
         return null;
@@ -77,7 +75,7 @@ describe('Horizontal tab swipe helpers', () => {
       clientWidth = 100;
       overflowX = 'visible';
       constructor(
-        opts: { interactive?: boolean; scrollWidth?: number; clientWidth?: number; overflowX?: string } = {}
+        opts: { excludedControl?: boolean; scrollWidth?: number; clientWidth?: number; overflowX?: string } = {}
       ) {
         super(opts);
         this.scrollWidth = opts.scrollWidth ?? 100;
@@ -98,17 +96,20 @@ describe('Horizontal tab swipe helpers', () => {
     });
 
     const boundary = new MockHTMLElement();
-    const plainCard = new MockHTMLElement();
-    plainCard.parentElement = boundary;
-    expect(shouldIgnoreSwipeTarget(plainCard as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(false);
 
-    const buttonEl = new MockHTMLElement({ interactive: true });
-    buttonEl.parentElement = boundary;
-    expect(shouldIgnoreSwipeTarget(buttonEl as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(true);
+    // Card tiles, buttons, links, and checkbox/radio rows must NOT block swipes
+    const clickableCardButton = new MockHTMLElement({ excludedControl: false });
+    clickableCardButton.parentElement = boundary;
+    expect(shouldIgnoreSwipeTarget(clickableCardButton as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(false);
 
     const textInsideButton = new MockNode();
-    textInsideButton.parentElement = buttonEl;
-    expect(shouldIgnoreSwipeTarget(textInsideButton as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(true);
+    textInsideButton.parentElement = clickableCardButton;
+    expect(shouldIgnoreSwipeTarget(textInsideButton as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(false);
+
+    // Search/text inputs, textareas, selects, and [data-no-swipe] still block swipes
+    const textInputEl = new MockHTMLElement({ excludedControl: true });
+    textInputEl.parentElement = boundary;
+    expect(shouldIgnoreSwipeTarget(textInputEl as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(true);
 
     const hScroller = new MockHTMLElement({ scrollWidth: 400, clientWidth: 200, overflowX: 'auto' });
     hScroller.parentElement = boundary;
@@ -117,6 +118,6 @@ describe('Horizontal tab swipe helpers', () => {
     expect(shouldIgnoreSwipeTarget(childInScroller as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(true);
 
     modalOpen = true;
-    expect(shouldIgnoreSwipeTarget(plainCard as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(true);
+    expect(shouldIgnoreSwipeTarget(clickableCardButton as unknown as EventTarget, boundary as unknown as HTMLElement)).toBe(true);
   });
 });

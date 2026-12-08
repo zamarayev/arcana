@@ -14,6 +14,7 @@ import {
   MAJOR_ESOTERIC_BY_JSON_ID,
 } from './expansionModule';
 import { makeLocalizedV4 } from './localization';
+import { buildSupplementInterpretations } from './supplementV41';
 import { TRADITIONS_BY_ID } from './traditionsAndDecks';
 
 interface RawLibraryCardFull {
@@ -543,7 +544,7 @@ const CURATED_ONLY_TRADITIONS: Array<Exclude<TraditionId, 'arcana_editorial' | '
   'french_occult',
 ];
 
-export const INTERPRETATIONS_V4: Interpretation[] = CARDS_V4.flatMap((card) => {
+export const BASE_INTERPRETATIONS_V4: Interpretation[] = CARDS_V4.flatMap((card) => {
   const list: Interpretation[] = [...buildEditorialInterpretations(card)];
   for (const traditionId of CURATED_ONLY_TRADITIONS) {
     const curated = buildCuratedTraditionUpright(card, traditionId);
@@ -554,6 +555,15 @@ export const INTERPRETATIONS_V4: Interpretation[] = CARDS_V4.flatMap((card) => {
   list.push(...buildJungianMajorInterpretations(card));
   return list;
 });
+
+const existingBaseKeys = new Set(
+  BASE_INTERPRETATIONS_V4.map((entry) => `${entry.cardId}::${entry.traditionId}::${entry.orientation}`)
+);
+
+export const INTERPRETATIONS_V4: Interpretation[] = [
+  ...BASE_INTERPRETATIONS_V4,
+  ...buildSupplementInterpretations(existingBaseKeys),
+];
 
 const INTERPRETATION_LOOKUP: Record<string, Interpretation> = Object.fromEntries(
   INTERPRETATIONS_V4.map((entry) => [`${entry.cardId}::${entry.traditionId}::${entry.orientation}`, entry])

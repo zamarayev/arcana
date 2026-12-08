@@ -255,6 +255,39 @@ for (const card of CARDS_V4) {
           });
         }
       }
+    } else {
+      // Court Cards (Page/Princess=Earth, Knight/Prince=Air, Queen=Water, King/Knight=Fire of suit)
+      const gdCourtElemMap: Record<
+        string,
+        { elem: 'fire' | 'water' | 'air' | 'earth'; gdRank: string; subRu: string; subUk: string; subEn: string }
+      > = {
+        king: { elem: 'fire', gdRank: 'Knight', subRu: 'Огонь', subUk: 'Вогонь', subEn: 'Fire' },
+        queen: { elem: 'water', gdRank: 'Queen', subRu: 'Вода', subUk: 'Вода', subEn: 'Water' },
+        knight: { elem: 'air', gdRank: 'Prince', subRu: 'Воздух', subUk: 'Повітря', subEn: 'Air' },
+        page: { elem: 'earth', gdRank: 'Princess', subRu: 'Земля', subUk: 'Земля', subEn: 'Earth' },
+      };
+      const suitRuMap = { wands: 'Огня', cups: 'Воды', swords: 'Воздуха', pentacles: 'Земли' };
+      const suitUkMap = { wands: 'Вогню', cups: 'Води', swords: 'Повітря', pentacles: 'Землі' };
+      const suitEnMap = { wands: 'Fire', cups: 'Water', swords: 'Air', pentacles: 'Earth' };
+      const gdInfo = gdCourtElemMap[card.rank];
+      if (gdInfo) {
+        CORRESPONDENCES.push({
+          id: `corr-gd-court-elem-${card.id}`,
+          cardId: card.id,
+          traditionId: 'golden_dawn',
+          kind: 'elemental',
+          element: gdInfo.elem,
+          notes: makeLocalizedV4(
+            {
+              ru: `Book T (Golden Dawn): ранг ${gdInfo.gdRank} — ${gdInfo.subRu} стихии ${suitRuMap[card.suit]}.`,
+              uk: `Book T (Golden Dawn): ранг ${gdInfo.gdRank} — ${gdInfo.subUk} стихії ${suitUkMap[card.suit]}.`,
+              en: `Book T (Golden Dawn): ${gdInfo.gdRank} rank — ${gdInfo.subEn} of ${suitEnMap[card.suit]}.`,
+            },
+            { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
+          ),
+          claimRefs: ['claim-gd-book-t-supplement'],
+        });
+      }
     }
   }
 }

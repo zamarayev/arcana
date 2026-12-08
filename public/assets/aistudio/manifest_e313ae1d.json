@@ -1,0 +1,15 @@
+{
+  "packageId": "arcana-knowledge-gap-expansion",
+  "version": "4.1.0-research",
+  "compatibleWith": "ARCANA Knowledge Package v4.0",
+  "created": "2026-12-08",
+  "files": [
+    "README_RU.md",
+    "coverage_audit.json",
+    "sources_registry.json",
+    "data/card-interpretation-supplement.schema.json",
+    "data/card_interpretation_supplement.json",
+    "PROMPT_AI_STUDIO_RU.md"
+  ],
+  "purpose": "Coverage audit and source-grounded expansion contract; not a completed 78-card tradition corpus."
+}

@@ -1,0 +1,180 @@
+{
+  "schemaVersion": "1.0.0",
+  "sources": [
+    {
+      "id": "src-waite-1910",
+      "author": "Arthur Edward Waite",
+      "title": "The Pictorial Key to the Tarot",
+      "date": "1910 (illustrated edition 1911; later reprint 1922)",
+      "traditions": [
+        "rws"
+      ],
+      "sourceType": "primary_source",
+      "url": "https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot",
+      "secondaryUrl": "https://sacred-texts.com/book/the-pictorial-key-to-the-tarot",
+      "supports": "Major Arcana symbolism and divinatory meanings; all 78 card divinatory meanings, including upright/reversed lists in Part III.",
+      "usage": "Paraphrase independently; do not copy long passages. Preserve Waite's historical viewpoint as Waite, not universal tarot truth."
+    },
+    {
+      "id": "src-book-t-1912",
+      "author": "Hermetic Order of the Golden Dawn; published by Aleister Crowley",
+      "title": "Book T / A Description of the Cards of the Tarot, The Equinox I(8)",
+      "date": "circa 1890s manuscript; published 1912",
+      "traditions": [
+        "golden_dawn"
+      ],
+      "sourceType": "primary_source",
+      "url": "https://benebellwen.com/wp-content/uploads/2013/02/mathers-and-felkin-golden-dawn-book-t-the-tarot-1888.pdf",
+      "supports": "36 numbered Minor Arcana decans (2–10), four Aces, 16 court cards, Major Arcana correspondences and divinatory titles.",
+      "usage": "Use the original rank labels and note manuscript/publication history; avoid treating later RWS meanings as Golden Dawn meanings."
+    },
+    {
+      "id": "src-regardie-gd-1940",
+      "author": "Israel Regardie",
+      "title": "The Golden Dawn",
+      "date": "1940 edition (verify edition metadata before precise citation)",
+      "traditions": [
+        "golden_dawn"
+      ],
+      "sourceType": "secondary_compilation_of_order_material",
+      "url": "https://archive.org/search?query=Israel+Regardie+The+Golden+Dawn",
+      "supports": "Accessible compilation of Golden Dawn teachings and tarot materials.",
+      "usage": "Use as corroboration and edition-specific reference, not as the original authorial source for every paper."
+    },
+    {
+      "id": "src-crowley-thoth-1944",
+      "author": "Aleister Crowley; cards painted by Frieda Harris",
+      "title": "The Book of Thoth",
+      "date": "1944",
+      "traditions": [
+        "thoth"
+      ],
+      "sourceType": "primary_source",
+      "url": "https://openlibrary.org/books/OL6487675M/The_book_of_Thoth",
+      "secondaryUrl": "https://www.rahoorkhuit.net/library/thoth/",
+      "supports": "Thoth-specific Major, Court and Small Card concepts, titles, attributions and the author's own explanatory framework.",
+      "usage": "Create original concise paraphrases. Do not reproduce the copyrighted modern card artwork or extensive text. Distinguish Crowley's text from Harris's contributions and later booklet material."
+    },
+    {
+      "id": "src-marseille-bnf-1639",
+      "author": "Philippe Vachier; Bibliothèque nationale de France collection record",
+      "title": "Jeu de tarot de Philippe Vachier",
+      "date": "1639",
+      "traditions": [
+        "marseille"
+      ],
+      "sourceType": "museum_primary_object_record",
+      "url": "https://www.bnf.fr/fr/un-tarot-qui-rebat-les-cartes-collections",
+      "supports": "Early Marseille-produced 78-card deck, woodcut/stencil-coloured object and historical game context.",
+      "usage": "Use for deck history and visual observations only; it is not a source for modern divinatory meanings."
+    },
+    {
+      "id": "src-marseille-bnf-1734",
+      "author": "Jean-François Tourcaty; Bibliothèque nationale de France catalogue",
+      "title": "Jeu de tarot à enseignes italiennes, dit de Marseille, avec mentions divinatoires manuscrites",
+      "date": "1734–1753",
+      "traditions": [
+        "marseille"
+      ],
+      "sourceType": "museum_primary_object_record",
+      "url": "https://catalogue.bnf.fr/ark:/12148/cb409185685",
+      "supports": "Historical Marseille-pattern deck; catalogue documents handwritten divinatory annotations and physical features.",
+      "usage": "Separate documented annotations from modern interpretive extrapolation."
+    },
+    {
+      "id": "src-dummett-1981",
+      "author": "Michael Dummett",
+      "title": "Origins of Tarot",
+      "date": "1981",
+      "traditions": [
+        "marseille"
+      ],
+      "sourceType": "scholarly_secondary_source",
+      "url": "https://www.nybooks.com/articles/1981/05/14/origins-of-tarot/",
+      "supports": "Historical criticism of occult origin narratives; distinguishes early card-game history from later occult interpretations.",
+      "usage": "Use to prevent presenting later esoteric correspondences as medieval or Renaissance facts."
+    },
+    {
+      "id": "src-etteilla-1783",
+      "author": "Jean-Baptiste Alliette (Etteilla)",
+      "title": "Manière de se récréer avec le jeu de cartes nommées Tarots",
+      "date": "1783",
+      "traditions": [
+        "etteilla"
+      ],
+      "sourceType": "primary_source",
+      "url": "https://gallica.bnf.fr/",
+      "secondaryUrl": "https://academic.oup.com/fh/article/37/4/379/7310795",
+      "supports": "Etteilla's distinct late-18th-century cartomantic system; requires direct consultation of the original deck/book for card-specific meanings.",
+      "usage": "Do not map by card title alone; record Etteilla deck order, renamed cards, orientation and source edition."
+    },
+    {
+      "id": "src-pooley-2023",
+      "author": "William G. Pooley",
+      "title": "Paper tools for broken hearts: fortune-telling with cards in France, c. 1803–1937",
+      "date": "2023",
+      "traditions": [
+        "etteilla",
+        "marseille"
+      ],
+      "sourceType": "peer_reviewed_secondary_research",
+      "url": "https://academic.oup.com/fh/article/37/4/379/7310795",
+      "supports": "Historical context for French cartomancy, Etteilla decks, Marseille decks and the distinction between tarot and ordinary playing-card divination.",
+      "usage": "Use for historiography and context, not as a substitute for primary Etteilla card meanings."
+    },
+    {
+      "id": "src-papus-1892",
+      "author": "Papus (Gérard Encausse); English translation A. P. Morton",
+      "title": "The Tarot of the Bohemians / Le Tarot des Bohémiens",
+      "date": "1889 French original; English translation 1892",
+      "traditions": [
+        "french_occult"
+      ],
+      "sourceType": "primary_source_translation",
+      "url": "https://www.loc.gov/item/77355368/",
+      "secondaryUrl": "https://arsvajrae.com/en/sources/books/papus-tarot-of-the-bohemians-1892/",
+      "supports": "Papus's occult synthesis, Hebrew-letter/number correspondences and divinatory framework.",
+      "usage": "Keep Papus's schema separate from Lévi's; cite translation/edition precisely."
+    },
+    {
+      "id": "src-levi-1854",
+      "author": "Éliphas Lévi (Alphonse-Louis Constant)",
+      "title": "Dogme et rituel de la haute magie / Transcendental Magic",
+      "date": "1854–1856",
+      "traditions": [
+        "french_occult"
+      ],
+      "sourceType": "primary_source",
+      "url": "https://arsvajrae.com/en/sources/books/levi-transcendental-magic-1896/",
+      "secondaryUrl": "https://archipel.uqam.ca/1028/1/D1656.pdf",
+      "supports": "Lévi's occult-philosophical use of Tarot and Kabbalistic symbolism.",
+      "usage": "Do not assume a uniform Lévi/Papus deck-by-deck divinatory lexicon; preserve disagreement and chronology."
+    },
+    {
+      "id": "src-jung-1959",
+      "author": "C. G. Jung",
+      "title": "The Archetypes and the Collective Unconscious (Collected Works 9i)",
+      "date": "1959 English edition; essays earlier",
+      "traditions": [
+        "jungian_lens"
+      ],
+      "sourceType": "primary_psychological_source",
+      "url": "https://archive.org/search?query=C.G.+Jung+The+Archetypes+and+the+Collective+Unconscious",
+      "supports": "Archetype, shadow, individuation and symbolic reflection as Jungian concepts; not Tarot-specific meanings.",
+      "usage": "Do not attribute specific Tarot-card meanings to Jung unless a source directly documents it. Keep this as an explicitly modern reflective lens."
+    },
+    {
+      "id": "src-neher-1996",
+      "author": "Andrew Neher",
+      "title": "Jung's Theory of Archetypes: A Critique",
+      "date": "1996",
+      "traditions": [
+        "jungian_lens"
+      ],
+      "sourceType": "peer_reviewed_critical_research",
+      "url": "https://journals.sagepub.com/doi/10.1177/00221678960362008",
+      "supports": "Critical context on evidentiary limits and contested claims about archetypes and collective unconscious.",
+      "usage": "Use to avoid presenting Jungian archetypes as empirically established diagnostic categories."
+    }
+  ]
+}

@@ -45,6 +45,7 @@ import {
 interface EncyclopediaViewProps {
   locale: Locale;
   onBack: () => void;
+  initialCardId?: string;
 }
 
 function formatCorrespondenceLine(corr: Correspondence): string {
@@ -82,6 +83,7 @@ function resolveStrictLocaleText(
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
   onBack,
+  initialCardId,
 }) => {
   const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(() =>
     loadEncyclopediaReviewConfig()
@@ -91,7 +93,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const [search, setSearch] = useState('');
   const [arcanaFilter, setArcanaFilter] = useState<'all' | ArcanaType>('all');
   const [suitFilter, setSuitFilter] = useState<'all' | TarotSuit>('all');
-  const [selectedCard, setSelectedCard] = useState<TarotCard | null>(null);
+  const [selectedCard, setSelectedCard] = useState<TarotCard | null>(() =>
+    initialCardId ? (ALL_CARDS.find((c) => c.id === initialCardId) ?? null) : null
+  );
   const [sphereOrientation, setSphereOrientation] = useState<'upright' | 'reversed'>('upright');
   const [psychologyOpen, setPsychologyOpen] = useState(false);
   const [symbolismOpen, setSymbolismOpen] = useState(false);
@@ -100,7 +104,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const openTimerRef = useRef<number | null>(null);
   const savedNoticeTimerRef = useRef<number | null>(null);
   const catalogScrollRef = useRef(0);
+  const cardDetailScrollRef = useRef(0);
   const hadSelectedCardRef = useRef(false);
+  const hadSettingsOpenRef = useRef(false);
 
   const updateConfig = useCallback((next: InterpretationConfigSnapshot) => {
     const saved = saveEncyclopediaReviewConfig(next);
@@ -167,6 +173,13 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const closeCardDetail = useCallback(() => {
     setSelectedCard(null);
   }, []);
+
+  const openSettings = useCallback(() => {
+    if (selectedCard && typeof window !== 'undefined') {
+      cardDetailScrollRef.current = window.scrollY;
+    }
+    setSettingsOpen(true);
+  }, [selectedCard]);
 
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
@@ -286,11 +299,24 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const t = UI_COPY[locale];
 
   useLayoutEffect(() => {
-    if (!settingsOpen) return;
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  }, [settingsOpen]);
+    if (settingsOpen) {
+      hadSettingsOpenRef.current = true;
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      return;
+    }
+    if (!hadSettingsOpenRef.current) return;
+    hadSettingsOpenRef.current = false;
+    if (!selectedCard) return;
+    const savedCardTop = cardDetailScrollRef.current;
+    const restoreCardScroll = () => {
+      window.scrollTo({ top: savedCardTop, left: 0, behavior: 'auto' });
+    };
+    restoreCardScroll();
+    const rafId = window.requestAnimationFrame(restoreCardScroll);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [settingsOpen, selectedCard]);
 
   if (settingsOpen) {
     return (
@@ -308,7 +334,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
             >
               <ArrowLeft className="h-4 w-4" />
-              <span>{t.encyclopedia.title}</span>
+              <span>
+                {selectedCard ? pickLocalized(selectedCard.name, locale) : t.encyclopedia.title}
+              </span>
             </button>
             {settingsSavedNotice && (
               <span className="rounded-lg border border-[#D2B982]/40 bg-[#D2B982]/10 px-2.5 py-1 text-xs font-medium text-[#D2B982]">
@@ -342,7 +370,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               onClick={closeSettings}
               className="inline-flex min-h-[44px] items-center rounded-xl bg-[#D2B982] px-5 py-2.5 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90"
             >
-              {t.encyclopedia.settingsDoneCta}
+              {selectedCard ? t.encyclopedia.backToCardCta : t.encyclopedia.settingsDoneCta}
             </button>
           </div>
         </div>
@@ -420,6 +448,26 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     const claimRefIds = new Set<string>();
     uprightRes?.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
     reversedRes?.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+    if (localConfig.interpretationDisplayMode === 'comparison') {
+      for (const addId of localConfig.enabledAdditionalTraditions) {
+        const addUp = getInterpretation({
+          cardId: selectedCard.id,
+          traditionId: addId,
+          orientation: 'upright',
+          context: 'general',
+        });
+        addUp.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+        if (getTradition(addId)?.supportsReversed) {
+          const addRev = getInterpretation({
+            cardId: selectedCard.id,
+            traditionId: addId,
+            orientation: 'reversed',
+            context: 'general',
+          });
+          addRev.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+        }
+      }
+    }
     symbolismList.forEach((s) => s.claimRefs.forEach((c) => claimRefIds.add(c)));
     psychology?.claimRefs.forEach((c) => claimRefIds.add(c));
     correspondences.forEach((corr) => corr.claimRefs.forEach((c) => claimRefIds.add(c)));
@@ -468,16 +516,29 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start">
             <TarotCardArt card={selectedCard} locale={locale} size="xl" className="shrink-0" />
             <div className="min-w-0 flex-1 space-y-3">
-              <p className="text-xs text-[#D2B982]">
-                {selectedCard.arcanaType === 'major'
-                  ? `${t.encyclopedia.majorArcana} · ${selectedCard.romanNumeral}`
-                  : `${t.encyclopedia.minorArcana} · ${
-                      selectedCard.suit ? t.encyclopedia.suits[selectedCard.suit] : ''
-                    }`}
-              </p>
-              <h1 className="font-display text-3xl font-semibold text-[#F5F1F5]">
-                {pickLocalized(selectedCard.name, locale)}
-              </h1>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs text-[#D2B982]">
+                    {selectedCard.arcanaType === 'major'
+                      ? `${t.encyclopedia.majorArcana} · ${selectedCard.romanNumeral}`
+                      : `${t.encyclopedia.minorArcana} · ${
+                          selectedCard.suit ? t.encyclopedia.suits[selectedCard.suit] : ''
+                        }`}
+                  </p>
+                  <h1 className="mt-1 font-display text-3xl font-semibold text-[#F5F1F5]">
+                    {pickLocalized(selectedCard.name, locale)}
+                  </h1>
+                </div>
+                <button
+                  type="button"
+                  onClick={openSettings}
+                  aria-label={t.encyclopedia.settingsButtonLabel}
+                  title={t.encyclopedia.settingsButtonLabel}
+                  className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#77718D]/30 bg-[#171923]/75 text-[#D2B982] transition-colors hover:border-[#D2B982]/70 hover:bg-[#303044]"
+                >
+                  <Settings className="h-5 w-5" />
+                </button>
+              </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#C9C5D0]">
                 <span>
                   <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.element}: </span>
@@ -961,12 +1022,25 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         </div>
                       ))}
                     </div>
-                    <div className="space-y-1 border-t border-[#77718D]/20 pt-2">
+                    <div className="space-y-1.5 border-t border-[#77718D]/20 pt-2">
                       {provenance.sources.map((src) => (
                         <p key={src.id} className="text-[#C9C5D0]">
                           • {src.author ? `${src.author} — ` : ''}
-                          <span className="text-[#F5F1F5]">{src.title}</span>
-                          {src.year ? ` (${src.year})` : ''} · {src.license}
+                          {src.url ? (
+                            <a
+                              href={src.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#D2B982] underline decoration-[#D2B982]/40 underline-offset-2 hover:text-[#F5F1F5]"
+                            >
+                              {src.title}
+                            </a>
+                          ) : (
+                            <span className="text-[#F5F1F5]">{src.title}</span>
+                          )}
+                          {src.year ? ` (${src.year})` : ''}
+                          {src.section ? ` · ${src.section}` : ''}
+                          {src.page ? ` · ${src.page}` : ''} · {src.license}
                         </p>
                       ))}
                     </div>
@@ -1007,7 +1081,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
         </div>
         <button
           type="button"
-          onClick={() => setSettingsOpen(true)}
+          onClick={openSettings}
           aria-label={t.encyclopedia.settingsButtonLabel}
           title={t.encyclopedia.settingsButtonLabel}
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#77718D]/30 bg-[#222438] text-[#D2B982] transition-colors hover:border-[#D2B982]/70 hover:bg-[#303044]"

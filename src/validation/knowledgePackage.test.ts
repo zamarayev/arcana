@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import rawSupplementJson from '../../public/assets/aistudio/card_interpretation_supplement_3baf6760.json';
+import rawSupplementSchema from '../../public/assets/aistudio/card-interpretation-supplement.schema_857d57de.json';
+import rawSourcesRegistry from '../../public/assets/aistudio/sources_registry_a386a6da.json';
 import {
   getClaimsAndSources,
   getCorrespondences,
@@ -9,20 +12,29 @@ import {
   getPsychologyProfile,
   getSpread,
   getSymbolism,
+  getTraditionCoverage,
   resolveCardId,
   resolveText,
 } from '../adapters/knowledgeAdapter';
 import {
+  BASE_INTERPRETATIONS_V4,
   CARDS_V4,
+  CARDS_V4_BY_ID,
   EXPANSION_ANALYSIS_RULES,
   EXPANSION_SPREADS,
   KNOWLEDGE_PACKAGE_V4,
+  MANIFEST_V4,
   SOLAR_MODEL_V4,
+  SOURCES_BY_ID,
   SPREADS_V4,
+  SUPPLEMENT_V4_1_META,
+  SUPPLEMENT_V4_1_RECORDS,
   TRADITIONS,
+  TRADITIONS_BY_ID,
   migrateLegacyReadings,
 } from '../data/knowledge';
 import { synthesizeReading } from '../domain/synthesis';
+import type { JsonSchemaNode } from '../domain/schemas/knowledgeSchemas';
 import type { ReadingRecord } from '../domain/types';
 import type {
   Correspondence,
@@ -30,6 +42,7 @@ import type {
   SynthesisAstNode,
 } from '../domain/types/knowledge';
 import { validateAstNode } from '../engine/synthesis/astSynthesis';
+import { validateAgainstSchema } from './schemaValidator';
 import {
   validateKnowledgePackageIntegrity,
   type KnowledgePackageDataset,
@@ -425,4 +438,134 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       );
     });
   });
+
+  describe('ARCANA Knowledge Expansion v4.1 — Schema, Provenance & Coverage', () => {
+    it('validates all 490 supplement records against v4.1 JSON Schema, canonical cardIds, sourceRefs, and locale hygiene', () => {
+      expect(MANIFEST_V4.packageVersion).toBe('4.1.0');
+      expect(MANIFEST_V4.modules.some((m) => m.id === 'supplement_v4_1' && m.recordCount === 490)).toBe(
+        true
+      );
+      expect(SUPPLEMENT_V4_1_META.totalRecords).toBe(490);
+      expect(SUPPLEMENT_V4_1_RECORDS).toHaveLength(490);
+
+      const supplementSchema = rawSupplementSchema as unknown as JsonSchemaNode;
+      const baseKeys = new Set(
+        BASE_INTERPRETATIONS_V4.map((i) => `${i.cardId}::${i.traditionId}::${i.orientation}`)
+      );
+      const seenSupplementKeys = new Set<string>();
+      const countsByKey: Record<string, number> = {};
+
+      for (const record of rawSupplementJson.records) {
+        const schemaCheck = validateAgainstSchema(record, supplementSchema, `record[${record.id}]`);
+        expect(schemaCheck.errors).toEqual([]);
+        expect(schemaCheck.valid).toBe(true);
+
+        expect(CARDS_V4_BY_ID[record.cardId as keyof typeof CARDS_V4_BY_ID]).toBeDefined();
+        const trad = TRADITIONS_BY_ID[record.traditionId as keyof typeof TRADITIONS_BY_ID];
+        expect(trad).toBeDefined();
+
+        if (record.orientation === 'reversed') {
+          expect(trad.supportsReversed).toBe(true);
+        }
+
+        const compositeKey = `${record.cardId}::${record.traditionId}::${record.orientation}`;
+        expect(seenSupplementKeys.has(compositeKey)).toBe(false);
+        expect(baseKeys.has(compositeKey)).toBe(false);
+        seenSupplementKeys.add(compositeKey);
+
+        for (const sRef of record.provenance.sourceRefs) {
+          expect(SOURCES_BY_ID[sRef]).toBeDefined();
+        }
+
+        expect(record.content.meaning.uk).not.toMatch(/[ыэёъЫЭЁЪ]/);
+        expect(record.content.meaning.en).not.toMatch(/[\u0400-\u04FF]/);
+
+        const bucket = `${record.traditionId}:${record.orientation}`;
+        countsByKey[bucket] = (countsByKey[bucket] ?? 0) + 1;
+      }
+
+      expect(countsByKey).toEqual({
+        'rws:upright': 75,
+        'rws:reversed': 78,
+        'golden_dawn:upright': 77,
+        'thoth:upright': 76,
+        'marseille:upright': 20,
+        'etteilla:upright': 15,
+        'etteilla:reversed': 16,
+        'french_occult:upright': 21,
+        'jungian_lens:upright': 56,
+        'jungian_lens:reversed': 56,
+      });
+
+      for (const regSrc of rawSourcesRegistry.sources) {
+        expect(SOURCES_BY_ID[regSrc.id]).toBeDefined();
+        expect(SOURCES_BY_ID[regSrc.id].url).toBeTruthy();
+      }
+    });
+
+    it('reaches exact v4.1 tradition coverage, Book T court correspondences, and honest Etteilla/Marseille/Jungian limits', () => {
+      // Golden Dawn reaches 78/78 full including Book T Court elemental attributions
+      const gdCov = getTraditionCoverage('golden_dawn');
+      expect(gdCov.fullCount).toBe(78);
+      expect(gdCov.partialCount).toBe(0);
+      expect(gdCov.missingCount).toBe(0);
+      expect(gdCov.reversedFullCount).toBe(0);
+
+      const gdKingWandsCorr = getCorrespondences('minor_wands_14_king', 'golden_dawn');
+      expect(gdKingWandsCorr.some((c) => c.kind === 'elemental')).toBe(true);
+      const gdKingWandsInterp = getInterpretation({
+        cardId: 'minor_wands_14_king',
+        traditionId: 'golden_dawn',
+        orientation: 'upright',
+      });
+      expect(gdKingWandsInterp.status).toBe('full');
+
+      // Etteilla preserves confirmed #78 + 15 Majors in review status and leaves Creation slots missing
+      const etteillaFoolRev = getInterpretation({
+        cardId: 'major_00_fool',
+        traditionId: 'etteilla',
+        orientation: 'reversed',
+      });
+      expect(etteillaFoolRev.status).toBe('full');
+      const etteillaEmpress = getInterpretation({
+        cardId: 'major_03_empress',
+        traditionId: 'etteilla',
+        orientation: 'upright',
+      });
+      expect(etteillaEmpress.status).toBe('missing');
+
+      // French Occult covers 22 Majors (preserving v4.0 Fool and adding 21 v4.1 Majors separating Lévi & Papus), leaving Minors missing
+      const foFool = getInterpretation({
+        cardId: 'major_00_fool',
+        traditionId: 'french_occult',
+        orientation: 'upright',
+      });
+      expect(foFool.status).toBe('full');
+      expect(resolveText(foFool.interpretation?.meaning, 'en').text).toContain('Papus');
+
+      const foMagician = getInterpretation({
+        cardId: 'major_01_magician',
+        traditionId: 'french_occult',
+        orientation: 'upright',
+      });
+      expect(foMagician.status).toBe('full');
+      expect(resolveText(foMagician.interpretation?.meaning, 'en').text).toContain('Lévi');
+      expect(resolveText(foMagician.interpretation?.meaning, 'en').text).toContain('Papus');
+      expect(
+        getInterpretation({
+          cardId: 'minor_cups_02_two',
+          traditionId: 'french_occult',
+          orientation: 'upright',
+        }).status
+      ).toBe('missing');
+
+      // Jungian Lens covers all 78 cards upright & reversed strictly as partial reflective lens
+      const jungCov = getTraditionCoverage('jungian_lens');
+      expect(jungCov.fullCount).toBe(0);
+      expect(jungCov.partialCount).toBe(78);
+      expect(jungCov.reversedFullCount).toBe(0);
+      expect(jungCov.reversedPartialCount).toBe(78);
+    });
+  });
 });
+

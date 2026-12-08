@@ -1291,19 +1291,26 @@ export const SOLAR_MODEL_V4: SolarModel = {
 
 export const MANIFEST_V4: KnowledgePackageManifest = {
   packageId: 'arcana-knowledge-package-v4',
-  packageVersion: '4.0.0',
+  packageVersion: '4.1.0',
   schemaVersion: 'https://json-schema.org/draft/2020-12/schema',
-  name: 'ARCANA Knowledge Package v4.0',
+  name: 'ARCANA Knowledge Package v4.1',
   description:
-    'Modular Tarot knowledge base integrating 78 cards, 8 distinct traditions, atomic symbolism, psychological profiles, correspondences, numerology, court rank matrix, 33+ spreads, 13-card Solar model, and declarative AST synthesis.',
+    'Modular Tarot knowledge base integrating 78 cards, 8 distinct traditions, v4.1 tradition supplement (490 source-grounded entries), atomic symbolism, psychological profiles, correspondences, numerology, court rank matrix, 33+ spreads, 13-card Solar model, and declarative AST synthesis.',
   supportedLocales: ['ru', 'uk', 'en'],
   createdAt: '2026-12-07T00:00:00Z',
-  updatedAt: '2026-12-07T00:00:00Z',
+  updatedAt: '2026-12-08T00:00:00Z',
   modules: [
     { id: 'cards', path: 'src/data/knowledge/cardsV4.ts', version: '4.0.0', required: true, recordCount: 78 },
-    { id: 'traditions', path: 'src/data/knowledge/traditionsAndDecks.ts', version: '4.0.0', required: true, recordCount: 8 },
-    { id: 'interpretations', path: 'src/data/knowledge/interpretationsV4.ts', version: '4.0.0', required: true },
-    { id: 'correspondences_psych_symbols', path: 'src/data/knowledge/correspondencesAndPsychology.ts', version: '4.0.0', required: true },
+    { id: 'traditions', path: 'src/data/knowledge/traditionsAndDecks.ts', version: '4.1.0', required: true, recordCount: 8 },
+    { id: 'interpretations', path: 'src/data/knowledge/interpretationsV4.ts', version: '4.1.0', required: true },
+    {
+      id: 'supplement_v4_1',
+      path: 'public/assets/aistudio/card_interpretation_supplement_3baf6760.json',
+      version: '4.1.0',
+      required: true,
+      recordCount: 490,
+    },
+    { id: 'correspondences_psych_symbols', path: 'src/data/knowledge/correspondencesAndPsychology.ts', version: '4.1.0', required: true },
     { id: 'spreads_solar', path: 'src/data/knowledge/spreadsV4.ts', version: '4.0.0', required: true, recordCount: SPREADS_V4.length },
     { id: 'synthesis_ast', path: 'src/engine/synthesis/astSynthesis.ts', version: '4.0.0', required: true },
     { id: 'expansion_module', path: 'public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md', version: '1.1.0', required: true },

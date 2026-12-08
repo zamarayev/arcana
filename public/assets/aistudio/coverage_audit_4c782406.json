@@ -1,0 +1,586 @@
+{
+  "packageId": "arcana-knowledge-gap-expansion",
+  "version": "4.1.0-research",
+  "generatedFrom": {
+    "repository": "https://github.com/zamarayev/arcana",
+    "branch": "main",
+    "files": [
+      "public/assets/aistudio/tarot-library-arcana_dfde446d.json",
+      "src/data/knowledge/interpretationsV4.ts",
+      "src/data/knowledge/traditionsAndDecks.ts",
+      "src/data/knowledge/correspondencesAndPsychology.ts",
+      "src/data/knowledge/expansionModule.ts",
+      "src/data/knowledge/sourcesAndClaims.ts",
+      "docs/METHODOLOGY.md",
+      "docs/CONTENT_MODEL.md",
+      "docs/DATA_DICTIONARY.md"
+    ],
+    "auditDate": "2026-12-08"
+  },
+  "cardCount": 78,
+  "traditionCount": 8,
+  "traditionCoverage": {
+    "arcana_editorial": {
+      "upright": 78,
+      "reversed": 78,
+      "status": "complete_base_layer",
+      "note": "78 cards, both orientations; existing ARCANA editorial content."
+    },
+    "rws": {
+      "upright": 3,
+      "reversed": 0,
+      "status": "critical_gap",
+      "note": "Only 3 explicit tradition-specific upright overrides; no RWS reversed overrides. Do not silently reuse ARCANA editorial meanings."
+    },
+    "golden_dawn": {
+      "upright": 1,
+      "reversed": 0,
+      "status": "critical_gap",
+      "note": "Standalone prose interpretation only for The Fool; correspondence tables exist for majors and pip decans 2–10; court interpretation gaps."
+    },
+    "marseille": {
+      "upright": 2,
+      "reversed": 0,
+      "status": "critical_gap",
+      "note": "Two explicit upright overrides (Le Mat, Le Bateleur); no complete card-by-card interpretation corpus."
+    },
+    "thoth": {
+      "upright": 2,
+      "reversed": 0,
+      "status": "critical_gap",
+      "note": "Two explicit upright overrides (The Fool, The Magus); correspondences exist partially; no complete card-by-card corpus."
+    },
+    "etteilla": {
+      "upright": 1,
+      "reversed": 0,
+      "status": "critical_gap",
+      "note": "Only The Fool override; source tradition has its own ordering and divinatory vocabulary; requires separate mapping."
+    },
+    "french_occult": {
+      "upright": 1,
+      "reversed": 0,
+      "status": "critical_gap",
+      "note": "Only The Fool override; current combined tradition label conflates Lévi and Papus differences."
+    },
+    "jungian_lens": {
+      "upright": 22,
+      "reversed": 22,
+      "status": "major_only",
+      "note": "22 Major Arcana only; not authored for 56 Minor Arcana. Must remain a reflective lens, not a historical tarot tradition or clinical tool."
+    }
+  },
+  "cards": [
+    {
+      "cardId": "major_00_fool",
+      "legacySlug": "major-00-fool",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_01_magician",
+      "legacySlug": "major-01-magician",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_02_high_priestess",
+      "legacySlug": "major-02-high-priestess",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_03_empress",
+      "legacySlug": "major-03-empress",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_04_emperor",
+      "legacySlug": "major-04-emperor",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_05_hierophant",
+      "legacySlug": "major-05-hierophant",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_06_lovers",
+      "legacySlug": "major-06-lovers",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_07_chariot",
+      "legacySlug": "major-07-chariot",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_08_strength",
+      "legacySlug": "major-08-strength",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_09_hermit",
+      "legacySlug": "major-09-hermit",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_10_wheel_of_fortune",
+      "legacySlug": "major-10-wheel-of-fortune",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_11_justice",
+      "legacySlug": "major-11-justice",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_12_hanged_man",
+      "legacySlug": "major-12-hanged-man",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_13_death",
+      "legacySlug": "major-13-death",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_14_temperance",
+      "legacySlug": "major-14-temperance",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_15_devil",
+      "legacySlug": "major-15-devil",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_16_tower",
+      "legacySlug": "major-16-tower",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_17_star",
+      "legacySlug": "major-17-star",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_18_moon",
+      "legacySlug": "major-18-moon",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_19_sun",
+      "legacySlug": "major-19-sun",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_20_judgement",
+      "legacySlug": "major-20-judgement",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "major_21_world",
+      "legacySlug": "major-21-world",
+      "arcanaType": "major"
+    },
+    {
+      "cardId": "minor_wands_01_ace",
+      "legacySlug": "wands-01-ace",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "ace"
+    },
+    {
+      "cardId": "minor_wands_02_two",
+      "legacySlug": "wands-02-two",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "two"
+    },
+    {
+      "cardId": "minor_wands_03_three",
+      "legacySlug": "wands-03-three",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "three"
+    },
+    {
+      "cardId": "minor_wands_04_four",
+      "legacySlug": "wands-04-four",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "four"
+    },
+    {
+      "cardId": "minor_wands_05_five",
+      "legacySlug": "wands-05-five",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "five"
+    },
+    {
+      "cardId": "minor_wands_06_six",
+      "legacySlug": "wands-06-six",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "six"
+    },
+    {
+      "cardId": "minor_wands_07_seven",
+      "legacySlug": "wands-07-seven",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "seven"
+    },
+    {
+      "cardId": "minor_wands_08_eight",
+      "legacySlug": "wands-08-eight",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "eight"
+    },
+    {
+      "cardId": "minor_wands_09_nine",
+      "legacySlug": "wands-09-nine",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "nine"
+    },
+    {
+      "cardId": "minor_wands_10_ten",
+      "legacySlug": "wands-10-ten",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "ten"
+    },
+    {
+      "cardId": "minor_wands_11_page",
+      "legacySlug": "wands-11-page",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "page"
+    },
+    {
+      "cardId": "minor_wands_12_knight",
+      "legacySlug": "wands-12-knight",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "knight"
+    },
+    {
+      "cardId": "minor_wands_13_queen",
+      "legacySlug": "wands-13-queen",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "queen"
+    },
+    {
+      "cardId": "minor_wands_14_king",
+      "legacySlug": "wands-14-king",
+      "arcanaType": "minor",
+      "suit": "wands",
+      "rank": "king"
+    },
+    {
+      "cardId": "minor_cups_01_ace",
+      "legacySlug": "cups-01-ace",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "ace"
+    },
+    {
+      "cardId": "minor_cups_02_two",
+      "legacySlug": "cups-02-two",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "two"
+    },
+    {
+      "cardId": "minor_cups_03_three",
+      "legacySlug": "cups-03-three",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "three"
+    },
+    {
+      "cardId": "minor_cups_04_four",
+      "legacySlug": "cups-04-four",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "four"
+    },
+    {
+      "cardId": "minor_cups_05_five",
+      "legacySlug": "cups-05-five",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "five"
+    },
+    {
+      "cardId": "minor_cups_06_six",
+      "legacySlug": "cups-06-six",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "six"
+    },
+    {
+      "cardId": "minor_cups_07_seven",
+      "legacySlug": "cups-07-seven",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "seven"
+    },
+    {
+      "cardId": "minor_cups_08_eight",
+      "legacySlug": "cups-08-eight",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "eight"
+    },
+    {
+      "cardId": "minor_cups_09_nine",
+      "legacySlug": "cups-09-nine",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "nine"
+    },
+    {
+      "cardId": "minor_cups_10_ten",
+      "legacySlug": "cups-10-ten",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "ten"
+    },
+    {
+      "cardId": "minor_cups_11_page",
+      "legacySlug": "cups-11-page",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "page"
+    },
+    {
+      "cardId": "minor_cups_12_knight",
+      "legacySlug": "cups-12-knight",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "knight"
+    },
+    {
+      "cardId": "minor_cups_13_queen",
+      "legacySlug": "cups-13-queen",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "queen"
+    },
+    {
+      "cardId": "minor_cups_14_king",
+      "legacySlug": "cups-14-king",
+      "arcanaType": "minor",
+      "suit": "cups",
+      "rank": "king"
+    },
+    {
+      "cardId": "minor_swords_01_ace",
+      "legacySlug": "swords-01-ace",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "ace"
+    },
+    {
+      "cardId": "minor_swords_02_two",
+      "legacySlug": "swords-02-two",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "two"
+    },
+    {
+      "cardId": "minor_swords_03_three",
+      "legacySlug": "swords-03-three",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "three"
+    },
+    {
+      "cardId": "minor_swords_04_four",
+      "legacySlug": "swords-04-four",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "four"
+    },
+    {
+      "cardId": "minor_swords_05_five",
+      "legacySlug": "swords-05-five",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "five"
+    },
+    {
+      "cardId": "minor_swords_06_six",
+      "legacySlug": "swords-06-six",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "six"
+    },
+    {
+      "cardId": "minor_swords_07_seven",
+      "legacySlug": "swords-07-seven",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "seven"
+    },
+    {
+      "cardId": "minor_swords_08_eight",
+      "legacySlug": "swords-08-eight",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "eight"
+    },
+    {
+      "cardId": "minor_swords_09_nine",
+      "legacySlug": "swords-09-nine",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "nine"
+    },
+    {
+      "cardId": "minor_swords_10_ten",
+      "legacySlug": "swords-10-ten",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "ten"
+    },
+    {
+      "cardId": "minor_swords_11_page",
+      "legacySlug": "swords-11-page",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "page"
+    },
+    {
+      "cardId": "minor_swords_12_knight",
+      "legacySlug": "swords-12-knight",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "knight"
+    },
+    {
+      "cardId": "minor_swords_13_queen",
+      "legacySlug": "swords-13-queen",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "queen"
+    },
+    {
+      "cardId": "minor_swords_14_king",
+      "legacySlug": "swords-14-king",
+      "arcanaType": "minor",
+      "suit": "swords",
+      "rank": "king"
+    },
+    {
+      "cardId": "minor_pentacles_01_ace",
+      "legacySlug": "pentacles-01-ace",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "ace"
+    },
+    {
+      "cardId": "minor_pentacles_02_two",
+      "legacySlug": "pentacles-02-two",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "two"
+    },
+    {
+      "cardId": "minor_pentacles_03_three",
+      "legacySlug": "pentacles-03-three",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "three"
+    },
+    {
+      "cardId": "minor_pentacles_04_four",
+      "legacySlug": "pentacles-04-four",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "four"
+    },
+    {
+      "cardId": "minor_pentacles_05_five",
+      "legacySlug": "pentacles-05-five",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "five"
+    },
+    {
+      "cardId": "minor_pentacles_06_six",
+      "legacySlug": "pentacles-06-six",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "six"
+    },
+    {
+      "cardId": "minor_pentacles_07_seven",
+      "legacySlug": "pentacles-07-seven",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "seven"
+    },
+    {
+      "cardId": "minor_pentacles_08_eight",
+      "legacySlug": "pentacles-08-eight",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "eight"
+    },
+    {
+      "cardId": "minor_pentacles_09_nine",
+      "legacySlug": "pentacles-09-nine",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "nine"
+    },
+    {
+      "cardId": "minor_pentacles_10_ten",
+      "legacySlug": "pentacles-10-ten",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "ten"
+    },
+    {
+      "cardId": "minor_pentacles_11_page",
+      "legacySlug": "pentacles-11-page",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "page"
+    },
+    {
+      "cardId": "minor_pentacles_12_knight",
+      "legacySlug": "pentacles-12-knight",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "knight"
+    },
+    {
+      "cardId": "minor_pentacles_13_queen",
+      "legacySlug": "pentacles-13-queen",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "queen"
+    },
+    {
+      "cardId": "minor_pentacles_14_king",
+      "legacySlug": "pentacles-14-king",
+      "arcanaType": "minor",
+      "suit": "pentacles",
+      "rank": "king"
+    }
+  ],
+  "importantDataQualityFindings": [
+    "The raw card library contains 78 cards with localized names RU/UK/EN, symbolism RU/UK, and upright/reversed general, love, career, finance and advice/warning text RU/UK.",
+    "The raw card library does not provide English translations for the card meaning and symbolism fields; English completeness is therefore not achieved despite the manifest listing en.",
+    "The current RWS and Etteilla tradition metadata says reversed cards are supported, but the curated tradition builder only creates upright entries. The reversed tradition-specific entries are missing.",
+    "Golden Dawn, Marseille, Thoth and French Occult traditions intentionally do not support reversals; do not invent reversed meanings for them.",
+    "The current French Occult bucket should be internally attributed at claim/source level to distinct authors (at minimum Éliphas Lévi vs Papus), because their schemes are not interchangeable.",
+    "The current Marseille tradition must not retroject later occult correspondences onto early game decks. Historical evidence distinguishes original game use from later divinatory and occult interpretations.",
+    "The 16 existing key combinations are a very small subset of all possible pairs; do not imply complete pairwise coverage.",
+    "Court-rank profiles are generic rank-level profiles, not 16 distinct suit-specific court-card interpretations."
+  ]
+}

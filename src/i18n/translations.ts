@@ -258,6 +258,7 @@ export const UI_COPY = {
       settingsSubtitle: 'Действуют только при просмотре и сравнении карт в энциклопедии. Настройки раскладов и Профиля не изменяются.',
       settingsSavedNote: 'Сохранено для энциклопедии',
       settingsDoneCta: 'Вернуться к картам',
+      backToCardCta: 'Вернуться к карте',
     },
     shop: {
       title: 'Магазин-каталог',
@@ -558,6 +559,7 @@ export const UI_COPY = {
       settingsSubtitle: 'Діють лише під час перегляду та порівняння карт в енциклопедії. Загальні налаштування розкладів і Профілю не змінюються.',
       settingsSavedNote: 'Збережено для енциклопедії',
       settingsDoneCta: 'Повернутися до карт',
+      backToCardCta: 'Повернутися до карти',
     },
     shop: {
       title: 'Крамниця-каталог',
@@ -858,6 +860,7 @@ export const UI_COPY = {
       settingsSubtitle: 'Apply only while browsing and comparing cards in the encyclopedia. General reading and Profile settings remain unchanged.',
       settingsSavedNote: 'Saved for encyclopedia',
       settingsDoneCta: 'Back to cards',
+      backToCardCta: 'Back to card',
     },
     shop: {
       title: 'Catalog Shop',

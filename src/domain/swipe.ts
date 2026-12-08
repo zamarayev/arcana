@@ -1,24 +1,10 @@
 export type SwipeLock = 'none' | 'horizontal' | 'vertical';
 
-const INTERACTIVE_SWIPE_SELECTOR = [
-  'button',
-  'a',
-  'input',
+const SWIPE_EXCLUDED_CONTROL_SELECTOR = [
+  'input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"])',
   'textarea',
   'select',
   'option',
-  'label',
-  'summary',
-  '[role="button"]',
-  '[role="link"]',
-  '[role="checkbox"]',
-  '[role="radio"]',
-  '[role="switch"]',
-  '[role="tab"]',
-  '[role="menuitem"]',
-  '[role="listbox"]',
-  '[role="option"]',
-  '[role="combobox"]',
   '[contenteditable="true"]',
   '[data-no-swipe="true"]',
 ].join(', ');
@@ -39,7 +25,7 @@ export function shouldIgnoreSwipeTarget(
         : null;
 
   if (!element) return false;
-  if (element.closest(INTERACTIVE_SWIPE_SELECTOR)) return true;
+  if (element.closest(SWIPE_EXCLUDED_CONTROL_SELECTOR)) return true;
 
   let current: HTMLElement | null = element instanceof HTMLElement ? element : element.parentElement;
   while (current && current !== boundaryEl) {

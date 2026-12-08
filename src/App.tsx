@@ -259,6 +259,7 @@ export function App() {
       gesture.lastY = t.clientY;
       gesture.startTime = Date.now();
       gesture.locked = 'none';
+      suppressClickRef.current = false;
     };
 
     const onTouchMove = (e: TouchEvent) => {
@@ -283,6 +284,9 @@ export function App() {
       gesture.locked = updateSwipeLock(gesture.locked, dx, dy);
 
       if (gesture.locked === 'horizontal') {
+        if (Math.abs(dx) > 12) {
+          suppressClickRef.current = true;
+        }
         if (e.cancelable) e.preventDefault();
         applyDrag(dx);
       }
@@ -304,14 +308,41 @@ export function App() {
       const dx = (t ? t.clientX : gesture.lastX) - gesture.startX;
       const dy = (t ? t.clientY : gesture.lastY) - gesture.startY;
       finishGesture(dx, dy, false);
+      if (suppressClickRef.current) {
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 120);
+      }
     };
 
     const onTouchCancel = (e: TouchEvent) => {
-      if (gesture.multiTouch && e.touches.length === 0) {
-        gesture.multiTouch = false;
+      if (gesture.multiTouch) {
+        if (e.touches.length === 0) {
+          gesture.multiTouch = false;
+        }
+        gesture.active = false;
+        gesture.mode = 'none';
+        suppressClickRef.current = false;
+        setSnapBack(true);
+        setDragOffsetX(0);
+        return;
+      }
+      if (gesture.active && gesture.mode === 'touch') {
+        const dx = gesture.lastX - gesture.startX;
+        const dy = gesture.lastY - gesture.startY;
+        gesture.active = false;
+        gesture.mode = 'none';
+        finishGesture(dx, dy, true);
+        if (suppressClickRef.current) {
+          window.setTimeout(() => {
+            suppressClickRef.current = false;
+          }, 120);
+        }
+        return;
       }
       gesture.active = false;
       gesture.mode = 'none';
+      suppressClickRef.current = false;
       setSnapBack(true);
       setDragOffsetX(0);
     };
@@ -370,11 +401,18 @@ export function App() {
       setDragOffsetX(0);
     };
 
+    const onDragStart = (e: DragEvent) => {
+      if (gesture.active && gesture.mode === 'pointer') {
+        e.preventDefault();
+      }
+    };
+
     el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchmove', onTouchMove, { passive: false });
     el.addEventListener('touchend', onTouchEnd, { passive: true });
     el.addEventListener('touchcancel', onTouchCancel, { passive: true });
     el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('dragstart', onDragStart);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
@@ -385,6 +423,7 @@ export function App() {
       el.removeEventListener('touchend', onTouchEnd);
       el.removeEventListener('touchcancel', onTouchCancel);
       el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('dragstart', onDragStart);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerCancel);
