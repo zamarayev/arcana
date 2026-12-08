@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, type MainTab } from './components/Navigation';
+import { ScreenBackdrop } from './components/ScreenBackdrop';
+import { resolveActiveScreenKey } from './data/backgrounds';
 import {
   resolveSwipeDirection,
   shouldIgnoreSwipeTarget,
@@ -464,8 +466,12 @@ export function App() {
     );
   }
 
+  const activeBackgroundKey = resolveActiveScreenKey(subRoute, activeTab);
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#171923] text-[#F5F1F5]">
+    <div className="relative flex min-h-screen flex-col bg-[#101321] text-[#F5F1F5]">
+      <ScreenBackdrop screenKey={activeBackgroundKey} />
+
       <Navigation
         activeTab={activeTab}
         onSelectTab={selectMainTab}
@@ -486,9 +492,9 @@ export function App() {
             suppressClickRef.current = false;
           }
         }}
-        className="w-full flex-1 overflow-x-clip touch-pan-y overscroll-x-none"
+        className="relative z-10 w-full flex-1 overflow-x-clip touch-pan-y overscroll-x-none"
       >
-        <div className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 md:pt-8 md:pb-14">
+        <div className="mx-auto max-w-6xl px-6 pt-7 pb-28 sm:px-10 sm:pt-9 md:px-12 md:pt-10 md:pb-16">
           <div
             style={{
               transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,
