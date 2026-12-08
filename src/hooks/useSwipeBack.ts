@@ -1,5 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
-import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from '../domain/swipe';
+import {
+  resolveSwipeDirection,
+  shouldIgnoreSwipeTarget,
+  updateSwipeLock,
+  type SwipeLock,
+} from '../domain/swipe';
 
 interface UseSwipeBackOptions {
   enabled: boolean;
@@ -44,10 +49,7 @@ export function useSwipeBack({ enabled, onBack, resetKey }: UseSwipeBackOptions)
     };
 
     const canStartSwipe = (target: EventTarget | null) => {
-      if (document.querySelector('[role="dialog"]')) return false;
-      const node = target as HTMLElement | null;
-      if (node?.closest('input, textarea, select, [data-no-swipe="true"]')) return false;
-      return true;
+      return !shouldIgnoreSwipeTarget(target, el);
     };
 
     const applyDrag = (dx: number) => {
@@ -157,23 +159,14 @@ export function useSwipeBack({ enabled, onBack, resetKey }: UseSwipeBackOptions)
     };
 
     const onTouchCancel = (e: TouchEvent) => {
-      if (gesture.multiTouch) {
-        if (e.touches.length === 0) {
-          gesture.multiTouch = false;
-        }
-        gesture.active = false;
-        gesture.mode = 'none';
-        setSnapBack(true);
-        setDragOffsetX(0);
-        return;
+      if (gesture.multiTouch && e.touches.length === 0) {
+        gesture.multiTouch = false;
       }
-      if (!gesture.active || gesture.mode !== 'touch') return;
       gesture.active = false;
       gesture.mode = 'none';
-      const dx = gesture.lastX - gesture.startX;
-      const dy = gesture.lastY - gesture.startY;
-      finishGesture(dx, dy, true);
       suppressClickRef.current = false;
+      setSnapBack(true);
+      setDragOffsetX(0);
     };
 
     const onPointerDown = (e: PointerEvent) => {

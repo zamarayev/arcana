@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
-import { ArrowLeftRight, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   getInterpretation,
   getTradition,
-  getTraditions,
   resolveText,
   type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
@@ -22,7 +21,6 @@ import type {
   TarotCard,
 } from '../domain/types';
 import type {
-  AdditionalTraditionId,
   Correspondence,
   InterpretationCompleteness,
   InterpretationContextKey,
@@ -41,11 +39,6 @@ interface CardInterpretationBlocksProps {
   spreadCategories?: SpreadCategorySlug[];
   savedRecord?: DrawnCardRecord;
   isHistoricalSnapshot?: boolean;
-  onUpdateConfig?: (next: InterpretationConfigSnapshot) => void;
-  /** Optional rich mode for Encyclopedia card detail where upright & reversed may be compared */
-  showStandaloneSelector?: boolean;
-  /** Optional callback (used only in Encyclopedia review mode) to open local additional traditions selector */
-  onOpenAdditionalSelector?: () => void;
 }
 
 function getStatusBadgeStyle(status: InterpretationCompleteness): string {
@@ -114,14 +107,9 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   contextKey = 'general',
   savedRecord,
   isHistoricalSnapshot = false,
-  onUpdateConfig,
-  showStandaloneSelector = false,
-  onOpenAdditionalSelector,
 }) => {
   const t = UI_COPY[locale];
   const copy = t.interpretationSystem;
-  const allTraditions = getTraditions();
-  const additionalCatalog = allTraditions.filter((tr) => tr.role === 'additional');
 
   const [expandedAdditional, setExpandedAdditional] = useState<Record<string, boolean>>({});
 
@@ -405,74 +393,22 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   if (effectiveConfig.interpretationDisplayMode === 'additional_only') {
     const standaloneId = effectiveConfig.standaloneTraditionId;
     const isValidStandalone =
-      Boolean(standaloneId) && additionalCatalog.some((tr) => tr.id === standaloneId);
+      Boolean(standaloneId) && getTradition(standaloneId!)?.role === 'additional';
 
     const standaloneEntry =
       isValidStandalone && standaloneId ? resolveEntry(standaloneId) : undefined;
 
-    return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#D2B982]/30 bg-[#171923]/70 px-3.5 py-2.5">
-          <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold text-[#D2B982]">{copy.modeAdditionalOnlyLabel}</p>
-            {showStandaloneSelector && onUpdateConfig && (
-              <select
-                aria-label={copy.standalonePickerLabel}
-                data-no-swipe="true"
-                value={standaloneId ?? ''}
-                onChange={(e) => {
-                  const nextStandalone = (e.target.value || undefined) as
-                    | AdditionalTraditionId
-                    | undefined;
-                  const nextAdditional =
-                    nextStandalone &&
-                    !effectiveConfig.enabledAdditionalTraditions.includes(nextStandalone)
-                      ? [...effectiveConfig.enabledAdditionalTraditions, nextStandalone]
-                      : effectiveConfig.enabledAdditionalTraditions;
-                  onUpdateConfig({
-                    ...effectiveConfig,
-                    enabledAdditionalTraditions: nextAdditional,
-                    standaloneTraditionId: nextStandalone,
-                  });
-                }}
-                className="mt-1.5 w-full rounded-lg border border-[#77718D]/35 bg-[#222438] px-3 py-1.5 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
-              >
-                <option value="">{copy.standalonePickerLabel}</option>
-                {additionalCatalog.map((tr) => (
-                  <option key={tr.id} value={tr.id}>
-                    {resolveText(tr.name, locale).text}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-          {onUpdateConfig && (
-            <button
-              type="button"
-              data-no-swipe="true"
-              onClick={() =>
-                onUpdateConfig({
-                  ...effectiveConfig,
-                  interpretationDisplayMode: 'primary',
-                })
-              }
-              className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-lg border border-[#D2B982]/45 bg-[#222438] px-3 py-1.5 text-xs font-medium text-[#D2B982] hover:bg-[#D2B982] hover:text-[#171923]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>{copy.returnToPrimaryCta}</span>
-            </button>
-          )}
+    if (!standaloneEntry) {
+      return (
+        <div className="rounded-xl border border-[#77718D]/25 bg-[#171923]/60 p-4 text-xs leading-relaxed text-[#C9C5D0]">
+          {copy.standaloneNoSelection}
         </div>
+      );
+    }
 
-        {!standaloneEntry ? (
-          <div className="rounded-xl border border-[#77718D]/25 bg-[#171923]/60 p-4 text-xs leading-relaxed text-[#C9C5D0]">
-            {copy.standaloneNoSelection}
-          </div>
-        ) : (
-          <div className="rounded-xl border border-[#77718D]/25 bg-[#303044]/60 p-4">
-            {renderEntryBody(standaloneEntry)}
-          </div>
-        )}
+    return (
+      <div className="rounded-xl border border-[#77718D]/25 bg-[#303044]/60 p-4">
+        {renderEntryBody(standaloneEntry)}
       </div>
     );
   }
@@ -482,28 +418,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   // Mode 1: Primary Only
   if (effectiveConfig.interpretationDisplayMode === 'primary') {
     return (
-      <div className="space-y-3">
-        <div className="rounded-xl border border-[#D2B982]/25 bg-[#303044]/60 p-4">
-          {renderEntryBody(primaryEntry)}
-        </div>
-        {onUpdateConfig && effectiveConfig.enabledAdditionalTraditions.length > 0 && (
-          <button
-            type="button"
-            data-no-swipe="true"
-            onClick={() =>
-              onUpdateConfig({
-                ...effectiveConfig,
-                interpretationDisplayMode: 'comparison',
-              })
-            }
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#77718D]/30 bg-[#171923]/70 px-3 py-1.5 text-xs font-medium text-[#D2B982] hover:border-[#D2B982]/60"
-          >
-            <ArrowLeftRight className="h-3.5 w-3.5" />
-            <span>
-              {copy.enableComparisonCta} ({effectiveConfig.enabledAdditionalTraditions.length})
-            </span>
-          </button>
-        )}
+      <div className="rounded-xl border border-[#D2B982]/25 bg-[#303044]/60 p-4">
+        {renderEntryBody(primaryEntry)}
       </div>
     );
   }
@@ -525,19 +441,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
 
       {/* Additional Traditions (compact collapsible blocks or single-line empty notice) */}
       {additionalEntries.length === 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#AAA5B8]">
-          <span>{copy.additionalEmptyHint}</span>
-          {onOpenAdditionalSelector && (
-            <button
-              type="button"
-              data-no-swipe="true"
-              onClick={onOpenAdditionalSelector}
-              className="min-h-[30px] rounded-lg border border-[#D2B982]/40 bg-[#171923]/65 px-2.5 py-1 text-[11px] font-medium text-[#D2B982] hover:bg-[#D2B982]/15"
-            >
-              {copy.configureAdditionalsCta}
-            </button>
-          )}
-        </div>
+        <p className="px-1 text-xs text-[#AAA5B8]">{copy.additionalEmptyHint}</p>
       ) : (
         <div className="space-y-2.5">
           <p className="text-[11px] font-semibold tracking-wide text-[#C9C5D0] uppercase">
@@ -559,7 +463,6 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
                 >
                   <button
                     type="button"
-                    data-no-swipe="true"
                     onClick={() =>
                       setExpandedAdditional((prev) => ({
                         ...prev,

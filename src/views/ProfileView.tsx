@@ -1,13 +1,13 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Download, HardDrive, Trash2, Upload, Volume2, VolumeX } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Download, HardDrive, Trash2, Upload, Volume2, VolumeX } from 'lucide-react';
 import type { Locale, UserSettings } from '../domain/types';
-import { getTraditionCoverage, getTraditions, resolveText } from '../adapters/knowledgeAdapter';
 import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
 } from '../domain/types/knowledge';
 import { UI_COPY } from '../i18n/translations';
+import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
 import { Modal } from '../components/Modal';
 import {
   exportAllLocalData,
@@ -41,23 +41,6 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const t = UI_COPY[locale];
   const copy = t.interpretationSystem;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const traditions = useMemo(() => getTraditions(), []);
-  const baseTraditions = useMemo(
-    () => traditions.filter((tr) => tr.role === 'base'),
-    [traditions]
-  );
-  const additionalTraditions = useMemo(
-    () => traditions.filter((tr) => tr.role === 'additional'),
-    [traditions]
-  );
-
-  const coverageMap = useMemo(() => {
-    return Object.fromEntries(
-      traditions.map((tr) => [tr.id, getTraditionCoverage(tr.id)])
-    );
-  }, [traditions]);
-
-  const [expandedInfo, setExpandedInfo] = useState<Record<string, boolean>>({});
   const [persistMessage, setPersistMessage] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const [confirmWipeOpen, setConfirmWipeOpen] = useState(false);
@@ -84,6 +67,10 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       interpretationDisplayMode: mode,
       standaloneTraditionId: fallbackStandalone,
     });
+  };
+
+  const handleSelectStandalone = (tradId: AdditionalTraditionId | undefined) => {
+    onUpdateSettings(selectStandaloneTraditionSetting(settings, tradId));
   };
 
   const handleExportAll = async () => {
@@ -171,252 +158,17 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </div>
       </section>
 
-      {/* Block 1: Base Interpretation System (ARCANA vs Classic RWS) */}
-      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-            {copy.baseSystemTitle}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">{copy.baseSystemHint}</p>
-        </div>
-
-        <div className="space-y-3" role="radiogroup" aria-label={copy.baseSystemTitle}>
-          {baseTraditions.map((tr) => {
-            const baseId = tr.id as BaseInterpretationSystem;
-            const selected = settings.baseInterpretationSystem === baseId;
-            const cov = coverageMap[tr.id];
-            const infoOpen = Boolean(expandedInfo[tr.id]);
-
-            return (
-              <div
-                key={tr.id}
-                className={`rounded-xl border p-4 transition-colors ${
-                  selected
-                    ? 'border-[#D2B982] bg-[#303044]/85'
-                    : 'border-[#77718D]/25 bg-[#171923]/60'
-                }`}
-              >
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="radio"
-                    name="base-interpretation-system"
-                    checked={selected}
-                    onChange={() => handleSelectBaseSystem(baseId)}
-                    className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-display text-lg font-semibold text-[#F5F1F5]">
-                        {resolveText(tr.name, locale).text}
-                      </span>
-                      <span className="text-[11px] text-[#D2B982] tabular-nums">
-                        {copy.coverageFull}: {cov.fullCount}
-                        {cov.partialCount > 0 ? ` · ${copy.coveragePartial}: ${cov.partialCount}` : ''}{' '}
-                        {copy.coverageOfTotal} {cov.totalCards}
-                      </span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-[#C9C5D0]">
-                      {resolveText(tr.description, locale).text}
-                    </p>
-                  </div>
-                </label>
-
-                <div className="mt-2.5 pl-7">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedInfo((prev) => ({ ...prev, [tr.id]: !prev[tr.id] }))
-                    }
-                    className="inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-[#D2B982] hover:underline"
-                  >
-                    <span>{copy.limitationsHeading}</span>
-                    {infoOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                  </button>
-                  {infoOpen && (
-                    <div className="mt-2 space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3 text-[11px] leading-relaxed text-[#C9C5D0]">
-                      <p>{resolveText(tr.differenceFromBase, locale).text}</p>
-                      <p className="text-[#AAA5B8]">{resolveText(tr.limitations, locale).text}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Block 2: Interpretation Display Mode */}
-      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-            {copy.displayModeTitle}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">{copy.displayModeHint}</p>
-        </div>
-
-        <div className="space-y-2.5" role="radiogroup" aria-label={copy.displayModeTitle}>
-          {(
-            [
-              {
-                id: 'primary',
-                label: copy.modePrimaryLabel,
-                desc: copy.modePrimaryDesc,
-              },
-              {
-                id: 'comparison',
-                label: copy.modeComparisonLabel,
-                desc: copy.modeComparisonDesc,
-              },
-              {
-                id: 'additional_only',
-                label: copy.modeAdditionalOnlyLabel,
-                desc: copy.modeAdditionalOnlyDesc,
-              },
-            ] as const
-          ).map((modeOpt) => {
-            const selected = settings.interpretationDisplayMode === modeOpt.id;
-            return (
-              <label
-                key={modeOpt.id}
-                className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
-                  selected
-                    ? 'border-[#D2B982] bg-[#303044]/85'
-                    : 'border-[#77718D]/25 bg-[#171923]/60'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="interpretation-display-mode"
-                  checked={selected}
-                  onChange={() => handleSelectDisplayMode(modeOpt.id)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[#F5F1F5]">{modeOpt.label}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#C9C5D0]">{modeOpt.desc}</p>
-                </div>
-              </label>
-            );
-          })}
-        </div>
-
-        {settings.interpretationDisplayMode === 'additional_only' && (
-          <div className="space-y-2 rounded-xl border border-[#D2B982]/30 bg-[#171923]/65 p-4">
-            <label
-              htmlFor="standalone-tradition-select"
-              className="block text-xs font-semibold text-[#D2B982]"
-            >
-              {copy.standalonePickerLabel}
-            </label>
-            <select
-              id="standalone-tradition-select"
-              value={settings.standaloneTraditionId ?? ''}
-              onChange={(e) =>
-                onUpdateSettings(
-                  selectStandaloneTraditionSetting(
-                    settings,
-                    (e.target.value || undefined) as AdditionalTraditionId | undefined
-                  )
-                )
-              }
-              className="w-full rounded-xl border border-[#77718D]/35 bg-[#222438] px-3.5 py-2.5 text-sm text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
-            >
-              <option value="">{copy.standalonePickerLabel}</option>
-              {additionalTraditions.map((tr) => (
-                <option key={tr.id} value={tr.id}>
-                  {resolveText(tr.name, locale).text}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </section>
-
-      {/* Block 3: 6 Additional Traditions */}
-      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-            {copy.additionalTraditionsTitle}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
-            {copy.additionalTraditionsHint}
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          {additionalTraditions.map((tr) => {
-            const addId = tr.id as AdditionalTraditionId;
-            const checked = settings.enabledAdditionalTraditions.includes(addId);
-            const cov = coverageMap[tr.id];
-            const infoOpen = Boolean(expandedInfo[tr.id]);
-
-            return (
-              <div
-                key={tr.id}
-                className={`rounded-xl border p-4 transition-colors ${
-                  checked
-                    ? 'border-[#D2B982]/60 bg-[#303044]/75'
-                    : 'border-[#77718D]/25 bg-[#171923]/60'
-                }`}
-              >
-                <label className="flex min-h-[44px] cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => handleToggleAdditional(addId)}
-                    className="mt-1 h-5 w-5 shrink-0 accent-[#D2B982]"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-[#F5F1F5]">
-                        {resolveText(tr.name, locale).text}
-                      </span>
-                      <span className="text-[11px] text-[#C9C5D0] tabular-nums">
-                        {copy.coverageFull}: {cov.fullCount}
-                        {cov.partialCount > 0 ? ` · ${copy.coveragePartial}: ${cov.partialCount}` : ''}{' '}
-                        {copy.coverageOfTotal} {cov.totalCards}
-                      </span>
-                    </div>
-                    <p className="text-xs leading-relaxed text-[#C9C5D0]">
-                      {resolveText(tr.description, locale).text}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#AAA5B8]">
-                      <span>
-                        {tr.supportsReversed ? copy.supportsReversalsYes : copy.supportsReversalsNo}
-                      </span>
-                      {tr.isPsychologicalLens && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-[#D2B982]">{copy.jungianLensBadge}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </label>
-
-                <div className="mt-2.5 pl-8">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedInfo((prev) => ({ ...prev, [tr.id]: !prev[tr.id] }))
-                    }
-                    className="inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-[#D2B982] hover:underline"
-                  >
-                    <span>{copy.differenceToggle}</span>
-                    {infoOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                  </button>
-                  {infoOpen && (
-                    <div className="mt-2 space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3 text-[11px] leading-relaxed text-[#C9C5D0]">
-                      <p>{resolveText(tr.differenceFromBase, locale).text}</p>
-                      <p className="text-[#AAA5B8]">{resolveText(tr.limitations, locale).text}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+      <InterpretationSettingsPanel
+        locale={locale}
+        config={settings}
+        scopeTitle={copy.appScopeTitle}
+        scopeHint={copy.appScopeHint}
+        standaloneSelectId="profile-standalone-select"
+        onSelectBaseSystem={handleSelectBaseSystem}
+        onSelectDisplayMode={handleSelectDisplayMode}
+        onToggleAdditional={handleToggleAdditional}
+        onSelectStandalone={handleSelectStandalone}
+      />
 
       {/* Optional preferences */}
       <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">

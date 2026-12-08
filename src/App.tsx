@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigation, type MainTab } from './components/Navigation';
-import { resolveSwipeDirection, updateSwipeLock, type SwipeLock } from './domain/swipe';
+import {
+  resolveSwipeDirection,
+  shouldIgnoreSwipeTarget,
+  updateSwipeLock,
+  type SwipeLock,
+} from './domain/swipe';
 import type { ReadingRecord, UserSettings } from './domain/types';
 import type { TraditionId } from './domain/types/knowledge';
 import {
@@ -183,6 +188,7 @@ export function App() {
     const gesture = {
       active: false,
       mode: 'none' as 'none' | 'touch' | 'pointer',
+      multiTouch: false,
       pointerId: -1,
       startX: 0,
       startY: 0,
@@ -194,11 +200,8 @@ export function App() {
 
     const canStartSwipe = (target: EventTarget | null) => {
       if (subRouteRef.current !== 'none') return false;
-      if (document.querySelector('[role="dialog"]')) return false;
-      const node = target as HTMLElement | null;
-      if (node?.closest('input, textarea, select, [data-no-swipe="true"], [data-swipe-back="true"]')) {
-        return false;
-      }
+      if (el.querySelector('[data-swipe-back="true"]')) return false;
+      if (shouldIgnoreSwipeTarget(target, el)) return false;
       return true;
     };
 
@@ -238,7 +241,15 @@ export function App() {
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1 || !canStartSwipe(e.target)) return;
+      if (e.touches.length > 1) {
+        gesture.multiTouch = true;
+        gesture.active = false;
+        gesture.mode = 'none';
+        setSnapBack(true);
+        setDragOffsetX(0);
+        return;
+      }
+      if (gesture.multiTouch || !canStartSwipe(e.target)) return;
       const t = e.touches[0];
       gesture.active = true;
       gesture.mode = 'touch';
@@ -251,7 +262,19 @@ export function App() {
     };
 
     const onTouchMove = (e: TouchEvent) => {
-      if (!gesture.active || gesture.mode !== 'touch' || e.touches.length !== 1) return;
+      if (e.touches.length > 1) {
+        gesture.multiTouch = true;
+        if (gesture.active) {
+          gesture.active = false;
+          gesture.mode = 'none';
+          setSnapBack(true);
+          setDragOffsetX(0);
+        }
+        return;
+      }
+      if (gesture.multiTouch || !gesture.active || gesture.mode !== 'touch' || e.touches.length !== 1) {
+        return;
+      }
       const t = e.touches[0];
       const dx = t.clientX - gesture.startX;
       const dy = t.clientY - gesture.startY;
@@ -266,6 +289,14 @@ export function App() {
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      if (gesture.multiTouch) {
+        if (e.touches.length === 0) {
+          gesture.multiTouch = false;
+        }
+        gesture.active = false;
+        gesture.mode = 'none';
+        return;
+      }
       if (!gesture.active || gesture.mode !== 'touch') return;
       gesture.active = false;
       gesture.mode = 'none';
@@ -275,13 +306,14 @@ export function App() {
       finishGesture(dx, dy, false);
     };
 
-    const onTouchCancel = () => {
-      if (!gesture.active || gesture.mode !== 'touch') return;
+    const onTouchCancel = (e: TouchEvent) => {
+      if (gesture.multiTouch && e.touches.length === 0) {
+        gesture.multiTouch = false;
+      }
       gesture.active = false;
       gesture.mode = 'none';
-      const dx = gesture.lastX - gesture.startX;
-      const dy = gesture.lastY - gesture.startY;
-      finishGesture(dx, dy, true);
+      setSnapBack(true);
+      setDragOffsetX(0);
     };
 
     const onPointerDown = (e: PointerEvent) => {

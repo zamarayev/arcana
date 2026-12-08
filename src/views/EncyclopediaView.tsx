@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronUp, RotateCcw, Search } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronUp, Search, Settings } from 'lucide-react';
 import {
   getCard,
   getClaimsAndSources,
@@ -12,7 +12,6 @@ import {
   getPsychologyProfile,
   getSymbolism,
   getTradition,
-  getTraditions,
   resolveText,
 } from '../adapters/knowledgeAdapter';
 import { ALL_CARDS } from '../data/cards';
@@ -34,6 +33,7 @@ import { buildEditorialEnglishFallback } from '../domain/deck';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import {
   loadEncyclopediaReviewConfig,
@@ -83,18 +83,11 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
   onBack,
 }) => {
-  const t = UI_COPY[locale];
-  const copy = t.interpretationSystem;
-  const traditions = useMemo(() => getTraditions(), []);
-  const additionalCatalog = useMemo(
-    () => traditions.filter((tr) => tr.role === 'additional'),
-    [traditions]
-  );
-
   const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(() =>
     loadEncyclopediaReviewConfig()
   );
-  const [additionalsPickerOpen, setAdditionalsPickerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSavedNotice, setSettingsSavedNotice] = useState(false);
   const [search, setSearch] = useState('');
   const [arcanaFilter, setArcanaFilter] = useState<'all' | ArcanaType>('all');
   const [suitFilter, setSuitFilter] = useState<'all' | TarotSuit>('all');
@@ -105,28 +98,68 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [openingState, setOpeningState] = useState<{ cardId: string; burst: number } | null>(null);
   const openTimerRef = useRef<number | null>(null);
+  const savedNoticeTimerRef = useRef<number | null>(null);
   const catalogScrollRef = useRef(0);
   const hadSelectedCardRef = useRef(false);
-  const reviewPanelRef = useRef<HTMLDivElement | null>(null);
 
   const updateConfig = useCallback((next: InterpretationConfigSnapshot) => {
     const saved = saveEncyclopediaReviewConfig(next);
     setLocalConfig(saved);
-  }, []);
-
-  const handleOpenAdditionalSelector = useCallback(() => {
-    setAdditionalsPickerOpen(true);
+    setSettingsSavedNotice(true);
     if (typeof window !== 'undefined') {
-      window.requestAnimationFrame(() => {
-        reviewPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
+      }
+      savedNoticeTimerRef.current = window.setTimeout(() => {
+        savedNoticeTimerRef.current = null;
+        setSettingsSavedNotice(false);
+      }, 2000);
     }
   }, []);
+
+  const handleSelectBaseSystem = useCallback(
+    (baseId: BaseInterpretationSystem) => {
+      updateConfig({
+        ...localConfig,
+        baseInterpretationSystem: baseId,
+      });
+    },
+    [localConfig, updateConfig]
+  );
+
+  const handleSelectDisplayMode = useCallback(
+    (mode: InterpretationDisplayMode) => {
+      updateConfig({
+        ...localConfig,
+        interpretationDisplayMode: mode,
+        standaloneTraditionId:
+          localConfig.standaloneTraditionId ?? localConfig.enabledAdditionalTraditions[0],
+      });
+    },
+    [localConfig, updateConfig]
+  );
+
+  const handleToggleAdditional = useCallback(
+    (tradId: AdditionalTraditionId) => {
+      updateConfig(toggleEncyclopediaAdditionalTradition(localConfig, tradId));
+    },
+    [localConfig, updateConfig]
+  );
+
+  const handleSelectStandalone = useCallback(
+    (tradId: AdditionalTraditionId | undefined) => {
+      updateConfig(selectEncyclopediaStandaloneTradition(localConfig, tradId));
+    },
+    [localConfig, updateConfig]
+  );
 
   useEffect(() => {
     return () => {
       if (openTimerRef.current !== null) {
         window.clearTimeout(openTimerRef.current);
+      }
+      if (savedNoticeTimerRef.current !== null) {
+        window.clearTimeout(savedNoticeTimerRef.current);
       }
     };
   }, []);
@@ -135,14 +168,24 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     setSelectedCard(null);
   }, []);
 
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+  }, []);
+
+  const settingsSwipe = useSwipeBack({
+    enabled: settingsOpen,
+    onBack: closeSettings,
+    resetKey: 'settings',
+  });
+
   const detailSwipe = useSwipeBack({
-    enabled: Boolean(selectedCard),
+    enabled: Boolean(selectedCard) && !settingsOpen,
     onBack: closeCardDetail,
     resetKey: selectedCard?.id ?? null,
   });
 
   const catalogSwipe = useSwipeBack({
-    enabled: !selectedCard,
+    enabled: !selectedCard && !settingsOpen,
     onBack,
     resetKey: 'catalog',
   });
@@ -239,6 +282,73 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
       );
     });
   }, [search, arcanaFilter, suitFilter, locale]);
+
+  const t = UI_COPY[locale];
+
+  useLayoutEffect(() => {
+    if (!settingsOpen) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [settingsOpen]);
+
+  if (settingsOpen) {
+    return (
+      <div
+        ref={settingsSwipe.containerRef}
+        key="encyclopedia-settings"
+        {...settingsSwipe.containerProps}
+        className="animate-view-up mx-auto max-w-3xl touch-pan-y"
+      >
+        <div style={settingsSwipe.dragStyle} className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={closeSettings}
+              className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              <span>{t.encyclopedia.title}</span>
+            </button>
+            {settingsSavedNotice && (
+              <span className="rounded-lg border border-[#D2B982]/40 bg-[#D2B982]/10 px-2.5 py-1 text-xs font-medium text-[#D2B982]">
+                {t.encyclopedia.settingsSavedNote}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <h1 className="font-display text-3xl font-semibold text-[#F5F1F5] sm:text-4xl">
+              {t.encyclopedia.settingsTitle}
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-[#C9C5D0]">
+              {t.encyclopedia.settingsSubtitle}
+            </p>
+          </div>
+
+          <InterpretationSettingsPanel
+            locale={locale}
+            config={localConfig}
+            standaloneSelectId="encyclopedia-standalone-select"
+            onSelectBaseSystem={handleSelectBaseSystem}
+            onSelectDisplayMode={handleSelectDisplayMode}
+            onToggleAdditional={handleToggleAdditional}
+            onSelectStandalone={handleSelectStandalone}
+          />
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="button"
+              onClick={closeSettings}
+              className="inline-flex min-h-[44px] items-center rounded-xl bg-[#D2B982] px-5 py-2.5 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90"
+            >
+              {t.encyclopedia.settingsDoneCta}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (selectedCard) {
     const isAdditionalOnly = localConfig.interpretationDisplayMode === 'additional_only';
@@ -391,175 +501,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.keywords}: </span>
                 {cardKeywords.join(' · ')}
               </div>
-
-              {/* Independent Review & Comparison Controls (isolated from Profile settings) */}
-              <div
-                ref={reviewPanelRef}
-                data-no-swipe="true"
-                className="space-y-2.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/65 p-3"
-              >
-                <div className="space-y-0.5">
-                  <p className="text-[11px] font-semibold text-[#D2B982]">
-                    {t.encyclopedia.reviewModeBadge}
-                  </p>
-                  <p className="text-[11px] leading-snug text-[#AAA5B8]">
-                    {t.encyclopedia.reviewModeSubnote}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      { id: 'primary', label: copy.modePrimaryLabel },
-                      { id: 'comparison', label: copy.modeComparisonLabel },
-                      { id: 'additional_only', label: copy.modeAdditionalOnlyLabel },
-                    ] as Array<{ id: InterpretationDisplayMode; label: string }>
-                  ).map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() =>
-                        updateConfig({
-                          ...localConfig,
-                          interpretationDisplayMode: m.id,
-                          standaloneTraditionId:
-                            localConfig.standaloneTraditionId ??
-                            localConfig.enabledAdditionalTraditions[0],
-                        })
-                      }
-                      className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                        localConfig.interpretationDisplayMode === m.id
-                          ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
-                          : 'border-[#77718D]/30 bg-[#222438] text-[#C9C5D0] hover:text-[#F5F1F5]'
-                      }`}
-                    >
-                      {m.label}
-                    </button>
-                  ))}
-                </div>
-
-                {!isAdditionalOnly ? (
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[11px] text-[#AAA5B8]">{copy.baseSystemTitle}:</span>
-                        {(['arcana_editorial', 'rws'] as BaseInterpretationSystem[]).map((baseId) => {
-                          const tr = getTradition(baseId);
-                          const isActive = localConfig.baseInterpretationSystem === baseId;
-                          return (
-                            <button
-                              key={baseId}
-                              type="button"
-                              onClick={() =>
-                                updateConfig({
-                                  ...localConfig,
-                                  baseInterpretationSystem: baseId,
-                                })
-                              }
-                              className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                                isActive
-                                  ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
-                                  : 'border-[#77718D]/25 bg-[#222438]/70 text-[#C9C5D0] hover:text-[#F5F1F5]'
-                              }`}
-                            >
-                              {tr ? resolveText(tr.name, locale).text : baseId}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => setAdditionalsPickerOpen((prev) => !prev)}
-                        className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#77718D]/30 bg-[#222438]/80 px-2.5 py-1 text-[11px] font-medium text-[#D2B982] hover:border-[#D2B982]/60"
-                      >
-                        <span>
-                          {t.encyclopedia.additionalTraditionsToggle} (
-                          {localConfig.enabledAdditionalTraditions.length})
-                        </span>
-                        {additionalsPickerOpen ? (
-                          <ChevronUp className="h-3.5 w-3.5" />
-                        ) : (
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        )}
-                      </button>
-                    </div>
-
-                    {additionalsPickerOpen && (
-                      <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-[#77718D]/20 bg-[#222438]/60 p-2.5 sm:grid-cols-2">
-                        {additionalCatalog.map((tr) => {
-                          const addId = tr.id as AdditionalTraditionId;
-                          const checked = localConfig.enabledAdditionalTraditions.includes(addId);
-                          return (
-                            <label
-                              key={tr.id}
-                              className={`flex min-h-[34px] cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] transition-colors ${
-                                checked
-                                  ? 'border-[#D2B982]/60 bg-[#D2B982]/12 text-[#F5F1F5]'
-                                  : 'border-[#77718D]/20 bg-[#171923]/60 text-[#C9C5D0] hover:text-[#F5F1F5]'
-                              }`}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() =>
-                                  updateConfig(
-                                    toggleEncyclopediaAdditionalTradition(localConfig, addId)
-                                  )
-                                }
-                                className="h-3.5 w-3.5 shrink-0 accent-[#D2B982]"
-                              />
-                              <span className="truncate">{resolveText(tr.name, locale).text}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <select
-                      aria-label={copy.standalonePickerLabel}
-                      value={localConfig.standaloneTraditionId ?? ''}
-                      onChange={(e) => {
-                        const nextStandalone = (e.target.value || undefined) as
-                          | AdditionalTraditionId
-                          | undefined;
-                        updateConfig(
-                          selectEncyclopediaStandaloneTradition(localConfig, nextStandalone)
-                        );
-                      }}
-                      className="min-w-[180px] flex-1 rounded-lg border border-[#77718D]/35 bg-[#222438] px-3 py-1.5 text-xs text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
-                    >
-                      <option value="">{copy.standalonePickerLabel}</option>
-                      {additionalCatalog.map((tr) => (
-                        <option key={tr.id} value={tr.id}>
-                          {resolveText(tr.name, locale).text}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateConfig({
-                          ...localConfig,
-                          interpretationDisplayMode: 'primary',
-                        })
-                      }
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#D2B982]/45 bg-[#222438] px-2.5 py-1 text-[11px] font-medium text-[#D2B982] hover:bg-[#D2B982] hover:text-[#171923]"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      <span>{copy.returnToPrimaryCta}</span>
-                    </button>
-                  </div>
-                )}
-
-                {activeTraditionObj && (
-                  <p className="text-[11px] leading-relaxed text-[#AAA5B8]">
-                    {resolveText(activeTraditionObj.distinguishingNotes, locale).text}
-                  </p>
-                )}
-              </div>
             </div>
           </div>
 
@@ -581,8 +522,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 orientation="upright"
                 card={selectedCard}
                 cardId={selectedCard.id}
-                onUpdateConfig={updateConfig}
-                onOpenAdditionalSelector={handleOpenAdditionalSelector}
               />
             </div>
 
@@ -749,7 +688,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
                   <button
                     type="button"
-                    data-no-swipe="true"
                     onClick={() => setSymbolismOpen((prev) => !prev)}
                     className="flex min-h-[42px] w-full items-center justify-between px-4 py-2 text-left text-xs font-semibold text-[#D2B982]"
                   >
@@ -806,7 +744,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
                 <button
                   type="button"
-                  data-no-swipe="true"
                   onClick={() => setPsychologyOpen((prev) => !prev)}
                   className="flex min-h-[44px] w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[#D2B982]"
                 >
@@ -899,7 +836,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   <div className="flex gap-1.5 rounded-xl border border-[#77718D]/25 bg-[#171923]/70 p-1">
                     <button
                       type="button"
-                      data-no-swipe="true"
                       onClick={() => setSphereOrientation('upright')}
                       className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
                         effectiveSphereOrientation === 'upright'
@@ -911,7 +847,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      data-no-swipe="true"
                       onClick={() => setSphereOrientation('reversed')}
                       className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
                         effectiveSphereOrientation === 'reversed'
@@ -1005,7 +940,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
                 <button
                   type="button"
-                  data-no-swipe="true"
                   onClick={() => setSourcesOpen((prev) => !prev)}
                   className="flex min-h-[40px] w-full items-center justify-between px-3.5 py-2 text-left text-xs font-medium text-[#D2B982]"
                 >
@@ -1064,11 +998,22 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
         <span>{t.common.back}</span>
       </button>
 
-      <div>
-        <h1 className="font-display text-3xl font-semibold text-[#F5F1F5] sm:text-4xl">
-          {t.encyclopedia.title}
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm text-[#C9C5D0]">{t.encyclopedia.subtitle}</p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <h1 className="font-display text-3xl font-semibold text-[#F5F1F5] sm:text-4xl">
+            {t.encyclopedia.title}
+          </h1>
+          <p className="mt-2 max-w-2xl text-sm text-[#C9C5D0]">{t.encyclopedia.subtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSettingsOpen(true)}
+          aria-label={t.encyclopedia.settingsButtonLabel}
+          title={t.encyclopedia.settingsButtonLabel}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#77718D]/30 bg-[#222438] text-[#D2B982] transition-colors hover:border-[#D2B982]/70 hover:bg-[#303044]"
+        >
+          <Settings className="h-5 w-5" />
+        </button>
       </div>
 
       <div className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-5">

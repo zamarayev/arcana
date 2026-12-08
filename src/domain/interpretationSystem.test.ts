@@ -38,8 +38,10 @@ import {
   toggleAdditionalTraditionSetting,
   upsertReading,
 } from '../infrastructure/storage';
+import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
 import { DailyView } from '../views/DailyView';
 import { EncyclopediaView } from '../views/EncyclopediaView';
+import { ProfileView } from '../views/ProfileView';
 import {
   buildCardInterpretationSnapshots,
   buildEditorialEnglishFallback,
@@ -1189,12 +1191,23 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     expect(exported.settings.enabledAdditionalTraditions).toEqual([]);
   });
 
-  it('10. Empty additional traditions displays compact single-line notice across RU/UK/EN with no bulky block in app views', () => {
+  it('10. CardInterpretationBlocks is pure display with compact empty notice and zero embedded controls across RU/UK/EN', () => {
     const fool = CARDS_BY_ID['major-00-fool'];
     const emptyComparisonConfig: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'comparison',
+    };
+    const primaryWithAdditionalsConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'primary',
+    };
+    const standaloneConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'marseille',
     };
 
     const expectedCompactByLocale = {
@@ -1208,34 +1221,165 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
         expectedCompactByLocale[loc]
       );
 
-      // App screens (Daily / Solar / Spreads / History) omit onOpenAdditionalSelector
-      const appHtml = renderToStaticMarkup(
-        React.createElement(CardInterpretationBlocks, {
-          locale: loc,
-          config: emptyComparisonConfig,
-          orientation: 'upright',
-          card: fool,
-          cardId: fool.id,
-        })
-      );
-      expect(appHtml).toContain(expectedCompactByLocale[loc]);
-      expect(appHtml).not.toContain(UI_COPY[loc].interpretationSystem.configureAdditionalsCta);
-      expect(appHtml).not.toContain(UI_COPY[loc].interpretationSystem.additionalSectionHeading);
+      for (const cfg of [emptyComparisonConfig, primaryWithAdditionalsConfig, standaloneConfig]) {
+        const html = renderToStaticMarkup(
+          React.createElement(CardInterpretationBlocks, {
+            locale: loc,
+            config: cfg,
+            orientation: 'upright',
+            card: fool,
+            cardId: fool.id,
+          })
+        );
+        expect(html).not.toContain('<select');
+        expect(html).not.toContain('<input');
+        expect(html).not.toContain('type="checkbox"');
+        expect(html).not.toContain('type="radio"');
+        expect(html).not.toContain('Включить сравнение');
+        expect(html).not.toContain('Вернуться к основной системе');
+      }
 
-      // Encyclopedia review mode passes onOpenAdditionalSelector -> compact action CTA appears beside the compact line
-      const encHtml = renderToStaticMarkup(
+      const emptyCompHtml = renderToStaticMarkup(
         React.createElement(CardInterpretationBlocks, {
           locale: loc,
           config: emptyComparisonConfig,
           orientation: 'upright',
           card: fool,
           cardId: fool.id,
-          onOpenAdditionalSelector: () => {},
         })
       );
-      expect(encHtml).toContain(expectedCompactByLocale[loc]);
-      expect(encHtml).toContain(UI_COPY[loc].interpretationSystem.configureAdditionalsCta);
+      expect(emptyCompHtml).toContain(expectedCompactByLocale[loc]);
+      expect(emptyCompHtml).not.toContain('<button');
+      expect(emptyCompHtml).not.toContain(UI_COPY[loc].interpretationSystem.additionalSectionHeading);
     }
+  });
+
+  it('11. Encyclopedia catalog exposes only compact Gear settings button while Profile & Encyclopedia settings share the same panel structure cleanly', () => {
+    const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const encCatalogHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(EncyclopediaView, {
+            locale: loc,
+            onBack: () => {},
+          })
+        )
+      );
+      expect(encCatalogHtml).toContain(`aria-label="${UI_COPY[loc].encyclopedia.settingsButtonLabel}"`);
+      expect(encCatalogHtml).not.toContain(UI_COPY[loc].interpretationSystem.baseSystemTitle);
+      expect(encCatalogHtml).not.toContain(UI_COPY[loc].interpretationSystem.displayModeTitle);
+      expect(encCatalogHtml).not.toContain(UI_COPY[loc].interpretationSystem.additionalTraditionsTitle);
+
+      const profileHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(ProfileView, {
+            locale: loc,
+            settings: { ...DEFAULT_SETTINGS, locale: loc },
+            pendingSyncCount: 0,
+            isSoundOn: false,
+            onToggleSound: () => {},
+            onUpdateSettings: async () => {},
+            onRefreshData: async () => {},
+            onWipeAllData: async () => {},
+          })
+        )
+      );
+      expect(profileHtml).toContain(UI_COPY[loc].interpretationSystem.appScopeTitle);
+      expect(profileHtml).toContain(UI_COPY[loc].interpretationSystem.baseSystemTitle);
+      expect(profileHtml).toContain(UI_COPY[loc].interpretationSystem.displayModeTitle);
+      expect(profileHtml).toContain(UI_COPY[loc].interpretationSystem.additionalTraditionsTitle);
+
+      const encSettingsPanelHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(InterpretationSettingsPanel, {
+            locale: loc,
+            config: DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
+            standaloneSelectId: 'encyclopedia-standalone-select',
+            onSelectBaseSystem: () => {},
+            onSelectDisplayMode: () => {},
+            onToggleAdditional: () => {},
+            onSelectStandalone: () => {},
+          })
+        )
+      );
+      expect(encSettingsPanelHtml).toContain(UI_COPY[loc].interpretationSystem.baseSystemTitle);
+      expect(encSettingsPanelHtml).toContain(UI_COPY[loc].interpretationSystem.displayModeTitle);
+      expect(encSettingsPanelHtml).toContain(UI_COPY[loc].interpretationSystem.additionalTraditionsTitle);
+      expect(encSettingsPanelHtml).toContain('base-interpretation-system-encyclopedia-standalone-select');
+    }
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('12. Preserves strict trilingual UI hygiene (no Russian characters in UK, no Cyrillic prose leakage in EN)', () => {
+    const collectStrings = (val: unknown): string[] => {
+      if (typeof val === 'string') return [val];
+      if (Array.isArray(val)) return val.flatMap(collectStrings);
+      if (val && typeof val === 'object') return Object.values(val).flatMap(collectStrings);
+      return [];
+    };
+
+    const ukStrings = collectStrings(UI_COPY.uk);
+    for (const s of ukStrings) {
+      expect(s).not.toMatch(/[ыэёъЫЭЁЪ]/);
+      expect(s).not.toContain('безвозвратно');
+    }
+
+    const enStrings = collectStrings(UI_COPY.en);
+    for (const s of enStrings) {
+      expect(s).not.toMatch(/[\u0400-\u04FF]/);
+    }
+  });
+
+  it('13. Full cross-circuit reload & persistence isolation across all 4 fields', async () => {
+    // 1. Set Profile app settings
+    await saveSettings({
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'golden_dawn',
+    });
+
+    // 2. Set completely different Encyclopedia review settings
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['marseille', 'thoth'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'thoth',
+    });
+
+    // 3. Reload both circuits independently and assert full divergence
+    const reloadedGlobal = await loadSettings();
+    const reloadedEnc = loadEncyclopediaReviewConfig();
+
+    expect(extractInterpretationConfig(reloadedGlobal)).toEqual({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['golden_dawn'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'golden_dawn',
+    });
+    expect(reloadedEnc).toEqual({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['marseille', 'thoth'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'thoth',
+    });
+
+    // 4. Mutate global again and confirm Encyclopedia reload stays intact
+    await saveSettings({
+      ...reloadedGlobal,
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['etteilla'],
+      interpretationDisplayMode: 'primary',
+      standaloneTraditionId: 'etteilla',
+    });
+    expect(loadEncyclopediaReviewConfig()).toEqual({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['marseille', 'thoth'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'thoth',
+    });
   });
 });
 
