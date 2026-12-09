@@ -9,13 +9,13 @@ export type ScreenBackgroundKey =
 export interface ScreenBackgroundConfig {
   /** Path under `public/` (e.g. '/backgrounds/bg-home.jpg'). Omit to use fallback celestial gradient. */
   image?: string;
-  /** Dark contrast overlay opacity between 0.35 and 0.55 (defaults to 0.45). */
+  /** Dark contrast overlay opacity between 0.35 and 0.55 (defaults to 0.44). */
   overlayOpacity?: number;
 }
 
 /**
- * Fallback background used when a screen has no custom image yet.
- * Deep starry midnight indigo matching bg-home.jpg and bg-spreads.jpg without referencing missing files.
+ * Fallback background used when a screen has no custom image yet or fails to load.
+ * Deep starry midnight indigo matching the five ARCANA backgrounds without referencing missing files.
  */
 export const FALLBACK_CELESTIAL_BACKGROUND = [
   'radial-gradient(1.5px 1.5px at 18% 22%, rgba(210, 185, 130, 0.55) 0%, transparent 100%)',
@@ -28,19 +28,31 @@ export const FALLBACK_CELESTIAL_BACKGROUND = [
 
 /**
  * Unified screen-to-background registry for ARCANA.
- * To enable a background image for another screen later (e.g. shop, history, profile, encyclopedia),
- * drop the file into `public/backgrounds/` and add `{ image: '/backgrounds/bg-<name>.jpg' }` below.
+ * To enable a background image for another route later (e.g. daily, solar, encyclopedia),
+ * place the file in `public/backgrounds/` and add `{ image: '/backgrounds/bg-<name>.jpg' }`.
  */
 export const SCREEN_BACKGROUNDS: Record<ScreenBackgroundKey, ScreenBackgroundConfig> = {
-  home: { image: '/backgrounds/bg-home.jpg', overlayOpacity: 0.44 },
-  spreads: { image: '/backgrounds/bg-spreads.jpg', overlayOpacity: 0.48 },
-  shop: {},
-  history: {},
-  profile: {},
+  home: { image: '/backgrounds/bg-home.jpg', overlayOpacity: 0.42 },
+  spreads: { image: '/backgrounds/bg-spreads.jpg', overlayOpacity: 0.46 },
+  shop: { image: '/backgrounds/bg-shop.jpg', overlayOpacity: 0.44 },
+  history: { image: '/backgrounds/bg-history.jpg', overlayOpacity: 0.44 },
+  profile: { image: '/backgrounds/bg-profile.jpg', overlayOpacity: 0.44 },
   daily: {},
   solar: {},
   encyclopedia: {},
 };
+
+/**
+ * Ordered list of configured background image URLs for low-priority idle prefetching.
+ * Home is first as the critical entry screen.
+ */
+export const BACKGROUND_IMAGE_URLS: readonly string[] = Array.from(
+  new Set(
+    Object.values(SCREEN_BACKGROUNDS)
+      .map((entry) => entry.image)
+      .filter((src): src is string => Boolean(src))
+  )
+);
 
 export function resolveActiveScreenKey(
   subRoute: 'none' | 'daily' | 'solar' | 'encyclopedia',

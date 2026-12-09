@@ -458,32 +458,30 @@ export function App() {
     [todayDailyReadings]
   );
 
-  if (!loaded) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#171923] text-[#D2B982]">
-        <span className="font-display text-2xl tracking-widest">ARCANA</span>
-      </div>
-    );
-  }
-
   const activeBackgroundKey = resolveActiveScreenKey(subRoute, activeTab);
 
   return (
     <div className="relative flex min-h-screen flex-col bg-[#101321] text-[#F5F1F5]">
       <ScreenBackdrop screenKey={activeBackgroundKey} />
 
-      <Navigation
-        activeTab={activeTab}
-        onSelectTab={selectMainTab}
-        onOpenDaily={() => openSubRoute('daily')}
-        locale={settings.locale}
-        onToggleLocale={handleToggleLocale}
-        isSoundOn={isSoundOn}
-        onToggleSound={toggleSound}
-        isOnline={isOnline}
-      />
+      {!loaded ? (
+        <div className="relative z-10 flex min-h-screen flex-1 items-center justify-center text-[#D2B982]">
+          <span className="font-display text-2xl tracking-widest">ARCANA</span>
+        </div>
+      ) : (
+        <>
+          <Navigation
+            activeTab={activeTab}
+            onSelectTab={selectMainTab}
+            onOpenDaily={() => openSubRoute('daily')}
+            locale={settings.locale}
+            onToggleLocale={handleToggleLocale}
+            isSoundOn={isSoundOn}
+            onToggleSound={toggleSound}
+            isOnline={isOnline}
+          />
 
-      <main
+          <main
         ref={swipeAreaRef}
         onClickCapture={(e) => {
           if (suppressClickRef.current) {
@@ -594,6 +592,8 @@ export function App() {
         </div>
         </div>
       </main>
+        </>
+      )}
     </div>
   );
 }
