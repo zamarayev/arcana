@@ -1,14 +1,22 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
   open: boolean;
   title: string;
   onClose: () => void;
+  position?: 'top' | 'center';
   children: React.ReactNode;
 }
 
-export const Modal: React.FC<ModalProps> = ({ open, title, onClose, children }) => {
+export const Modal: React.FC<ModalProps> = ({
+  open,
+  title,
+  onClose,
+  position = 'top',
+  children,
+}) => {
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -20,12 +28,18 @@ export const Modal: React.FC<ModalProps> = ({ open, title, onClose, children }) 
 
   if (!open) return null;
 
-  return (
+  const alignmentClasses =
+    position === 'top'
+      ? 'items-start justify-center pt-[max(3.75rem,calc(env(safe-area-inset-top,0px)+3.5rem))] pb-24 sm:pt-20'
+      : 'items-center justify-center py-8';
+
+  const modalContent = (
     <div
-      className="animate-backdrop-fade fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className={`animate-backdrop-fade fixed inset-0 z-50 flex overflow-y-auto overscroll-contain bg-black/70 px-4 backdrop-blur-sm ${alignmentClasses}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="arcana-modal-title"
+      data-modal-position={position}
       onClick={onClose}
     >
       <div
@@ -49,4 +63,10 @@ export const Modal: React.FC<ModalProps> = ({ open, title, onClose, children }) 
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalContent, document.body);
+  }
+
+  return modalContent;
 };

@@ -39,8 +39,10 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<ReadingRecord | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const handleBackToList = useCallback(() => {
+    setConfirmDeleteTarget(null);
     onSelectReading(null);
   }, [onSelectReading]);
 
@@ -134,6 +136,50 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
       hour: '2-digit',
       minute: '2-digit',
     }).format(new Date(iso));
+
+  const deleteConfirmModal = (
+    <Modal
+      open={Boolean(confirmDeleteTarget)}
+      title={t.history.deleteConfirmTitle}
+      position="top"
+      onClose={() => {
+        if (!isDeleting) setConfirmDeleteTarget(null);
+      }}
+    >
+      <p className="text-sm leading-relaxed text-[#C9C5D0]">{t.history.deleteConfirmDesc}</p>
+      <div className="mt-6 flex items-center justify-end gap-3">
+        <button
+          type="button"
+          disabled={isDeleting}
+          onClick={() => setConfirmDeleteTarget(null)}
+          className="min-h-[44px] rounded-xl border border-[#77718D]/35 bg-[#303044] px-4 py-2 text-sm font-medium text-[#F5F1F5] disabled:opacity-60"
+        >
+          {t.common.cancel}
+        </button>
+        <button
+          type="button"
+          disabled={isDeleting}
+          onClick={async () => {
+            if (!confirmDeleteTarget || isDeleting) return;
+            const target = confirmDeleteTarget;
+            setIsDeleting(true);
+            try {
+              await onDeleteReading(target);
+              setConfirmDeleteTarget(null);
+              if (selectedReading?.id === target.id) {
+                onSelectReading(null);
+              }
+            } finally {
+              setIsDeleting(false);
+            }
+          }}
+          className="min-h-[44px] rounded-xl bg-[#B8A6A0] px-4 py-2 text-sm font-semibold text-[#171923] disabled:opacity-60"
+        >
+          {t.common.delete}
+        </button>
+      </div>
+    </Modal>
+  );
 
   if (selectedReading) {
     const syncText =
@@ -346,35 +392,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
         </div>
 
-        <Modal
-          open={Boolean(confirmDeleteTarget)}
-          title={t.history.deleteConfirmTitle}
-          onClose={() => setConfirmDeleteTarget(null)}
-        >
-          <p className="text-sm leading-relaxed text-[#C9C5D0]">{t.history.deleteConfirmDesc}</p>
-          <div className="mt-6 flex items-center justify-end gap-3">
-            <button
-              type="button"
-              onClick={() => setConfirmDeleteTarget(null)}
-              className="min-h-[44px] rounded-xl border border-[#77718D]/35 bg-[#303044] px-4 py-2 text-sm font-medium text-[#F5F1F5]"
-            >
-              {t.common.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                if (confirmDeleteTarget) {
-                  await onDeleteReading(confirmDeleteTarget);
-                  setConfirmDeleteTarget(null);
-                  onSelectReading(null);
-                }
-              }}
-              className="min-h-[44px] rounded-xl bg-[#B8A6A0] px-4 py-2 text-sm font-semibold text-[#171923]"
-            >
-              {t.common.delete}
-            </button>
-          </div>
-        </Modal>
+        {deleteConfirmModal}
         </div>
       </div>
     );
@@ -468,7 +486,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   )}
                 </button>
 
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleToggleFavorite(reading)}
@@ -488,12 +506,23 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                   >
                     {t.common.open}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteTarget(reading)}
+                    aria-label={t.common.delete}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#B8A6A0]/40 bg-[#222438] px-3 py-2 text-xs font-medium text-[#B8A6A0] transition-colors hover:bg-[#B8A6A0]/15 focus-visible:outline-2 focus-visible:outline-[#D2B982]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>{t.common.delete}</span>
+                  </button>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {deleteConfirmModal}
     </div>
   );
 };
