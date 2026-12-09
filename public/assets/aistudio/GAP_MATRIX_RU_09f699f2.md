@@ -1,0 +1,4 @@
+# Исходная матрица пробелов — перепроверить на актуальном HEAD
+Предыдущий аудит зафиксировал: supplement v4.1 содержит 490 записей; у всех meaning/light/shadow/advice, но `contexts` отсутствуют. Тип `Interpretation` уже поддерживает general/love/career/finance/family/friendship/self_discovery/creativity/wellbeing/spirituality/choices/advice. `SymbolElement` разделяет наблюдение и интерпретацию, имеет scope и deckId. `PsychologyProfile` содержит архетипы, конфликты, защиты, ресурсы, развитие, вопросы и epistemicNote. `Correspondence` типизирован. `SynthesisRule` поддерживает AST и curated combinations. Ранее отмечалась возможная потеря индивидуального provenance в адаптере — проверить снова.
+
+Проверить фактическое покрытие по каждой из 78 карт, традиции, ориентации и контексту. Не копировать старые числа без пересчёта. Не требовать одинаковых контекстов от всех школ. Не считать перевод, keyword или общее значение полноценной тематической трактовкой.

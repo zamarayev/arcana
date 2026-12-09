@@ -1,0 +1,52 @@
+{
+  "packageId": "arcana-knowledge-expansion",
+  "packageVersion": "4.2.0",
+  "schemaVersion": "4.0.0-compatible",
+  "name": "ARCANA Knowledge Package v4.2 — Encyclopedia Depth",
+  "description": "Phased additive expansion",
+  "supportedLocales": [
+    "ru",
+    "uk",
+    "en"
+  ],
+  "createdAt": "2026-12-09",
+  "baselineCommit": "58b5c8c817c9c9aac774104293978fa23d3ae93a",
+  "modules": [
+    {
+      "id": "thematic-interpretations",
+      "path": "data/thematic_interpretations.json",
+      "version": "4.2.0",
+      "required": false,
+      "recordCount": 0
+    },
+    {
+      "id": "visual-symbolism",
+      "path": "data/visual_symbolism.json",
+      "version": "4.2.0",
+      "required": false,
+      "recordCount": 0
+    },
+    {
+      "id": "psychology-profiles",
+      "path": "data/psychology_profiles.json",
+      "version": "4.2.0",
+      "required": false,
+      "recordCount": 0
+    },
+    {
+      "id": "tradition-correspondences",
+      "path": "data/tradition_correspondences.json",
+      "version": "4.2.0",
+      "required": false,
+      "recordCount": 0
+    },
+    {
+      "id": "card-combinations",
+      "path": "data/card_combinations.json",
+      "version": "4.2.0",
+      "required": false,
+      "recordCount": 0
+    }
+  ],
+  "continuationProtocol": "One bounded phase per AI Studio turn; update docs/KNOWLEDGE_V4_2_PROGRESS.md; user sends Продолжить."
+}

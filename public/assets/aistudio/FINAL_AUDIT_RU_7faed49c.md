@@ -1,0 +1,2 @@
+# Финальный аудит v4.2
+Выполнить после фаз 0–9: проверить manifest; схемы и TS-типы; канонические ID; дубли; все sourceRefs/claimRefs и URL; provenance/confidence/status; RU/UK/EN; reversal policy; coverage по карте/традиции/контексту; UI пустых состояний; отсутствие потери provenance; неизменность v4.0/v4.1 и старых snapshots; lint/test/build; офлайн и отсутствие runtime API. Создать `docs/KNOWLEDGE_V4_2_FINAL_AUDIT.md`. Статус COMPLETE допустим только при отсутствии критических ошибок.

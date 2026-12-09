@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "psychology_profiles.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "cardId",
+    "traditionId",
+    "archetypes",
+    "innerConflicts",
+    "motivation",
+    "fears",
+    "needs",
+    "defenseStrategies",
+    "shadow",
+    "resources",
+    "development",
+    "reflectionQuestions",
+    "epistemicNote",
+    "provenance"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "cardId": {
+      "type": "string"
+    },
+    "traditionId": {
+      "type": "string"
+    },
+    "archetypes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ru",
+          "uk",
+          "en"
+        ],
+        "properties": {
+          "ru": {
+            "type": "string"
+          },
+          "uk": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "innerConflicts": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "motivation": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fears": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "needs": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "defenseStrategies": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "shadow": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "resources": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "development": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "reflectionQuestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "ru",
+          "uk",
+          "en"
+        ],
+        "properties": {
+          "ru": {
+            "type": "string"
+          },
+          "uk": {
+            "type": "string"
+          },
+          "en": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "epistemicNote": {
+      "type": "object",
+      "required": [
+        "ru",
+        "uk",
+        "en"
+      ],
+      "properties": {
+        "ru": {
+          "type": "string"
+        },
+        "uk": {
+          "type": "string"
+        },
+        "en": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "sourceRefs",
+        "origin",
+        "confidence",
+        "editorialStatus"
+      ],
+      "properties": {
+        "sourceRefs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "origin": {
+          "enum": [
+            "primary_source",
+            "secondary_source",
+            "traditional_attribution",
+            "editorial_interpretation",
+            "academic_research",
+            "unverified_hypothesis"
+          ]
+        },
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low",
+            "unverified"
+          ]
+        },
+        "editorialStatus": {
+          "enum": [
+            "draft",
+            "review",
+            "approved",
+            "rejected"
+          ]
+        },
+        "pageOrSection": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
