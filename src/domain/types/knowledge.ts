@@ -148,6 +148,9 @@ export interface Interpretation {
   possibleActions: LocalizedTextV4[];
   contexts: Partial<Record<InterpretationContextKey, LocalizedTextV4>>;
   claimRefs: string[];
+  provenance?: RecordProvenanceV42;
+  editorialStatus?: EditorialStatusV42;
+  contextProvenance?: Partial<Record<InterpretationContextKey, RecordProvenanceV42>>;
 }
 
 export type SymbolCategory =
@@ -177,6 +180,8 @@ export interface SymbolElementBase {
   interpretation: LocalizedTextV4;
   traditionId?: TraditionId;
   claimRefs: string[];
+  provenance?: RecordProvenanceV42;
+  editorialStatus?: EditorialStatusV42;
 }
 
 export interface DeckSpecificSymbolElement extends SymbolElementBase {
@@ -207,6 +212,8 @@ export interface PsychologyProfile {
   reflectionQuestions: LocalizedTextV4[];
   epistemicNote: LocalizedTextV4;
   claimRefs: string[];
+  provenance?: RecordProvenanceV42;
+  editorialStatus?: EditorialStatusV42;
 }
 
 export interface CorrespondenceBase {
@@ -215,6 +222,8 @@ export interface CorrespondenceBase {
   traditionId: TraditionId;
   notes?: LocalizedTextV4;
   claimRefs: string[];
+  provenance?: RecordProvenanceV42;
+  editorialStatus?: EditorialStatusV42;
 }
 
 export interface HebrewLetterValue extends CorrespondenceBase {
@@ -358,6 +367,16 @@ export type ClaimOrigin =
   | 'unverified_hypothesis';
 
 export type ClaimConfidence = 'high' | 'medium' | 'low' | 'unverified';
+
+export type EditorialStatusV42 = 'draft' | 'review' | 'approved' | 'rejected';
+
+export interface RecordProvenanceV42 {
+  sourceRefs: string[];
+  origin: ClaimOrigin;
+  confidence: ClaimConfidence;
+  editorialStatus: EditorialStatusV42;
+  pageOrSection?: string;
+}
 
 export interface Claim {
   id: string;
@@ -563,6 +582,8 @@ export interface SynthesisRule {
   explanation: LocalizedTextV4;
   advice: LocalizedTextV4;
   claimRefs: string[];
+  provenance?: RecordProvenanceV42;
+  editorialStatus?: EditorialStatusV42;
 }
 
 export interface KnowledgePackageModuleManifest {

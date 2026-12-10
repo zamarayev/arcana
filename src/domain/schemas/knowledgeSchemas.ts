@@ -61,6 +61,30 @@ export const SHARED_DEFS: Record<string, JsonSchemaNode> = {
       'arcana_editorial',
     ],
   },
+  EditorialStatusV42: {
+    enum: ['draft', 'review', 'approved', 'rejected'],
+  },
+  RecordProvenanceV42: {
+    type: 'object',
+    required: ['sourceRefs', 'origin', 'confidence', 'editorialStatus'],
+    additionalProperties: false,
+    properties: {
+      sourceRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+      origin: {
+        enum: [
+          'primary_source',
+          'secondary_source',
+          'academic_research',
+          'traditional_attribution',
+          'editorial_interpretation',
+          'unverified_hypothesis',
+        ],
+      },
+      confidence: { enum: ['high', 'medium', 'low', 'unverified'] },
+      editorialStatus: { enum: ['draft', 'review', 'approved', 'rejected'] },
+      pageOrSection: { type: 'string', minLength: 1 },
+    },
+  },
 };
 
 export const TAROT_CARD_V4_SCHEMA: JsonSchemaNode = {
@@ -211,6 +235,12 @@ export const INTERPRETATION_SCHEMA: JsonSchemaNode = {
     possibleActions: { type: 'array', minItems: 1, items: { $ref: '#/$defs/LocalizedTextV4' } },
     contexts: { type: 'object' },
     claimRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+    provenance: { $ref: '#/$defs/RecordProvenanceV42' },
+    editorialStatus: { $ref: '#/$defs/EditorialStatusV42' },
+    contextProvenance: {
+      type: 'object',
+      additionalProperties: { $ref: '#/$defs/RecordProvenanceV42' },
+    },
   },
 };
 
@@ -250,6 +280,8 @@ export const SYMBOL_ELEMENT_SCHEMA: JsonSchemaNode = {
     visualObservation: { $ref: '#/$defs/LocalizedTextV4' },
     interpretation: { $ref: '#/$defs/LocalizedTextV4' },
     claimRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+    provenance: { $ref: '#/$defs/RecordProvenanceV42' },
+    editorialStatus: { $ref: '#/$defs/EditorialStatusV42' },
   },
 };
 
@@ -283,6 +315,8 @@ export const PSYCHOLOGY_PROFILE_SCHEMA: JsonSchemaNode = {
     archetypes: { type: 'array', minItems: 1, items: { $ref: '#/$defs/LocalizedTextV4' } },
     reflectionQuestions: { type: 'array', minItems: 1, items: { $ref: '#/$defs/LocalizedTextV4' } },
     claimRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+    provenance: { $ref: '#/$defs/RecordProvenanceV42' },
+    editorialStatus: { $ref: '#/$defs/EditorialStatusV42' },
   },
 };
 
@@ -355,6 +389,8 @@ export const CORRESPONDENCE_SCHEMA: JsonSchemaNode = {
       ],
     },
     claimRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+    provenance: { $ref: '#/$defs/RecordProvenanceV42' },
+    editorialStatus: { $ref: '#/$defs/EditorialStatusV42' },
   },
 };
 
@@ -619,6 +655,8 @@ export const SYNTHESIS_RULE_SCHEMA: JsonSchemaNode = {
     explanation: { $ref: '#/$defs/LocalizedTextV4' },
     advice: { $ref: '#/$defs/LocalizedTextV4' },
     claimRefs: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
+    provenance: { $ref: '#/$defs/RecordProvenanceV42' },
+    editorialStatus: { $ref: '#/$defs/EditorialStatusV42' },
   },
 };
 

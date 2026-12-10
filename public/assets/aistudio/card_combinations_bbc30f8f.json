@@ -1,6 +1,1891 @@
 {
   "packageVersion": "4.2.0",
   "moduleId": "card-combinations",
-  "records": [],
-  "coverage": []
+  "records": [
+    {
+      "id": "combo-v42-01-fool-justice",
+      "cardA": "major_00_fool",
+      "cardB": "major_11_justice",
+      "traditionIds": [
+        "thoth",
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "choices",
+        "self_discovery",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Неожиданный шаг без гарантий (Шут) встречается с точным законом равновесия и ответственности (Справедливость / Adjustment VIII): в системе Тота эта ось 0 + VIII учит, что настоящая свобода не бежит от последствий, а уравновешивает смелость трезвой честностью.",
+        "uk": "Несподіваний крок без гарантій (Блазень) зустрічається з точним законом рівноваги й відповідальності (Справедливість / Adjustment VIII): у системі Тота вісь 0 + VIII вчить, що справжня свобода не тікає від наслідків, а врівноважує сміливість тверезою чесністю.",
+        "en": "An unscripted leap (The Fool) meets exact accountability (Justice / Thoth VIII Adjustment): along Thoth’s 0 + VIII axis, true spontaneity stays anchored by clear proportion rather than reckless evasion."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Synthesis + Crowley Book of Thoth (0 + VIII axis)"
+      }
+    },
+    {
+      "id": "combo-v42-02-magician-priestess",
+      "cardA": "major_01_magician",
+      "cardB": "major_02_high_priestess",
+      "traditionIds": [
+        "rws",
+        "french_occult",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "spirituality",
+        "creativity",
+        "choices",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Активная воля и ясное слово (Маг) соединяются с молчаливой интуицией и внутренней памятью (Жрица). У Леви и Папюса это первый бинер I + II: замысел становится сильным лишь тогда, когда действие слышит глубинную подсказку тишины.",
+        "uk": "Активна воля та ясне слово (Маг) поєднуються з мовчазною інтуїцією та внутрішньою пам’яттю (Жриця). У Леві та Папюса це перший бінер I + II: задум стає сильним лише тоді, коли дія чує глибинну підказку тиші.",
+        "en": "Directed will and articulate skill (Magician) pair with silent intuition and receptive gnosis (High Priestess). As Lévi and Papus’s foundational I + II binary, action gains lasting depth only when guided by quiet inward listening."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-levi-1854",
+          "src-papus-1892"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Synthesis + French Occult I/II Binary"
+      }
+    },
+    {
+      "id": "combo-v42-03-priestess-hierophant",
+      "cardA": "major_02_high_priestess",
+      "cardB": "major_05_hierophant",
+      "traditionIds": [
+        "rws",
+        "marseille",
+        "arcana_editorial"
+      ],
+      "interactionType": "contradiction",
+      "contexts": [
+        "spirituality",
+        "choices",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Личное безмолвное знание за завесой (Жрица) сталкивается с официальным догматом, традицией и внешним учителем (Иерофант). Сочетание поднимает вопрос: где живая правда совпадает с правилом, а где внешняя форма подменяет ваш внутренний голос.",
+        "uk": "Особисте безмовне знання за завісою (Жриця) стикається з офіційним каноном, традицією та зовнішнім учителем (Ієрофант). Поєднання ставить питання: де жива правда збігається з правилом, а де зовнішня форма підміняє ваш внутрішній голос.",
+        "en": "Private veiled insight (High Priestess) meets institutional teaching and public orthodoxy (Hierophant). This pairing asks where received tradition genuinely supports inner truth—and where convention silences personal discernment."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Inner Gnosis vs Public Doctrine"
+      }
+    },
+    {
+      "id": "combo-v42-04-emperor-strength",
+      "cardA": "major_04_emperor",
+      "cardB": "major_08_strength",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "inner_conflict",
+      "contexts": [
+        "career",
+        "love",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Жёсткая структурная власть и контроль (Император) встречаются с мягкой, терпеливой выдержкой сердца (Сила). Внутренний конфликт между желанием всё продавить правилами и способностью укротить напряжение через спокойное принятие.",
+        "uk": "Жорстка структурна влада та контроль (Імператор) зустрічаються з м’якою, терплячою витримкою серця (Сила). Внутрішній конфлікт між прагненням усе продавити правилами і здатністю приборкати напругу через спокійне прийняття.",
+        "en": "Structured control and iron rules (Emperor) collide with gentle, embodied heart-endurance (Strength). The tension invites trading brittle dominance for calm self-regulation and steady presence."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Structural Authority vs Soft Mastery"
+      }
+    },
+    {
+      "id": "combo-v42-05-hierophant-devil",
+      "cardA": "major_05_hierophant",
+      "cardB": "major_15_devil",
+      "traditionIds": [
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "inner_conflict",
+      "contexts": [
+        "self_discovery",
+        "love",
+        "spirituality",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Внешнее благочестие и моральный кодекс (Иерофант) сталкиваются с вытесненной тенью, страстью и скрытой привязанностью (Дьявол). В юнгианской оптике пара вскрывает двойные стандарты и призывает признать свои живые импульсы без лицемерия.",
+        "uk": "Зовнішнє благочестя та моральний кодекс (Ієрофант) стикаються з витісненою тінню, пристрастю та прихованою прив’язаністю (Диявол). У юнгіанській оптиці пара викриває подвійні стандарти й закликає визнати живі імпульси без лицемірства.",
+        "en": "Moral orthodoxy (Hierophant) confronts repressed desire and hidden Shadow bargains (Devil). Through a reflective Jungian lens, this pair exposes persona rigidity and calls for honest integration of taboo vitality."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Jungian Lens — Persona Ideal vs Shadow Bondage"
+      }
+    },
+    {
+      "id": "combo-v42-06-lovers-temperance",
+      "cardA": "major_06_lovers",
+      "cardB": "major_14_temperance",
+      "traditionIds": [
+        "thoth",
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "love",
+        "spirituality",
+        "creativity",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Первичный выбор и встреча противоположностей (Влюблённые VI) перерастают в долгую алхимию союза и терпеливой притирки (Умеренность / Art XIV). В «Книге Тота» эти две карты образуют единую дугу от притяжения противоположностей к их глубокому синтезу.",
+        "uk": "Первинний вибір і зустріч протилежностей (Закохані VI) переростають у тривалу алхімію союзу й терплячої притирки (Поміркованість / Art XIV). У «Книзі Тота» ці дві карти утворюють єдину дугу від тяжіння протилежностей до їх глибокого синтезу.",
+        "en": "Initial choice and attraction of opposites (The Lovers VI) mature into patient alchemical integration (Temperance / Thoth XIV Art). In Crowley’s Book of Thoth, these two cards trace one continuous arc from union to lasting synthesis."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA + Book of Thoth (VI The Brothers -> XIV Art)"
+      }
+    },
+    {
+      "id": "combo-v42-07-strength-hanged",
+      "cardA": "major_08_strength",
+      "cardB": "major_12_hanged_man",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "wellbeing",
+        "advice",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Живая стойкость (Сила) смягчается добровольной паузой и отказом от борьбы (Повешенный). Пара напоминает: настоящая сила сейчас не в том, чтобы давить дальше, а в мужестве временно остановиться и сменить угол зрения.",
+        "uk": "Жива стійкість (Сила) пом’якшується добровільною паузою та відмовою від боротьби (Повішений). Пара нагадує: справжня сила зараз не в тому, щоб тиснути далі, а в мужності тимчасово зупинитися й змінити кут зору.",
+        "en": "Quiet vitality (Strength) is balanced by voluntary suspension (The Hanged Man). True stamina here lies not in pushing harder, but in having the courage to pause and invert one’s perspective."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Endurance Balanced by Pause"
+      }
+    },
+    {
+      "id": "combo-v42-08-hermit-devil",
+      "cardA": "major_09_hermit",
+      "cardB": "major_15_devil",
+      "traditionIds": [
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "inner_conflict",
+      "contexts": [
+        "self_discovery",
+        "wellbeing",
+        "spirituality"
+      ],
+      "interpretation": {
+        "ru": "Третий светильник уединения (Отшельник) высвечивает цепи навязчивых привычек и страхов (Дьявол). В одиночестве человек остаётся наедине со своей Тенью — честный взгляд без оправданий становится первым шагом к освобождению.",
+        "uk": "Світильник усамітнення (Відлюдник) висвітлює ланцюги нав’язливих звичок і страхів (Диявол). Наодинці людина зустрічається зі своєю Тінню — чесний погляд без виправдань стає першим кроком до звільнення.",
+        "en": "Solitary awareness (The Hermit) shines its lamp directly onto compulsive attachments (The Devil). Stripped of social noise, confronting one’s Shadow honestly marks the beginning of release."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Jungian Lens — Lantern Shining on the Shadow"
+      }
+    },
+    {
+      "id": "combo-v42-09-hermit-star",
+      "cardA": "major_09_hermit",
+      "cardB": "major_17_star",
+      "traditionIds": [
+        "rws",
+        "french_occult",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "spirituality",
+        "self_discovery",
+        "creativity",
+        "wellbeing"
+      ],
+      "interpretation": {
+        "ru": "Осторожный внутренний фонарь поиска (Отшельник) выводит человека под ясное открытое небо доверия и вдохновения (Звезда). Долгое осмысление приносит тихую прозрачность, в которой возвращается живая надежда.",
+        "uk": "Обережний внутрішній ліхтар пошуку (Відлюдник) виводить людину під ясне відкрите небо довіри й натхнення (Зірка). Тривале осмислення приносить тиху прозорість, у якій повертається жива надія.",
+        "en": "Guarded solitary inquiry (The Hermit) opens out beneath clear open skies of renewal and trust (The Star). Patient withdrawal ripens into calm authenticity and quiet hope."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Inner Lamp Opening to Starlight"
+      }
+    },
+    {
+      "id": "combo-v42-10-wheel-justice",
+      "cardA": "major_10_wheel_of_fortune",
+      "cardB": "major_11_justice",
+      "traditionIds": [
+        "rws",
+        "marseille",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "general",
+        "career",
+        "finance",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Непредсказуемый поворот обстоятельств (Колесо Фортуны) уравновешивается точным законом последствий и договоров (Справедливость). Внезапная удача или спад напрямую опираются на сделанные ранее шаги и прозрачность ваших обязательств.",
+        "uk": "Непередбачуваний поворот обставин (Колесо Фортуни) врівноважується точним законом наслідків та угод (Справедливість). Раптова вдача або спад безпосередньо спираються на попередні кроки та прозорість зобов’язань.",
+        "en": "Turning external cycles (Wheel of Fortune) interlock with exact cause-and-effect accountability (Justice). Apparent luck or sudden shifts mirror prior commitments and demand clean fairness now."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-marseille-converse"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Cyclic Fortune & Exact Reckoning"
+      }
+    },
+    {
+      "id": "combo-v42-11-hanged-death",
+      "cardA": "major_12_hanged_man",
+      "cardB": "major_13_death",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "transition",
+      "contexts": [
+        "self_discovery",
+        "choices",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Внутреннее переосмысление в вынужденной паузе (Повешенный) подготавливает окончательное прощание с отжившим этапом (Смерть). Как только старая позиция отпущена внутри, перемены вовне проходят естественно и без лишнего сопротивления.",
+        "uk": "Внутрішнє переосмислення у вимушеній паузі (Повішений) готує остаточне прощання з віджилим етапом (Смерть). Щойно стару позицію відпущено всередині, зміни зовні відбуваються природно й без зайвого опору.",
+        "en": "Inward surrender during suspension (The Hanged Man) prepares clean closure of an exhausted chapter (Death). Releasing mental attachment first lets inevitable transformation unfold cleanly."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA + Thoth Pair — Surrender Preceding Putrefactio"
+      }
+    },
+    {
+      "id": "combo-v42-12-judgement-world",
+      "cardA": "major_20_judgement",
+      "cardB": "major_21_world",
+      "traditionIds": [
+        "rws",
+        "french_occult",
+        "arcana_editorial"
+      ],
+      "interactionType": "transition",
+      "contexts": [
+        "general",
+        "career",
+        "spirituality",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Момент ясного пробуждения и подведения итогов (Суд) переходит в завершённый синтез и выход на новый уровень целостности (Мир). Долгий цикл закрывается с полным пониманием смысла пройденного пути.",
+        "uk": "Момент ясного пробудження та підбиття підсумків (Суд) переходить у завершений синтез і вихід на новий рівень цілісності (Світ). Тривалий цикл закривається з повним розумінням сенсу пройденого шляху.",
+        "en": "Decisive awakening and reckoning (Judgement) culminates in accomplished wholeness and integration (The World). A major life cycle closes cleanly as lived lessons cohere into readiness for what comes next."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-papus-1892"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Awakening Fulfilled in Completion"
+      }
+    },
+    {
+      "id": "combo-v42-13-magician-acewands",
+      "cardA": "major_01_magician",
+      "cardB": "minor_wands_01_ace",
+      "traditionIds": [
+        "rws",
+        "golden_dawn",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "career",
+        "creativity",
+        "general",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Мастерство и собранные инструменты (Маг) получают чистый живой импульс вдохновения (Туз Жезлов). Отличный сигнал переходить от размышлений к первому смелому запуску проекта, пока энергия на пике.",
+        "uk": "Майстерність і зібрані інструменти (Маг) отримують чистий живий імпульс натхнення (Туз Жезлів). Сильний сигнал переходити від роздумів до першого сміливого запуску проєкту, доки енергія на піку.",
+        "en": "Focused skill and readiness (Magician) ignite with raw creative spark (Ace of Wands). An unusually potent green light to move straight from planning into bold initiative."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-book-t-1912"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Skill Meets Primal Fire"
+      }
+    },
+    {
+      "id": "combo-v42-14-empress-ninepentacles",
+      "cardA": "major_03_empress",
+      "cardB": "minor_pentacles_09_nine",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "finance",
+        "career",
+        "wellbeing",
+        "creativity"
+      ],
+      "interpretation": {
+        "ru": "Творческая щедрость и вкус к жизни (Императрица) материализуются в ухоженном саду личной независимости и достатка (Девятка Пентаклей). Плоды долгой заботы созрели и приносят спокойную, достойную отдачу.",
+        "uk": "Творча щедрість і смак до життя (Імператриця) матеріалізуються в доглянутому саду особистої незалежності та достатку (Дев’ятка Пентаклів). Плоди тривалої турботи дозріли й приносять спокійну віддачу.",
+        "en": "Generative abundance (The Empress) blossoms into self-reliant prosperity and cultivated poise (Nine of Pentacles). Patient nurturing yields ripe, independent material comfort."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Cultivated Prosperity"
+      }
+    },
+    {
+      "id": "combo-v42-15-emperor-fourpentacles",
+      "cardA": "major_04_emperor",
+      "cardB": "minor_pentacles_04_four",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "resource_limitation",
+      "contexts": [
+        "finance",
+        "career",
+        "love",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Здоровая потребность в порядке (Император) в связке с Четвёркой Пентаклей рискует застыть в гиперопеке, страхе потерь и скупой хватке. Защитить ресурсы важно, но чрезмерный контроль перекрывает живой рост и обмен.",
+        "uk": "Здорова потреба в ладі (Імператор) у зв’язці з Четвіркою Пентаклів ризикує застигнути в гіперопіці, страху втрат і скупій хватці. Захистити ресурси важливо, але надмірний контроль перекриває живий розвиток і обмін.",
+        "en": "Sovereign order (The Emperor) paired with Four of Pentacles warns that protective boundaries risk stiffening into hoarding and fear of loss. Stability stays healthy only while circulation remains open."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Order Stiffening into Clinging"
+      }
+    },
+    {
+      "id": "combo-v42-16-chariot-eightswords",
+      "cardA": "major_07_chariot",
+      "cardB": "minor_swords_08_eight",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "obstacle",
+      "contexts": [
+        "career",
+        "choices",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Стремление к прорыву и победе (Колесница) упирается в паутину тревожных мыслей и мнимого бессилия (Восьмёрка Мечей). Главная преграда сейчас не снаружи, а в страхе совершить первый самостоятельный шаг и снять повязку сомнений.",
+        "uk": "Прагнення прориву й перемоги (Колісниця) впирається в павутину тривожних думок і уявного безсилля (Вісімка Мечів). Головна перешкода зараз не зовні, а в страху зробити перший самостійний крок і зняти пов’язку сумнівів.",
+        "en": "Forward drive (The Chariot) stalls against self-imposed mental paralysis (Eight of Swords). External traction is possible, yet fearful overthinking keeps the brakes locked until one honest step breaks the spell."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Drive Blocked by Self-Doubt"
+      }
+    },
+    {
+      "id": "combo-v42-17-justice-sixswords",
+      "cardA": "major_11_justice",
+      "cardB": "minor_swords_06_six",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "choices",
+        "career",
+        "love",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Трезвое и честное подведение счётов (Справедливость) естественным образом ведёт к спокойному выходу из шторма к новым берегам (Шестёрка Мечей / Science в Тоте). Решение покинуть исчерпавшую себя ситуацию продиктовано не бегством, а ясным расчётом.",
+        "uk": "Тверезе й чесне підбиття підсумків (Справедливість) природно веде до спокійного виходу зі шторму до нових берегів (Шістка Мечів / Science у Тоті). Рішення залишити вичерпану ситуацію продиктоване не втечею, а ясним розрахунком.",
+        "en": "Clear, impartial reckoning (Justice) leads directly into reasoned departure from turbulence (Six of Swords / Thoth Science). Moving on here is not avoidance, but a sober decision anchored in truth."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Objective Clarity Guiding Passage"
+      }
+    },
+    {
+      "id": "combo-v42-18-death-sixcups",
+      "cardA": "major_13_death",
+      "cardB": "minor_cups_06_six",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "contradiction",
+      "contexts": [
+        "love",
+        "family",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Необратимая трансформация настоящего (Смерть) сталкивается с тёплой ностальгией и привязанностью к прошлому (Шестёрка Кубков). Живые воспоминания заслуживают благодарности, но нельзя строить будущее, пытаясь вернуть вчерашний день.",
+        "uk": "Незворотна трансформація сьогодення (Смерть) стикається з теплою ностальгією та прив’язаністю до минулого (Шістка Кубків). Живі спогади заслуговують на вдячність, але не можна будувати майбутнє, намагаючись повернути вчорашній день.",
+        "en": "Irreversible renewal (Death) contrasts sharply with tender nostalgia for the past (Six of Cups). Honor warm memories with gratitude without letting sentiment resist necessary change."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Irreversible Change vs Nostalgia"
+      }
+    },
+    {
+      "id": "combo-v42-19-temperance-threeswords",
+      "cardA": "major_14_temperance",
+      "cardB": "minor_swords_03_three",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "love",
+        "wellbeing",
+        "self_discovery",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Холодная ясность горькой правды (Тройка Мечей) уравновешивается неторопливым внутренним врачеванием (Умеренность). Боль не требует немедленного подавления: постепенное проживание и бережный ритм восстанавливают душевную целостность.",
+        "uk": "Холодна ясність гіркої правди (Трійка Мечів) врівноважується неквапливим внутрішнім зціленням (Поміркованість). Біль не потребує негайного придушення: поступове проживання й дбайливий ритм відновлюють душевну цілісність.",
+        "en": "Piercing heartbreak or blunt truth (Three of Swords) is tempered by gentle, unhurried integration (Temperance). Healing requires pacing and kindness rather than rushing past grief."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Patient Healing After Heartache"
+      }
+    },
+    {
+      "id": "combo-v42-20-tower-fivepentacles",
+      "cardA": "major_16_tower",
+      "cardB": "minor_pentacles_05_five",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "finance",
+        "career",
+        "wellbeing",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Крушение ненадёжных опор (Башня) обнажает материальную или эмоциональную уязвимость (Пятёрка Пентаклей). Главный урок связки — не оставаться в гордой изоляции на морозе: тёплый приют и реальная помощь рядом, если позволить себе её принять.",
+        "uk": "Крах ненадійних опор (Вежа) оголює матеріальну чи емоційну вразливість (П’ятірка Пентаклів). Головний урок зв’язки — не залишатися в гордій ізоляції на холоді: теплий прихисток і реальна допомога поруч, якщо дозволити собі її прийняти.",
+        "en": "Sudden collapse of fragile structures (The Tower) exposes material strain or scarcity (Five of Pentacles). Beyond shock, the key medicine is refusing proud isolation and noticing nearby support."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Crisis Exposing Need for Solidarity"
+      }
+    },
+    {
+      "id": "combo-v42-21-star-eightcups",
+      "cardA": "major_17_star",
+      "cardB": "minor_cups_08_eight",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "transition",
+      "contexts": [
+        "self_discovery",
+        "love",
+        "spirituality",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Осознанный уход от внешне привычного, но эмоционально исчерпанного уклада (Восьмёрка Кубков) озарён ясным ориентиром подлинного смысла (Звезда). Уход продиктован не капризом, а верностью своей путеводной мечте.",
+        "uk": "Усвідомлений відхід від зовні звичного, але емоційно вичерпаного укладу (Вісімка Кубків) осяяний ясним орієнтиром справжнього сенсу (Зірка). Відхід продиктований не примхою, а вірністю власній провідній мрії.",
+        "en": "Walking away from emotionally hollow success (Eight of Cups) is guided by a clear, authentic north star (The Star). Leaving becomes a dignified pilgrimage toward genuine renewal."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Leaving Empty Vessels for a True Star"
+      }
+    },
+    {
+      "id": "combo-v42-22-moon-twoswords",
+      "cardA": "major_18_moon",
+      "cardB": "minor_swords_02_two",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "obstacle",
+      "contexts": [
+        "choices",
+        "love",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Сумеречная неясность и смутные догадки (Луна) усугубляются закрытыми глазами и отказом смотреть фактам в лицо (Двойка Мечей). Пока сохраняется нежелание прояснить невысказанное, тревога лишь множится в темноте.",
+        "uk": "Сутінкова неясність і невиразні здогади (Місяць) посилюються заплющеними очима й відмовою дивитися фактам у вічі (Двійка Мечів). Доки зберігається небажання прояснити невисловлене, тривога лише множиться в темряві.",
+        "en": "Twilight uncertainty and unverified fears (The Moon) deepen under blindfolded avoidance (Two of Swords). Refusing to confront an awkward truth keeps imagination trapped in shadows."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Blindfolded Avoidance in Twilight"
+      }
+    },
+    {
+      "id": "combo-v42-23-eightwands-eightpentacles",
+      "cardA": "minor_wands_08_eight",
+      "cardB": "minor_pentacles_08_eight",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "contradiction",
+      "contexts": [
+        "career",
+        "creativity",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Стремительный поток новостей и спешки (Восьмёрка Жезлов) сталкивается с требованием кропотливого, выверенного ремесла (Восьмёрка Пентаклей). Скорость хороша для отклика, но качество результата потребует терпеливой доработки деталей.",
+        "uk": "Стрімкий потік новин і поспіху (Вісімка Жезлів) стикається з вимогою копіткої, вивіреної майстерності (Вісімка Пентаклів). Швидкість добра для відгуку, але якість результату вимагатиме терплячого доопрацювання деталей.",
+        "en": "Rapid velocity and incoming deadlines (Eight of Wands) clash with patient, methodical craftsmanship (Eight of Pentacles). Quick momentum helps you launch, but enduring quality still requires disciplined refinement."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Velocity vs Careful Craft"
+      }
+    },
+    {
+      "id": "combo-v42-24-tenwands-fourswords",
+      "cardA": "minor_wands_10_ten",
+      "cardB": "minor_swords_04_four",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "wellbeing",
+        "career",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Накопленный перегруз чужими обязанностями (Десятка Жезлов) настоятельно требует тихой передышки и пересмотра нагрузки (Четвёрка Мечей). Сбросить лишнее сейчас — не слабость, а единственный способ сохранить рабочий ресурс.",
+        "uk": "Накопичене перевантаження чужими обов’язками (Десятка Жезлів) наполегливо вимагає тихого перепочинку й перегляду навантаження (Четвірка Мечів). Скинути зайве зараз — не слабкість, а єдиний спосіб зберегти робочий ресурс.",
+        "en": "Heavy overcommitment (Ten of Wands) urgently prescribes deliberate rest and triage (Four of Swords). Stepping back to offload unnecessary burdens prevents exhaustion before burnout sets in."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Overwork Balanced by Recovery"
+      }
+    },
+    {
+      "id": "combo-v42-25-threecups-threepentacles",
+      "cardA": "minor_cups_03_three",
+      "cardB": "minor_pentacles_03_three",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "career",
+        "friendship",
+        "creativity",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Тёплое доверие и радость общения (Тройка Кубков) усиливаются слаженной профессиональной работой в команде (Тройка Пентаклей). Союз единомышленников, где симпатия и взаимное уважение рождают ощутимый качественный результат.",
+        "uk": "Тепла довіра й радість спілкування (Трійка Кубків) посилюються злагодженою професійною роботою в команді (Трійка Пентаклів). Союз однодумців, де симпатія та взаємоповага народжують відчутний якісний результат.",
+        "en": "Warm camaraderie (Three of Cups) dovetails naturally with skilled collaboration (Three of Pentacles). Shared enthusiasm and mutual respect turn teamwork into both joy and tangible excellence."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Camaraderie Fueling Craftsmanship"
+      }
+    },
+    {
+      "id": "combo-v42-26-fourcups-acepentacles",
+      "cardA": "minor_cups_04_four",
+      "cardB": "minor_pentacles_01_ace",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "obstacle",
+      "contexts": [
+        "finance",
+        "career",
+        "advice",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Пресыщение или тихая апатия (Четвёрка Кубков) мешает заметить вполне реальный, осязаемый шанс на пороге (Туз Пентаклей). Скука и фиксация на прежних разочарованиях отводят взгляд от новой практической возможности.",
+        "uk": "Пересичення або тиха апатія (Четвірка Кубків) заважає помітити цілком реальний, відчутний шанс на порозі (Туз Пентаклів). Нудьга та фіксація на колишніх розчаруваннях відводять погляд від нової практичної нагоди.",
+        "en": "Emotional fatigue or disengagement (Four of Cups) risks overlooking a concrete, promising opportunity right within reach (Ace of Pentacles). Look up from stale disappointment before a grounded offer passes by."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Apathy Overlooking a Tangible Offer"
+      }
+    },
+    {
+      "id": "combo-v42-27-fivecups-acecups",
+      "cardA": "minor_cups_05_five",
+      "cardB": "minor_cups_01_ace",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "transition",
+      "contexts": [
+        "love",
+        "wellbeing",
+        "self_discovery",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Скорбь о пролитом и утраченном (Пятёрка Кубков) постепенно поворачивается к двум уцелевшим сосудам и новому источнику живого чувства (Туз Кубков). Прошлое отболело достаточно, чтобы снова впустить искреннюю радость.",
+        "uk": "Скорбота за пролитим і втраченим (П’ятірка Кубків) поступово повертається до двох уцілілих чаш і нового джерела живого почуття (Туз Кубків). Минуле переболіло достатньо, щоб знову впустити щиру радість.",
+        "en": "Grief over what spilled (Five of Cups) turns gradually toward what remains standing and a fresh wellspring of feeling (Ace of Cups). Mourning clears room for genuine emotional renewal."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Grief Opening to New Emotional Life"
+      }
+    },
+    {
+      "id": "combo-v42-28-fourswords-aceswords",
+      "cardA": "minor_swords_04_four",
+      "cardB": "minor_swords_01_ace",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "career",
+        "choices",
+        "self_discovery",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Тихая ментальная пауза и выход из споров (Четвёрка Мечей / Truce в Тоте) кристаллизуются в острую, безошибочную ясность мысли (Туз Мечей). Лучшее решение приходит не в горячке спора, а в спокойном сосредоточенном молчании.",
+        "uk": "Тиха ментальна пауза й вихід із суперечок (Четвірка Мечів / Truce у Тоті) кристалізуються у гостру, безпомилкову ясність думки (Туз Мечів). Найкраще рішення приходить не в запалі суперечки, а в спокійному зосередженому мовчанні.",
+        "en": "Quiet mental truce and withdrawal from noise (Four of Swords) crystallizes into razor-sharp breakthrough clarity (Ace of Swords). True insight emerges from stillness rather than frantic argument."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Stillness Crystallizing into Clarity"
+      }
+    },
+    {
+      "id": "combo-v42-29-fiveswords-sixpentacles",
+      "cardA": "minor_swords_05_five",
+      "cardB": "minor_pentacles_06_six",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "contradiction",
+      "contexts": [
+        "career",
+        "finance",
+        "friendship",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Пиррова победа «любой ценой» (Пятёрка Мечей) вступает в противоречие с принципом честного взаимообмена и щедрости (Шестёрка Пентаклей). Спросите себя, что для вас важнее сейчас — доказать правоту в споре или сохранить рабочее равновесие сторон.",
+        "uk": "Піррова перемога «за будь-яку ціну» (П’ятірка Мечів) вступає в суперечність із принципом чесного взаємообміну та щедрості (Шістка Пентаклів). Запитайте себе, що для вас важливіше зараз — довести правоту в суперечці чи зберегти дієву рівновагу сторін.",
+        "en": "Hollow victory at another’s expense (Five of Swords) clashes with equitable reciprocity (Six of Pentacles). Ask whether winning a sharp point is worth eroding long-term trust and mutual goodwill."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Zero-Sum Victory vs Fair Exchange"
+      }
+    },
+    {
+      "id": "combo-v42-30-nineswords-sevenpentacles",
+      "cardA": "minor_swords_09_nine",
+      "cardB": "minor_pentacles_07_seven",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "resource_limitation",
+      "contexts": [
+        "career",
+        "finance",
+        "wellbeing"
+      ],
+      "interpretation": {
+        "ru": "Ночная катастрофизация и самокритика (Девятка Мечей) искажают восприятие процесса, которому просто нужно время на созревание (Семёрка Пентаклей). Усталый ум путает медленный рост с провалом — отложите вынесение приговоров до утра.",
+        "uk": "Нічна катастрофізація й самокритика (Дев’ятка Мечів) викривляють сприйняття процесу, якому просто потрібен час на дозрівання (Сімка Пентаклів). Втомлений розум плутає повільне зростання з провалом — відкладіть вироки до ранку.",
+        "en": "Late-night anxiety (Nine of Swords) distorts slow, gradual cultivation (Seven of Pentacles). An exhausted mind mistakes patient gestation for failure—avoid judging unfinished work in the dark."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Catastrophic Worry vs Slow Harvest"
+      }
+    },
+    {
+      "id": "combo-v42-31-twopentacles-threewands",
+      "cardA": "minor_pentacles_02_two",
+      "cardB": "minor_wands_03_three",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "career",
+        "finance",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Гибкое лавирование в текущих задачах и бюджете (Двойка Пентаклей) выводит к уверенному расширению горизонтов и новым рынкам (Тройка Жезлов). Способность не терять равновесие на короткой волне подготавливает долгосрочный рост.",
+        "uk": "Гнучке лавірування в поточних завданнях і бюджеті (Двійка Пентаклів) виводить до впевненого розширення горизонтів і нових можливостей (Трійка Жезлів). Здатність тримати рівновагу на короткій хвилі готує довгострокове зростання.",
+        "en": "Agile daily juggling (Two of Pentacles) supports wider strategic expansion (Three of Wands). Keeping practical cashflow and routines nimble frees confidence to look toward broader horizons."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Daily Agility Supporting Expansion"
+      }
+    },
+    {
+      "id": "combo-v42-32-sevenpentacles-eightpentacles",
+      "cardA": "minor_pentacles_07_seven",
+      "cardB": "minor_pentacles_08_eight",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "career",
+        "finance",
+        "creativity"
+      ],
+      "interpretation": {
+        "ru": "Трезвая оценка промежуточного урожая (Семёрка Пентаклей) закономерно приводит к тонкой шлифовке мастерства (Восьмёрка Пентаклей). Вместо слепого повторения усилий пауза помогает улучшить саму технологию дела.",
+        "uk": "Твереза оцінка проміжного врожаю (Сімка Пентаклів) закономірно приводить до тонкого шліфування майстерності (Вісімка Пентаклів). Замість сліпого повторення зусиль пауза допомагає вдосконалити саму технологію справи.",
+        "en": "Paused evaluation of yields (Seven of Pentacles) leads directly into sharper, deliberate craftsmanship (Eight of Pentacles). Auditing what works first turns repetitive labor into true mastery."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Harvest Audit Refining Skill"
+      }
+    },
+    {
+      "id": "combo-v42-33-kingwands-queencups",
+      "cardA": "minor_wands_14_king",
+      "cardB": "minor_cups_13_queen",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "love",
+        "career",
+        "family",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Дальновидный волевой размах (Король Жезлов / Knight of Wands в Тоте) уравновешивается глубокой эмпатией и чуткостью (Королева Кубков). Сильный тандем огня и воды: смелое лидерство опирается на тонкое понимание людей.",
+        "uk": "Далекоглядний вольовий розмах (Король Жезлів / Knight of Wands у Тоті) врівноважується глибокою емпатією та чуйністю (Королева Кубків). Сильний тандем вогню і води: сміливе лідерство спирається на тонке розуміння людей.",
+        "en": "Bold visionary leadership (King of Wands / Thoth Knight) pairs harmoniously with perceptive empathy (Queen of Cups). Fiery initiative stays humane and magnetic when attuned to emotional depth."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Visionary Fire & Receptive Water"
+      }
+    },
+    {
+      "id": "combo-v42-34-knightswords-pagepentacles",
+      "cardA": "minor_swords_12_knight",
+      "cardB": "minor_pentacles_11_page",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "career",
+        "advice",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Стремительный напор острой мысли (Рыцарь Мечей) нуждается в прилежной, неторопливой проверке фактов на земле (Паж Пентаклей). Дерзкая идея сработает без срывов лишь тогда, когда вы пройдёте первые практические шаги ученика.",
+        "uk": "Стрімкий натиск гострої думки (Лицар Мечів) потребує старанної, неквапливої перевірки фактів на землі (Паж Пентаклів). Зухвала ідея спрацює без зривів лише тоді, коли ви пройдете перші практичні кроки учня.",
+        "en": "Impatient intellectual charge (Knight of Swords) is grounded by diligent apprentice curiosity (Page of Pentacles). Fast insight succeeds only when anchored in patient testing and concrete study."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Swift Mind Grounded by Practice"
+      }
+    },
+    {
+      "id": "combo-v42-35-queenswords-twoswords",
+      "cardA": "minor_swords_13_queen",
+      "cardB": "minor_swords_02_two",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "choices",
+        "career",
+        "love",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Проницательный, честный взгляд без иллюзий (Королева Мечей) снимает повязку затянувшегося сомнения (Двойка Мечей). Проговорить неудобную правду вслух — единственный способ сдвинуть патовую ситуацию.",
+        "uk": "Проникливий, чесний погляд без ілюзій (Королева Мечей) знімає пов’язку тривалого сумніву (Двійка Мечів). Проговорити незручну правду вголос — єдиний спосіб зрушити патову ситуацію.",
+        "en": "Clear, unsentimental discernment (Queen of Swords) cuts clean through prolonged stalemate (Two of Swords). Honest articulation ends the paralysis of sitting on the fence."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Discernment Breaking Stalemate"
+      }
+    },
+    {
+      "id": "combo-v42-36-pagecups-twocups",
+      "cardA": "minor_cups_11_page",
+      "cardB": "minor_cups_02_two",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "love",
+        "friendship",
+        "creativity"
+      ],
+      "interpretation": {
+        "ru": "Неожиданное искреннее послание или трепетный знак симпатии (Паж Кубков) открывает дверь к равноправному сердечному диалогу (Двойка Кубков). Мягкая уязвимость без защиты рождает живое взаимное доверие.",
+        "uk": "Несподіване щире послання або трепетний знак симпатії (Паж Кубків) відчиняє двері до рівноправного сердечного діалогу (Двійка Кубків). М’яка вразливість без захисту народжує живу взаємну довіру.",
+        "en": "A tender, unguarded gesture of sincerity (Page of Cups) deepens into mutual heart-level rapport (Two of Cups). Honest openness invites authentic reciprocity."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Sincere Spark Growing into Bond"
+      }
+    },
+    {
+      "id": "combo-v42-37-queenpentacles-tenpentacles",
+      "cardA": "minor_pentacles_13_queen",
+      "cardB": "minor_pentacles_10_ten",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "family",
+        "finance",
+        "wellbeing"
+      ],
+      "interpretation": {
+        "ru": "Заботливое хозяйственное чутьё (Королева Пентаклей) умножается в прочном родовом уюте и долгосрочном благополучии (Десятка Пентаклей). Тёплое внимание к быту, бюджету и близким создаёт устойчивую опору на годы вперёд.",
+        "uk": "Дбайливе господарське чуття (Королева Пентаклів) примножується у міцному родинному затишку та довгостроковому добробуті (Десятка Пентаклів). Тепла увага до побуту, бюджету й близьких створює тривку опору на роки вперед.",
+        "en": "Warm, grounded stewardship (Queen of Pentacles) strengthens lasting family wealth and continuity (Ten of Pentacles). Practical care turns everyday comfort into enduring legacy."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Grounded Care Building Legacy"
+      }
+    },
+    {
+      "id": "combo-v42-38-pagewands-fool",
+      "cardA": "minor_wands_11_page",
+      "cardB": "major_00_fool",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "creativity",
+        "choices",
+        "self_discovery",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Живое любопытство и свежий энтузиазм (Паж Жезлов) перекликаются с лёгкостью открытого шага в неизвестность (Шут). Время учиться через игру и эксперимент, не требуя от себя сразу готового мастерства.",
+        "uk": "Жива допитливість і свіжий ентузіазм (Паж Жезлів) перегукуються з легкістю відкритого кроку в невідомість (Блазень). Час навчатися через гру й експеримент, не вимагаючи від себе одразу готової майстерності.",
+        "en": "Eager curiosity (Page of Wands) resonates directly with unscripted openness (The Fool). This pairing encourages playful experimentation and learning in motion without demanding instant perfection."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Playful Spark & Fresh Horizon"
+      }
+    },
+    {
+      "id": "combo-v42-39-kingswords-ninecups",
+      "cardA": "minor_swords_14_king",
+      "cardB": "minor_cups_09_nine",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "career",
+        "finance",
+        "wellbeing",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Третий, ясный стратегический ум (Король Мечей) дополняется спокойным внутренним довольством результатом (Девятка Кубков). Успех, в котором трезвые стандарты и личное удовлетворение от жизни не противоречат друг другу.",
+        "uk": "Тверезий, ясний стратегічний розум (Король Мечів) доповнюється спокійним внутрішнім задоволенням результатом (Дев’ятка Кубків). Успіх, у якому чіткі стандарти й особиста втіха від життя не суперечать одне одному.",
+        "en": "Objective strategic clarity (King of Swords) complements warm personal satisfaction (Nine of Cups). Well-earned fulfillment pairs sound judgment with genuine enjoyment of one’s achievements."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Lucid Judgment & Fulfillment"
+      }
+    },
+    {
+      "id": "combo-v42-40-knightpentacles-chariot",
+      "cardA": "minor_pentacles_12_knight",
+      "cardB": "major_07_chariot",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "resource_limitation",
+      "contexts": [
+        "career",
+        "finance",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Неторопливая выносливость и верность регламенту (Рыцарь Пентаклей) сдерживают порывистый темп прорыва (Колесница). Разные скорости внутри одной задачи: если не отрывать амбицию от реальных сроков, победа окажется прочной.",
+        "uk": "Некваплива витривалість і вірність регламенту (Лицар Пентаклів) стримують поривчастий темп прориву (Колісниця). Різні швидкості всередині одного завдання: якщо не відривати амбіцію від реальних термінів, перемога буде міцною.",
+        "en": "Methodical endurance (Knight of Pentacles) paces rapid ambition (The Chariot). Two mismatched speeds inside one endeavor: victory lasts only when bold drive respects real-world timelines."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Pacing Ambition with Endurance"
+      }
+    },
+    {
+      "id": "combo-v42-41-twowands-threewands",
+      "cardA": "minor_wands_02_two",
+      "cardB": "minor_wands_03_three",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "golden_dawn",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "career",
+        "choices",
+        "finance",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Смелый замысел на пороге выбора (Двойка Жезлов / Dominion в Тоте) переходит к первому реальному выходу на широкие горизонты (Тройка Жезлов / Virtue). Идея перестаёт быть картой на ладони и начинает приносить практическую отдачу.",
+        "uk": "Сміливий задум на порозі вибору (Двійка Жезлів / Dominion у Тоті) переходить до першого реального виходу на широкі горизонти (Трійка Жезлів / Virtue). Ідея перестає бути картою на долоні й починає приносити практичну віддачу.",
+        "en": "Holding vision on the threshold (Two of Wands / Thoth Dominion) unfolds into active horizon expansion (Three of Wands / Virtue). Plans step off the balcony into committed execution."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA + Book of Thoth (Dominion -> Virtue in Aries)"
+      }
+    },
+    {
+      "id": "combo-v42-42-fourwands-tencups",
+      "cardA": "minor_wands_04_four",
+      "cardB": "minor_cups_10_ten",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "family",
+        "love",
+        "wellbeing",
+        "friendship"
+      ],
+      "interpretation": {
+        "ru": "Устойчивый праздник и порог дома (Четвёрка Жезлов) перекликаются с глубоким семейным ладом (Десятка Кубков). Связка подтверждает период тёплого единства, новоселья, согласия близких и заслуженного уюта.",
+        "uk": "Стійке свято й поріг дому (Четвірка Жезлів) перегукуються з глибоким родинним ладом (Десятка Кубків). Зв’язка підтверджує період теплої єдності, новосілля, злагоди близьких і заслуженого затишку.",
+        "en": "Joyful threshold stability (Four of Wands) resonates directly with deep familial harmony (Ten of Cups). A warm signature of shared celebration, belonging, and settled peace."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Celebrated Homecoming & Peace"
+      }
+    },
+    {
+      "id": "combo-v42-43-fivewands-sixwands",
+      "cardA": "minor_wands_05_five",
+      "cardB": "minor_wands_06_six",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "transition",
+      "contexts": [
+        "career",
+        "creativity",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Здоровая конкуренция и живая проверка сил (Пятёрка Жезлов / Strife) выводят к явному признанию и триумфу (Шестёрка Жезлов / Victory). Спорная среда становится трамплином, если вы не сбавили уверенности в себе.",
+        "uk": "Здорова конкуренція й жива перевірка сил (П’ятірка Жезлів / Strife) виводять до явного визнання й тріумфу (Шістка Жезлів / Victory). Суперечливе середовище стає трампліном, якщо ви не втратили впевненості.",
+        "en": "Spirited rivalry and friction (Five of Wands / Thoth Strife) resolve into earned public victory (Six of Wands / Victory). Competitive testing refines leadership rather than derailing it."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA + Thoth (Leo Decan I Strife -> Decan II Victory)"
+      }
+    },
+    {
+      "id": "combo-v42-44-sevenwands-ninewands",
+      "cardA": "minor_wands_07_seven",
+      "cardB": "minor_wands_09_nine",
+      "traditionIds": [
+        "rws",
+        "golden_dawn",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "career",
+        "wellbeing",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Смелая защита своей высоты (Семёрка Жезлов) усиливается выносливостью ветерана, знающего цену границам (Девятка Жезлов). Позиции выдержат давление, но важно не тратить остаток сил на второстепенные стычки.",
+        "uk": "Сміливий захист своєї висоти (Сімка Жезлів) підсилюється витривалістю досвідченого оборонця (Дев’ятка Жезлів). Позиції витримають тиск, але важливо не витрачати решту сил на другорядні сутички.",
+        "en": "Courageous defense of conviction (Seven of Wands) reinforces battle-tested stamina (Nine of Wands). Your ground will hold—just pace reserves instead of fighting every minor skirmish."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-book-t-1912"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Holding the Line & Resilient Stamina"
+      }
+    },
+    {
+      "id": "combo-v42-45-knightwands-knightcups",
+      "cardA": "minor_wands_12_knight",
+      "cardB": "minor_cups_12_knight",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "contradiction",
+      "contexts": [
+        "love",
+        "creativity",
+        "choices"
+      ],
+      "interpretation": {
+        "ru": "Стремительный порыв первопроходца (Рыцарь Жезлов / Prince of Wands) сталкивается с романтической, мечтательной подачей чувств (Рыцарь Кубков / Prince of Cups). В паре или деле встречаются жаркая импульсивность и тонкая эмоциональная поэтика — важно согласовать темп.",
+        "uk": "Стрімкий порив першопрохідця (Лицар Жезлів / Prince of Wands) стикається з романтичною, мрійливою подачею почуттів (Лицар Кубків / Prince of Cups). Зустрічаються палка імпульсивність і тонка поетика — варто узгодити ритм.",
+        "en": "Fiery forward surge (Knight of Wands / Thoth Prince of Wands) meets lyrical romantic pursuit (Knight of Cups / Thoth Prince of Cups). Passion and poetic longing spark strongly when their differing paces synchronize."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-crowley-thoth-1944"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA + Thoth Court Contrast (Air of Fire vs Air of Water)"
+      }
+    },
+    {
+      "id": "combo-v42-46-queenwands-kingpentacles",
+      "cardA": "minor_wands_13_queen",
+      "cardB": "minor_pentacles_14_king",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "career",
+        "finance",
+        "love",
+        "family"
+      ],
+      "interpretation": {
+        "ru": "Харизматичное тепло и творческая уверенность (Королева Жезлов) соединяются с надёжным деловым управлением ресурсами (Король Пентаклей). Вдохновение получает крепкий бюджет и фундамент, а прагматизм — живую искреннюю искру.",
+        "uk": "Харизматичне тепло й творча впевненість (Королева Жезлів) поєднуються з надійним діловим управлінням ресурсами (Король Пентаклів). Натхнення отримує міцний фундамент, а прагматизм — живу іскру.",
+        "en": "Charismatic creative warmth (Queen of Wands) pairs seamlessly with grounded executive stewardship (King of Pentacles). Magnetic inspiration meets solid capital and reliable execution."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Radiant Magnetism & Grounded Stewardship"
+      }
+    },
+    {
+      "id": "combo-v42-47-sevencups-pageswords",
+      "cardA": "minor_cups_07_seven",
+      "cardB": "minor_swords_11_page",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "choices",
+        "career",
+        "self_discovery",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "Туман заманчивых фантазий и лишних вариантов (Семёрка Кубков) рассеивается дотошным, живым сбором фактов (Паж Мечей). Прежде чем поддаваться красивому обещанию, задайте пару неудобных уточняющих вопросов.",
+        "uk": "Туман звабливих фантазій і зайвих варіантів (Сімка Кубків) розсіюється прискіпливим, живим збором фактів (Паж Мечів). Перш ніж піддаватися красивій обіцянці, поставте кілька конкретних запитань.",
+        "en": "Dazzling castles in the air (Seven of Cups) meet sharp, inquisitive fact-checking (Page of Swords). Clear curiosity cuts through wishful projections before you commit."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Fact-Checking Airy Illusions"
+      }
+    },
+    {
+      "id": "combo-v42-48-kingcups-kingswords",
+      "cardA": "minor_cups_14_king",
+      "cardB": "minor_swords_14_king",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "career",
+        "choices",
+        "love",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Зрелая эмоциональная дипломатия (Король Кубков) уравновешивается беспристрастным анализом и верностью факту (Король Мечей). Решение выверено сразу по двум осям: человеческой бережности и ясной логики.",
+        "uk": "Зріла емоційна дипломатія (Король Кубків) врівноважується безстороннім аналізом і вірністю фактам (Король Мечів). Рішення вивірене одразу за двома осями: людяності та чіткої логіки.",
+        "en": "Mature emotional poise (King of Cups) complements impartial strategic judgment (King of Swords). Wise leadership weighs human feelings alongside clean objective truth."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Diplomatic Empathy & Lucid Principle"
+      }
+    },
+    {
+      "id": "combo-v42-49-sevencups-moon",
+      "cardA": "minor_cups_07_seven",
+      "cardB": "major_18_moon",
+      "traditionIds": [
+        "rws",
+        "jungian_lens",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "self_discovery",
+        "choices",
+        "spirituality"
+      ],
+      "interpretation": {
+        "ru": "Множество призрачных желаний (Семёрка Кубков) сплетается с сумеречными проекциями бессознательного (Луна). Сейчас легко принять собственные надежды или страхи за реальность — дайте картине проясниться при дневном свете.",
+        "uk": "Безліч примарних бажань (Сімка Кубків) сплітається із сутінковими проєкціями підсвідомого (Місяць). Зараз легко сприйняти власні надії чи страхи за реальність — дайте картині прояснитися при денному світлі.",
+        "en": "Mirages of choice (Seven of Cups) amplify twilight ambiguity (The Moon). Dreams and unconscious projections run vivid—verify concrete footing before signing or leaping."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-jung-1959"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Jungian Lens — Projections in Twilight Mist"
+      }
+    },
+    {
+      "id": "combo-v42-50-queenwands-strength",
+      "cardA": "minor_wands_13_queen",
+      "cardB": "major_08_strength",
+      "traditionIds": [
+        "rws",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "career",
+        "love",
+        "self_discovery",
+        "wellbeing"
+      ],
+      "interpretation": {
+        "ru": "Тёплая, независимая притягательность (Королева Жезлов) усиливается благородным внутренним достоинством (Сила). Вы ведёте ситуацию не давлением и суетой, а спокойным магнетизмом и верой в себя.",
+        "uk": "Тепла, незалежна привабливість (Королева Жезлів) підсилюється шляхетною внутрішньою гідністю (Сила). Ви ведете ситуацію не тиском і метушнею, а спокійним магнетизмом та вірою в себе.",
+        "en": "Warm self-assured radiance (Queen of Wands) resonates with fearless inner composure (Strength). Quiet charisma persuades effortlessly where force would fail."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Radiant Warmth & Quiet Lion Heart"
+      }
+    },
+    {
+      "id": "combo-v42-51-kingpentacles-emperor",
+      "cardA": "minor_pentacles_14_king",
+      "cardB": "major_04_emperor",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "finance",
+        "career",
+        "family",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Терпеливое управление капиталом и хозяйством (Король Пентаклей) дополняется стратегической законодательной властью (Император). Мощный союз созидательной архитектуры: всё выстроено надёжно, законно и на долгую перспективу.",
+        "uk": "Терпляче управління капіталом і господарством (Король Пентаклів) доповнюється стратегічною владою (Імператор). Потужний союз будівничої архітектури: усе вибудувано надійно й на тривалу перспективу.",
+        "en": "Seasoned financial mastery (King of Pentacles) aligns with architectural authority (The Emperor). Enduring enterprise grounded in clear structure, patience, and material reliability."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Sovereign Architecture & Capital"
+      }
+    },
+    {
+      "id": "combo-v42-52-pageswords-magician",
+      "cardA": "minor_swords_11_page",
+      "cardB": "major_01_magician",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "career",
+        "creativity",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Свежий пытливый ум ученика (Паж Мечей) оттачивает инструменты осознанного мастерства (Маг). Живое исследование, быстрое обучение и наблюдательность превращают идею в реальный рабочий навык.",
+        "uk": "Свіжий допитливий розум учня (Паж Мечів) відточує інструменти усвідомленої майстерності (Маг). Живе дослідження, швидке навчання та спостережливість перетворюють ідею на робочу навичку.",
+        "en": "Alert apprentice curiosity (Page of Swords) sharpens the Magician’s toolkit (The Magician). Quick study, honest questioning, and nimble communication turn raw curiosity into real skill."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Alert Inquiry Refining Craft"
+      }
+    },
+    {
+      "id": "combo-v42-53-fivewands-justice",
+      "cardA": "minor_wands_05_five",
+      "cardB": "major_11_justice",
+      "traditionIds": [
+        "rws",
+        "golden_dawn",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "career",
+        "choices",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "Сбивчивый спор разных мнений (Пятёрка Жезлов) требует ясного, беспристрастного разбора и единых правил (Справедливость). Хаос утихает сразу, как только стороны согласовывают объективные критерии.",
+        "uk": "Плутана суперечка різних думок (П’ятірка Жезлів) потребує ясного, безстороннього розбору та єдиних правил (Справедливість). Хаос стихає одразу, щойно сторони узгоджують об’єктивні критерії.",
+        "en": "Clashing agendas (Five of Wands) call for impartial arbitration and clear terms (Justice). Competing voices settle once fair, shared criteria govern the table."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-book-t-1912"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Contention Settled by Fair Measure"
+      }
+    },
+    {
+      "id": "combo-v42-54-ninewands-fourswords",
+      "cardA": "minor_wands_09_nine",
+      "cardB": "minor_swords_04_four",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "compensation",
+      "contexts": [
+        "wellbeing",
+        "advice",
+        "self_discovery"
+      ],
+      "interpretation": {
+        "ru": "Усталая боевая настороженность (Девятка Жезлов) получает разрешение наконец сложить щит и выдохнуть (Четвёрка Мечей). Опасность уже позади — тело и нервная система просят безопасного покоя для восстановления.",
+        "uk": "Втомлена бойова настороженість (Дев’ятка Жезлів) отримує дозвіл нарешті скласти щит і видихнути (Четвірка Мечів). Небезпека вже позаду — тіло й нервова система просять безпечного спокою.",
+        "en": "Weary hyper-vigilance (Nine of Wands) receives permission to lay down its guard (Four of Swords). The crisis has passed enough to rest deeply and repair depleted nerves."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Guarded Vigilance Permitted Rest"
+      }
+    },
+    {
+      "id": "combo-v42-55-knightcups-star",
+      "cardA": "minor_cups_12_knight",
+      "cardB": "major_17_star",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "love",
+        "creativity",
+        "spirituality"
+      ],
+      "interpretation": {
+        "ru": "Идеалистический порыв сердца (Рыцарь Кубков) очищается от эгоцентричных ожиданий под тихим светом вдохновения (Звезда). Мечта становится искренним служением красоте, творчеству и взаимной бережности.",
+        "uk": "Ідеалістичний порив серця (Лицар Кубків) очищується від егоцентричних очікувань під тихим світлом натхнення (Зірка). Мрія стає щирим служінням красі, творчості та взаємній дбайливості.",
+        "en": "Romantic idealism (Knight of Cups) matures under pure, unselfish radiance (The Star). Devotion moves beyond fantasy into heartfelt creative beauty and gentle sincerity."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Devotion Uplifted by Starlight"
+      }
+    },
+    {
+      "id": "combo-v42-56-kingcups-hierophant",
+      "cardA": "minor_cups_14_king",
+      "cardB": "major_05_hierophant",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "complement",
+      "contexts": [
+        "spirituality",
+        "family",
+        "advice",
+        "friendship"
+      ],
+      "interpretation": {
+        "ru": "Глубокое человеческое сочувствие (Король Кубков) соединяется с мудростью преемственности и этики (Иерофант). Сильный знак наставничества, примирения в семье или мудрого совета без осуждения.",
+        "uk": "Глибоке людське співчуття (Король Кубків) поєднується з мудрістю спадкоємності та етики (Ієрофант). Сильний знак наставництва, примирення в родині або мудрої поради без осуду.",
+        "en": "Compassionate counsel (King of Cups) pairs with ethical wisdom and living tradition (The Hierophant). An anchor of calm mentorship, reconciliation, and humane guidance."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Compassionate Mentorship"
+      }
+    },
+    {
+      "id": "combo-v42-57-sixwands-sun",
+      "cardA": "minor_wands_06_six",
+      "cardB": "major_19_sun",
+      "traditionIds": [
+        "rws",
+        "golden_dawn",
+        "arcana_editorial"
+      ],
+      "interactionType": "reinforcement",
+      "contexts": [
+        "career",
+        "general",
+        "creativity",
+        "wellbeing"
+      ],
+      "interpretation": {
+        "ru": "Заслуженная победа и признание (Шестёрка Жезлов) расцветают в открытой радости и ясности (Солнце). Успех не требует теневых интриг — искренность, щедрость и светлая гордость разделяются с окружающими.",
+        "uk": "Заслужена перемога і визнання (Шістка Жезлів) розквітають у відкритій радості та ясності (Сонце). Успіх не потребує тіньових інтриг — щирість, щедрість і світла гордість поділяються з іншими.",
+        "en": "Public triumph (Six of Wands) expands into unclouded solar joy and vitality (The Sun). Well-earned success shines openly and generously with zero need for shadow games."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-book-t-1912"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA + Golden Dawn (Tiphareth Fire Victory & Solar Clarity)"
+      }
+    },
+    {
+      "id": "combo-v42-58-fourwands-world",
+      "cardA": "minor_wands_04_four",
+      "cardB": "major_21_world",
+      "traditionIds": [
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "development",
+      "contexts": [
+        "general",
+        "career",
+        "family",
+        "wellbeing"
+      ],
+      "interpretation": {
+        "ru": "Уютная веха завершённого этапа (Четвёрка Жезлов) естественно открывает большой выход в мир (Мир). Праздник под крышей становится прочной стартовой площадкой для нового, более масштабного цикла.",
+        "uk": "Затишна віха завершеного етапу (Четвірка Жезлів) природно відкриває великий вихід у світ (Світ). Свято під дахом стає міцним стартовим майданчиком для нового, масштабнішого циклу.",
+        "en": "Settled celebration of an achieved milestone (Four of Wands) opens cleanly into full-circle completion (The World). Local harmony crowns a finished stage ready for wider horizons."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-arcana-editorial-v4",
+          "src-waite-1910"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "ARCANA Curated Pair — Settled Milestone Crowning a Cycle"
+      }
+    },
+    {
+      "id": "combo-v42-59-hangedman-sun-etteilla",
+      "cardA": "major_12_hanged_man",
+      "cardB": "major_19_sun",
+      "traditionIds": [
+        "etteilla",
+        "marseille",
+        "rws",
+        "arcana_editorial"
+      ],
+      "interactionType": "cause_effect",
+      "contexts": [
+        "general",
+        "choices",
+        "advice"
+      ],
+      "interpretation": {
+        "ru": "В системе Эттейлы (1783) #12 «Благоразумие» (La Prudence — историческая замена Повешенного) рядом с #2 «Солнцем» прямо означает, что осмотрительность приносит ясный успех; в RWS и Марселе пауза добровольного пересмотра рождает трезвое просветление.",
+        "uk": "У системі Еттейли (1783) #12 «Розсудливість» (La Prudence — історична заміна Повішеного) поруч із #2 «Сонцем» прямо означає, що обачність веде до ясного успіху; у RWS і Марселі пауза перегляду народжує просвітлення.",
+        "en": "In Etteilla (1783), #12 La Prudence (his revision of Le Pendu) paired with #2 Le Soleil denotes measured foresight yielding bright success; in Marseille and RWS, pausing to shift perspective invites solar clarity."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-etteilla-1783",
+          "src-pooley-2023",
+          "src-arcana-editorial-v4"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "Cross-Tradition Pair — Etteilla Prudence #12 + Sun #2 vs RWS/Marseille"
+      }
+    },
+    {
+      "id": "combo-v42-60-magician-world-french",
+      "cardA": "major_01_magician",
+      "cardB": "major_21_world",
+      "traditionIds": [
+        "french_occult",
+        "marseille",
+        "thoth",
+        "arcana_editorial"
+      ],
+      "interactionType": "transition",
+      "contexts": [
+        "spirituality",
+        "self_discovery",
+        "general"
+      ],
+      "interpretation": {
+        "ru": "У Леви (1854) и Папюса (1892) I Маг (Алеф א, исходная воля) и XXI Мир (Тау ת, венец равновесия четырёх стихий) образуют альфу и омегу пути: живой замысел человека проходит весь круг испытаний и находит воплощённую гармонию.",
+        "uk": "У Леві (1854) та Папюса (1892) I Маг (Алеф א, вихідна воля) і XXI Світ (Тау ת, вінець рівноваги чотирьох стихій) утворюють альфу й омегу шляху: живий задум проходить коло випробувань і знаходить втілену гармонію.",
+        "en": "In Lévi (1854) and Papus (1892), I Le Bateleur (Aleph א, originating Will) and XXI Le Monde (Tau ת, realized equilibrium of the four elements) form Alpha and Omega—purpose fully embodied."
+      },
+      "provenance": {
+        "sourceRefs": [
+          "src-levi-1854",
+          "src-papus-1892",
+          "src-arcana-editorial-v4"
+        ],
+        "origin": "editorial_interpretation",
+        "confidence": "high",
+        "editorialStatus": "approved",
+        "pageOrSection": "French Occult & Marseille Alpha–Omega Arc (Aleph I -> Tau XXI)"
+      }
+    }
+  ],
+  "coverage": [
+    {
+      "batchId": "phase-7a",
+      "scope": "40 curated high-value combinations (12 Major-Major, 10 Major-Minor, 10 Minor-Minor, 8 Court dynamics), zero overlap with 16 legacy pairs",
+      "recordCount": 40,
+      "status": "completed_local"
+    },
+    {
+      "batchId": "phase-7b",
+      "scope": "20 multi-tradition & full-78-card participation curated pairs (completing 60 v4.2 / 76 total curated combinations)",
+      "recordCount": 20,
+      "status": "phase_7_complete"
+    }
+  ]
 }

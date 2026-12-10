@@ -179,6 +179,16 @@ export function buildSupplementInterpretations(existingKeys: Set<string>): Inter
       possibleActions: [adviceLoc],
       contexts,
       claimRefs: CLAIM_REFS_BY_TRADITION[record.traditionId],
+      provenance: {
+        sourceRefs: [...record.provenance.sourceRefs],
+        origin: record.provenance.origin,
+        confidence: record.provenance.confidence,
+        editorialStatus: record.editorialStatus,
+        ...(record.provenance.pageOrSection
+          ? { pageOrSection: record.provenance.pageOrSection }
+          : {}),
+      },
+      editorialStatus: record.editorialStatus,
     });
   }
 
