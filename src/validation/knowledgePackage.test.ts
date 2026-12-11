@@ -3,10 +3,13 @@ import rawSupplementJson from '../../public/assets/aistudio/card_interpretation_
 import rawSupplementSchema from '../../public/assets/aistudio/card-interpretation-supplement.schema_857d57de.json';
 import rawSourcesRegistry from '../../public/assets/aistudio/sources_registry_a386a6da.json';
 import {
+  getAvailableContexts,
   getClaimsAndSources,
   getCorrespondences,
   getCourtRankProfile,
+  getDeckForTradition,
   getInterpretation,
+  getInterpretationProvenance,
   getMajorEsotericLayer,
   getNumerologyProfilesForCard,
   getPsychologyProfile,
@@ -441,7 +444,7 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
 
   describe('ARCANA Knowledge Expansion v4.1 — Schema, Provenance & Coverage', () => {
     it('validates all 490 supplement records against v4.1 JSON Schema, canonical cardIds, sourceRefs, and locale hygiene', () => {
-      expect(MANIFEST_V4.packageVersion).toBe('4.1.0');
+      expect(MANIFEST_V4.packageVersion).toBe('4.2.0');
       expect(MANIFEST_V4.modules.some((m) => m.id === 'supplement_v4_1' && m.recordCount === 490)).toBe(
         true
       );
@@ -567,5 +570,116 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(jungCov.reversedPartialCount).toBe(78);
     });
   });
+
+  describe('ARCANA Knowledge Package v4.2 — Encyclopedia Depth, Provenance & Adapter Coverage', () => {
+    it('integrates exact v4.2 record counts across interpretations, symbolism, psychology, correspondences, and synthesis rules', () => {
+      expect(KNOWLEDGE_PACKAGE_V4.interpretations).toHaveLength(700);
+      expect(KNOWLEDGE_PACKAGE_V4.symbols).toHaveLength(416);
+      expect(KNOWLEDGE_PACKAGE_V4.psychologyProfiles).toHaveLength(156);
+      expect(KNOWLEDGE_PACKAGE_V4.correspondences).toHaveLength(501);
+      expect(KNOWLEDGE_PACKAGE_V4.synthesisRules).toHaveLength(94);
+
+      const contextProvenanceTotal = KNOWLEDGE_PACKAGE_V4.interpretations.reduce(
+        (sum, interp) => sum + Object.keys(interp.contextProvenance ?? {}).length,
+        0
+      );
+      expect(contextProvenanceTotal).toBe(3424);
+
+      expect(MANIFEST_V4.modules.some((m) => m.id === 'thematic_interpretations_v4_2' && m.recordCount === 3424)).toBe(
+        true
+      );
+      expect(MANIFEST_V4.modules.some((m) => m.id === 'visual_symbolism_v4_2' && m.recordCount === 334)).toBe(
+        true
+      );
+      expect(MANIFEST_V4.modules.some((m) => m.id === 'psychology_profiles_v4_2' && m.recordCount === 134)).toBe(
+        true
+      );
+      expect(MANIFEST_V4.modules.some((m) => m.id === 'tradition_correspondences_v4_2' && m.recordCount === 262)).toBe(
+        true
+      );
+      expect(MANIFEST_V4.modules.some((m) => m.id === 'card_combinations_v4_2' && m.recordCount === 60)).toBe(
+        true
+      );
+    });
+
+    it('preserves per-record provenance and contextProvenance granularity without flattening origins', () => {
+      const supplementKeys = new Set(
+        SUPPLEMENT_V4_1_RECORDS.map((r) => `${r.cardId}::${r.traditionId}::${r.orientation}`)
+      );
+      const supplementInterps = KNOWLEDGE_PACKAGE_V4.interpretations.filter((i) =>
+        supplementKeys.has(`${i.cardId}::${i.traditionId}::${i.orientation}`)
+      );
+      expect(supplementInterps).toHaveLength(490);
+      expect(supplementInterps.every((i) => Boolean(i.provenance && i.provenance.sourceRefs.length > 0))).toBe(
+        true
+      );
+      expect(supplementInterps.some((i) => i.editorialStatus === 'review')).toBe(true);
+      expect(supplementInterps.some((i) => i.provenance?.origin === 'editorial_interpretation')).toBe(
+        true
+      );
+      expect(supplementInterps.some((i) => i.provenance?.origin === 'primary_source')).toBe(true);
+
+      // RWS Fool upright preserves primary_source/approved for general context (Waite 1910)
+      // while differentiating love/career/finance/self_discovery as editorial_interpretation/review
+      const rwsFool = getInterpretation({
+        cardId: 'major_00_fool',
+        traditionId: 'rws',
+        orientation: 'upright',
+      });
+      const rwsGeneralProv = getInterpretationProvenance(rwsFool.interpretation, 'general');
+      const rwsCareerProv = getInterpretationProvenance(rwsFool.interpretation, 'career');
+      expect(rwsGeneralProv?.origin).toBe('primary_source');
+      expect(rwsGeneralProv?.editorialStatus).toBe('approved');
+      expect(rwsCareerProv?.origin).toBe('editorial_interpretation');
+      expect(rwsCareerProv?.editorialStatus).toBe('review');
+
+      const arcanaContexts = getAvailableContexts(
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'arcana_editorial',
+          orientation: 'upright',
+        }).interpretation
+      );
+      expect(arcanaContexts).toHaveLength(12);
+    });
+
+    it('exposes accurate v4.2 deck mapping and deep coverage stats via knowledgeAdapter', () => {
+      expect(getDeckForTradition('arcana_editorial')).toBe('deck_arcana_rws');
+      expect(getDeckForTradition('rws')).toBe('deck_rws_1909');
+      expect(getDeckForTradition('marseille')).toBe('deck_marseille_conver');
+      expect(getDeckForTradition('thoth')).toBe('deck_thoth_harris');
+      expect(getDeckForTradition('golden_dawn')).toBeUndefined();
+
+      const thothCov = getTraditionCoverage('thoth');
+      expect(thothCov.correspondenceCount).toBe(162);
+      expect(thothCov.thematicContextCount).toBe(312);
+      expect(thothCov.symbolismCount).toBeGreaterThan(0);
+
+      const jungCov = getTraditionCoverage('jungian_lens');
+      expect(jungCov.psychologyCount).toBe(78);
+      expect(jungCov.thematicContextCount).toBe(624);
+
+      const frenchCov = getTraditionCoverage('french_occult');
+      expect(frenchCov.correspondenceCount).toBe(57);
+      expect(frenchCov.thematicContextCount).toBe(88);
+
+      const marseilleCov = getTraditionCoverage('marseille');
+      expect(marseilleCov.correspondenceCount).toBe(0);
+      expect(marseilleCov.thematicContextCount).toBe(88);
+    });
+
+    it('rejects records whose provenance.sourceRefs reference nonexistent sources', () => {
+      const ds = cloneDataset();
+      const target = ds.interpretations.find((i) => i.provenance)!;
+      target.provenance = {
+        ...target.provenance!,
+        sourceRefs: ['src-nonexistent-404'],
+      };
+      const rep = validateKnowledgePackageIntegrity(ds);
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes('src-nonexistent-404'))).toBe(true);
+    });
+  });
 });
+
 

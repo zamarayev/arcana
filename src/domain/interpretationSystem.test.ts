@@ -39,6 +39,7 @@ import {
   upsertReading,
 } from '../infrastructure/storage';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { DailyView } from '../views/DailyView';
 import { EncyclopediaView } from '../views/EncyclopediaView';
 import { ProfileView } from '../views/ProfileView';
@@ -343,11 +344,20 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
   it('11. Isolates deck symbolism strictly by deckId and includeGeneral flag', () => {
     const marseilleSymbols = getSymbolism('major_01_magician', 'deck_marseille_conver');
     expect(marseilleSymbols.some((s) => s.deckId === 'deck_arcana_rws')).toBe(false);
+    expect(marseilleSymbols.some((s) => s.deckId === 'deck_rws_1909')).toBe(false);
 
     const marseilleStrict = getSymbolism('major_01_magician', 'deck_marseille_conver', {
       includeGeneral: false,
     });
-    expect(marseilleStrict).toEqual([]);
+    expect(marseilleStrict.length).toBeGreaterThan(0);
+    expect(
+      marseilleStrict.every((s) => s.scope === 'deck_specific' && s.deckId === 'deck_marseille_conver')
+    ).toBe(true);
+
+    const unknownDeckStrict = getSymbolism('major_01_magician', 'deck_unknown_test', {
+      includeGeneral: false,
+    });
+    expect(unknownDeckStrict).toEqual([]);
 
     const rwsStrict = getSymbolism('major_01_magician', 'deck_arcana_rws', {
       includeGeneral: false,
@@ -369,7 +379,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(foolMarseille).toEqual([]);
   });
 
-  it('13. Isolates psychology profiles strictly between arcana_editorial (78) and jungian_lens (22 Major only)', () => {
+  it('13. Isolates psychology profiles strictly between arcana_editorial (78) and jungian_lens (78 v4.2)', () => {
     expect(getPsychologyProfile('major_00_fool', 'rws')).toBeUndefined();
     expect(getPsychologyProfile('major_00_fool', 'marseille')).toBeUndefined();
     expect(getPsychologyProfile('major_00_fool', 'golden_dawn')).toBeUndefined();
@@ -387,9 +397,15 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(editorialMajor?.claimRefs).toEqual(['claim-editorial-core']);
     expect(jungianMajor?.claimRefs).toEqual(['claim-jungian-lens-disclaimer']);
 
-    // Minor Arcana must exist in arcana_editorial and be undefined in jungian_lens
-    expect(getPsychologyProfile('minor_swords_03_three', 'arcana_editorial')).toBeDefined();
-    expect(getPsychologyProfile('minor_swords_03_three', 'jungian_lens')).toBeUndefined();
+    // Minor Arcana in v4.2 exist in both arcana_editorial and jungian_lens as distinct profiles
+    const editorialMinor = getPsychologyProfile('minor_swords_03_three', 'arcana_editorial');
+    const jungianMinor = getPsychologyProfile('minor_swords_03_three', 'jungian_lens');
+    expect(editorialMinor).toBeDefined();
+    expect(jungianMinor).toBeDefined();
+    expect(editorialMinor?.traditionId).toBe('arcana_editorial');
+    expect(jungianMinor?.traditionId).toBe('jungian_lens');
+    expect(jungianMinor?.id).not.toBe(editorialMinor?.id);
+    expect(jungianMinor?.editorialStatus).toBe('review');
   });
 
   it('14. Preserves trilingual RU/UK/EN texts across traditions, status badges, and snapshot entries', () => {
@@ -705,31 +721,40 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
 
     const otherDeck = getSymbolism('major_01_magician', 'deck_marseille_conver');
     expect(otherDeck.some((s) => s.deckId === 'deck_arcana_rws')).toBe(false);
+    expect(otherDeck.some((s) => s.deckId === 'deck_rws_1909')).toBe(false);
+    const marseilleStrict = getSymbolism('major_01_magician', 'deck_marseille_conver', {
+      includeGeneral: false,
+    });
+    expect(marseilleStrict.length).toBeGreaterThan(0);
     expect(
-      getSymbolism('major_01_magician', 'deck_marseille_conver', { includeGeneral: false })
+      marseilleStrict.every((s) => s.scope === 'deck_specific' && s.deckId === 'deck_marseille_conver')
+    ).toBe(true);
+    expect(
+      getSymbolism('major_01_magician', 'deck_unknown_test', { includeGeneral: false })
     ).toEqual([]);
   });
 
-  it('22. Task 2 — Verifies full 78 vs 22 separation of arcana_editorial and jungian_lens psychology profiles', () => {
+  it('22. Task 2 — Verifies full 78 vs 78 separation of arcana_editorial and jungian_lens psychology profiles', () => {
     for (const card of ALL_CARDS) {
       const editorial = getPsychologyProfile(card.id, 'arcana_editorial');
       const jungian = getPsychologyProfile(card.id, 'jungian_lens');
       expect(editorial).toBeDefined();
       expect(editorial?.traditionId).toBe('arcana_editorial');
+      expect(jungian).toBeDefined();
+      expect(jungian?.traditionId).toBe('jungian_lens');
+      expect(jungian?.id).not.toBe(editorial?.id);
+      expect(resolveText(jungian?.motivation, 'ru').text).not.toBe(
+        resolveText(editorial?.motivation, 'ru').text
+      );
+      expect(resolveText(jungian?.epistemicNote, 'ru').text).not.toBe(
+        resolveText(editorial?.epistemicNote, 'ru').text
+      );
 
-      if (card.arcanaType === 'major') {
-        expect(jungian).toBeDefined();
-        expect(jungian?.traditionId).toBe('jungian_lens');
-        expect(jungian?.id).not.toBe(editorial?.id);
-        expect(resolveText(jungian?.motivation, 'ru').text).not.toBe(
-          resolveText(editorial?.motivation, 'ru').text
-        );
-        expect(resolveText(jungian?.epistemicNote, 'ru').text).not.toBe(
-          resolveText(editorial?.epistemicNote, 'ru').text
-        );
-      } else {
-        expect(jungian).toBeUndefined();
+      if (card.arcanaType === 'minor') {
+        expect(jungian?.editorialStatus).toBe('review');
       }
+      expect(getPsychologyProfile(card.id, 'rws')).toBeUndefined();
+      expect(getPsychologyProfile(card.id, 'marseille')).toBeUndefined();
     }
   });
 
@@ -1471,6 +1496,238 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     consoleErrorSpy.mockRestore();
   });
 });
+
+describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Provenance Rendering', () => {
+  const originalWindow = globalThis.window;
+
+  beforeEach(() => {
+    const mockStorage = createMemoryStorage();
+    vi.stubGlobal('window', {
+      localStorage: mockStorage,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalWindow !== undefined) {
+      vi.stubGlobal('window', originalWindow);
+    }
+  });
+
+  it('1. CardInterpretationBlocks renders active thematic context and typographic provenance attribution without extra controls', () => {
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const rwsConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    };
+
+    const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const html = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(CardInterpretationBlocks, {
+            locale: loc,
+            config: rwsConfig,
+            orientation: 'upright',
+            card: fool,
+            cardId: fool.id,
+            contextKey: 'career',
+          })
+        )
+      );
+
+      expect(html).toContain(UI_COPY[loc].encyclopedia.contextLabels.career);
+      expect(html).toContain(UI_COPY[loc].encyclopedia.provenanceOrigins.editorial_interpretation);
+      expect(html).toContain(UI_COPY[loc].encyclopedia.editorialStatuses.review);
+      expect(html).not.toContain('<select');
+      expect(html).not.toContain('<input');
+      expect(html).not.toContain('<button');
+    }
+
+    const generalHtml = renderToStaticMarkup(
+      React.createElement(CardInterpretationBlocks, {
+        locale: 'en',
+        config: rwsConfig,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+        contextKey: 'general',
+      })
+    );
+    expect(generalHtml).toContain(UI_COPY.en.encyclopedia.provenanceOrigins.primary_source);
+    expect(generalHtml).toContain(UI_COPY.en.encyclopedia.editorialStatuses.approved);
+    expect(generalHtml).not.toContain(UI_COPY.en.encyclopedia.contextLabels.career);
+  });
+
+  it('2. EncyclopediaView dynamically renders populated v4.2 contexts and guards strict EN/UK hygiene', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    });
+
+    const ruHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'ru',
+        onBack: () => {},
+        initialCardId: 'major-01-magician',
+      })
+    );
+    expect(ruHtml).toContain(UI_COPY.ru.encyclopedia.contextLabels.self_discovery);
+    expect(ruHtml).toContain(UI_COPY.ru.encyclopedia.contextLabels.spirituality);
+    expect(ruHtml).toContain(UI_COPY.ru.encyclopedia.contextLabels.creativity);
+    expect(ruHtml).toContain(UI_COPY.ru.encyclopedia.contextLabels.choices);
+    expect(ruHtml).toContain(UI_COPY.ru.encyclopedia.atomicSymbolismTitle);
+
+    const ukHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'uk',
+        onBack: () => {},
+        initialCardId: 'major-01-magician',
+      })
+    );
+    expect(ukHtml).toContain(UI_COPY.uk.encyclopedia.contextLabels.self_discovery);
+    expect(ukHtml).toContain(UI_COPY.uk.encyclopedia.contextLabels.creativity);
+
+    const enHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'en',
+        onBack: () => {},
+        initialCardId: 'major-01-magician',
+      })
+    );
+    expect(enHtml).toContain(UI_COPY.en.encyclopedia.contextLabels.self_discovery);
+    expect(enHtml).not.toMatch(/[\u0400-\u04FF]/);
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('3. EncyclopediaView scopes symbolism by deck, localizes correspondence kinds, and supports Jungian Minors without clinical or false reversal notices', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    // Marseille Magician -> deck_marseille_conver symbolism count & non-reversed banner
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'marseille',
+    });
+    const marseilleCount = getSymbolism('major_01_magician', 'deck_marseille_conver', {
+      traditionId: 'marseille',
+      includeGeneral: false,
+    }).length;
+    const marseilleHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'ru',
+        onBack: () => {},
+        initialCardId: 'major-01-magician',
+      })
+    );
+    expect(marseilleCount).toBeGreaterThan(0);
+    expect(marseilleHtml).toContain(`${UI_COPY.ru.encyclopedia.atomicSymbolismTitle} (${marseilleCount})`);
+    expect(marseilleHtml).toContain(UI_COPY.ru.encyclopedia.reversalUnsupportedBanner);
+    expect(marseilleHtml).toContain(UI_COPY.ru.encyclopedia.contextLabels.choices);
+    expect(marseilleHtml).not.toContain(UI_COPY.ru.encyclopedia.contextLabels.finance);
+
+    // Thoth Magician -> localized correspondence kinds (no raw snake_case keys) + Book of Thoth provenance
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['thoth'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'thoth',
+    });
+    const thothHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'en',
+        onBack: () => {},
+        initialCardId: 'major-01-magician',
+      })
+    );
+    expect(thothHtml).toContain(UI_COPY.en.encyclopedia.correspondenceKinds.hebrew_letter);
+    expect(thothHtml).not.toContain('hebrew_letter');
+    expect(thothHtml).not.toMatch(/[\u0400-\u04FF]/);
+
+    // Jungian Minor (3 of Swords) -> psychology accordion + 4 reflective contexts + reversal supported
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['jungian_lens'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'jungian_lens',
+    });
+    const jungianMinorHtml = renderToStaticMarkup(
+      React.createElement(EncyclopediaView, {
+        locale: 'en',
+        onBack: () => {},
+        initialCardId: 'swords-03-three',
+      })
+    );
+    expect(jungianMinorHtml).toContain(UI_COPY.en.encyclopedia.psychologyTitle);
+    expect(jungianMinorHtml).toContain(UI_COPY.en.encyclopedia.contextLabels.self_discovery);
+    expect(jungianMinorHtml).not.toContain(UI_COPY.en.encyclopedia.reversalUnsupportedBanner);
+    expect(jungianMinorHtml).not.toMatch(/[\u0400-\u04FF]/);
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('4. ReadingSynthesisPanel renders localized v4.2 interactionType and provenance attribution in RU/EN', () => {
+    const rwsConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    };
+    const cards = [
+      {
+        positionId: 'pos-1',
+        positionKey: 'choices',
+        positionName: { ru: 'Выбор', uk: 'Вибір', en: 'Choice' },
+        positionDescription: { ru: 'Фокус выбора', uk: 'Фокус вибору', en: 'Choice focus' },
+        cardId: 'major-00-fool',
+        cardName: CARDS_BY_ID['major-00-fool'].name,
+        orientation: 'upright' as const,
+        revealOrder: 1,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+      {
+        positionId: 'pos-2',
+        positionKey: 'advice',
+        positionName: { ru: 'Совет', uk: 'Порада', en: 'Advice' },
+        positionDescription: { ru: 'Совет', uk: 'Порада', en: 'Advice' },
+        cardId: 'major-11-justice',
+        cardName: CARDS_BY_ID['major-11-justice'].name,
+        orientation: 'upright' as const,
+        revealOrder: 2,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+    ];
+
+    const ruHtml = renderToStaticMarkup(
+      React.createElement(ReadingSynthesisPanel, {
+        cards,
+        interpretationConfig: rwsConfig,
+        contextKey: 'choices',
+        locale: 'ru',
+      })
+    );
+    expect(ruHtml).toContain(UI_COPY.ru.spreads.interactionTypes.compensation);
+    expect(ruHtml).toContain('ARCANA Synthesis + Crowley Book of Thoth');
+
+    const enHtml = renderToStaticMarkup(
+      React.createElement(ReadingSynthesisPanel, {
+        cards,
+        interpretationConfig: rwsConfig,
+        contextKey: 'choices',
+        locale: 'en',
+      })
+    );
+    expect(enHtml).toContain(UI_COPY.en.spreads.interactionTypes.compensation);
+    expect(enHtml).toContain('ARCANA Synthesis + Crowley Book of Thoth');
+    expect(enHtml).not.toMatch(/[\u0400-\u04FF]/);
+  });
+});
+
 
 
 

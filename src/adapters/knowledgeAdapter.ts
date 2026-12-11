@@ -30,6 +30,7 @@ import type {
   LocalizedTextV4,
   NumerologyProfile,
   PsychologyProfile,
+  RecordProvenanceV42,
   SolarModel,
   Source,
   SpreadV4,
@@ -65,6 +66,10 @@ export interface TraditionCoverageStats {
   reversedPartialCount: number;
   supportsReversed: boolean;
   isPsychologicalLens: boolean;
+  psychologyCount?: number;
+  symbolismCount?: number;
+  correspondenceCount?: number;
+  thematicContextCount?: number;
 }
 
 export function getCard(cardIdOrLegacy: string): TarotCardV4 | undefined {
@@ -91,6 +96,21 @@ export function getDecks(): Deck[] {
 
 export function getDeck(deckId: string): Deck | undefined {
   return DECKS_BY_ID[deckId];
+}
+
+export function getDeckForTradition(traditionId: TraditionId): string | undefined {
+  switch (traditionId) {
+    case 'arcana_editorial':
+      return 'deck_arcana_rws';
+    case 'rws':
+      return 'deck_rws_1909';
+    case 'marseille':
+      return 'deck_marseille_conver';
+    case 'thoth':
+      return 'deck_thoth_harris';
+    default:
+      return undefined;
+  }
 }
 
 export function getSymbolism(
@@ -160,6 +180,41 @@ function hasNonEmptyLocalized(value: LocalizedTextV4 | undefined): boolean {
   return Object.values(value.translations).some(
     (entry) => Boolean(entry && entry.text.trim().length > 0)
   );
+}
+
+const CANONICAL_CONTEXT_ORDER: InterpretationContextKey[] = [
+  'general',
+  'love',
+  'career',
+  'finance',
+  'family',
+  'friendship',
+  'self_discovery',
+  'creativity',
+  'wellbeing',
+  'spirituality',
+  'choices',
+  'advice',
+];
+
+export function getAvailableContexts(
+  interpretation: Interpretation | undefined
+): InterpretationContextKey[] {
+  if (!interpretation) return [];
+  return CANONICAL_CONTEXT_ORDER.filter((key) =>
+    hasNonEmptyLocalized(interpretation.contexts[key])
+  );
+}
+
+export function getInterpretationProvenance(
+  interpretation: Interpretation | undefined,
+  contextKey?: InterpretationContextKey
+): RecordProvenanceV42 | undefined {
+  if (!interpretation) return undefined;
+  if (contextKey && interpretation.contextProvenance?.[contextKey]) {
+    return interpretation.contextProvenance[contextKey];
+  }
+  return interpretation.provenance;
 }
 
 export function evaluateInterpretationCompleteness(params: {
@@ -378,6 +433,13 @@ export function getTraditionCoverage(
   let reversedFullCount = 0;
   let reversedPartialCount = 0;
 
+  let psychologyCount = 0;
+  let symbolismCount = 0;
+  let correspondenceCount = 0;
+  let thematicContextCount = 0;
+
+  const targetDeck = deckId ?? getDeckForTradition(tradition.id);
+
   for (const card of CARDS_V4) {
     const up = getInterpretation({
       cardId: card.id,
@@ -389,6 +451,18 @@ export function getTraditionCoverage(
     else if (up.status === 'partial') partialCardIds.push(card.id);
     else missingCardIds.push(card.id);
 
+    if (up.interpretation) {
+      thematicContextCount += getAvailableContexts(up.interpretation).length;
+    }
+    if (getPsychologyProfile(card.id, tradition.id)) {
+      psychologyCount += 1;
+    }
+    correspondenceCount += getCorrespondences(card.id, tradition.id).length;
+    symbolismCount += getSymbolism(card.id, targetDeck, {
+      traditionId: tradition.id,
+      includeGeneral: tradition.id === 'arcana_editorial',
+    }).length;
+
     if (tradition.supportsReversed) {
       const rev = getInterpretation({
         cardId: card.id,
@@ -398,6 +472,9 @@ export function getTraditionCoverage(
       });
       if (rev.status === 'full') reversedFullCount += 1;
       else if (rev.status === 'partial') reversedPartialCount += 1;
+      if (rev.interpretation) {
+        thematicContextCount += getAvailableContexts(rev.interpretation).length;
+      }
     }
   }
 
@@ -414,6 +491,10 @@ export function getTraditionCoverage(
     reversedPartialCount,
     supportsReversed: tradition.supportsReversed,
     isPsychologicalLens: tradition.isPsychologicalLens,
+    psychologyCount,
+    symbolismCount,
+    correspondenceCount,
+    thematicContextCount,
   };
 }
 

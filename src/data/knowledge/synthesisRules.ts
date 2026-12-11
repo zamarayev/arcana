@@ -2,6 +2,7 @@ import rawLibrary from '../../../public/assets/aistudio/tarot-library-arcana_dfd
 import type { SynthesisRule } from '../../domain/types/knowledge';
 import { resolveCardIdToV4 } from './cardsV4';
 import { makeLocalizedV4 } from './localization';
+import { buildV42SynthesisRules } from './v42Loaders';
 
 interface RawKeyCombination {
   cards: [string, string];
@@ -365,4 +366,7 @@ const CURATED_COMBO_RULES: SynthesisRule[] = rawCombos.map((combo, index) => {
   };
 });
 
-export const SYNTHESIS_RULES_V4: SynthesisRule[] = [...CURATED_COMBO_RULES, ...DYNAMIC_RULES];
+export const SYNTHESIS_RULES_V4: SynthesisRule[] = buildV42SynthesisRules([
+  ...CURATED_COMBO_RULES,
+  ...DYNAMIC_RULES,
+]);

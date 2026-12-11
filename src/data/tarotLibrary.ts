@@ -209,6 +209,86 @@ function buildSourceLabel(): string {
 const SOURCE_ATTRIBUTION = buildSourceLabel();
 const LICENSE_LABEL = 'Public Domain (символика) · CC BY-SA 4.0 (тексты ARCANA)';
 
+const ELEMENT_CODE_LABELS: Record<string, LocalizedText> = {
+  fire: { ru: 'Огонь', uk: 'Вогонь', en: 'Fire' },
+  water: { ru: 'Вода', uk: 'Вода', en: 'Water' },
+  air: { ru: 'Воздух', uk: 'Повітря', en: 'Air' },
+  earth: { ru: 'Земля', uk: 'Земля', en: 'Earth' },
+};
+
+const EN_TO_RU_ASTRO: Record<string, string> = {
+  Sun: 'Солнце',
+  Moon: 'Луна',
+  Mercury: 'Меркурий',
+  Venus: 'Венера',
+  Mars: 'Марс',
+  Jupiter: 'Юпитер',
+  Saturn: 'Сатурн',
+  Uranus: 'Уран',
+  Neptune: 'Нептун',
+  Pluto: 'Плутон',
+  Aries: 'Овен',
+  Taurus: 'Телец',
+  Gemini: 'Близнецы',
+  Cancer: 'Рак',
+  Leo: 'Лев',
+  Virgo: 'Дева',
+  Libra: 'Весы',
+  Scorpio: 'Скорпион',
+  Sagittarius: 'Стрелец',
+  Capricorn: 'Козерог',
+  Aquarius: 'Водолей',
+  Pisces: 'Рыбы',
+  Fire: 'Огонь',
+  Water: 'Вода',
+  Air: 'Воздух',
+  Earth: 'Земля',
+};
+
+const EN_TO_UK_ASTRO: Record<string, string> = {
+  Sun: 'Сонце',
+  Moon: 'Місяць',
+  Mercury: 'Меркурій',
+  Venus: 'Венера',
+  Mars: 'Марс',
+  Jupiter: 'Юпітер',
+  Saturn: 'Сатурн',
+  Uranus: 'Уран',
+  Neptune: 'Нептун',
+  Pluto: 'Плутон',
+  Aries: 'Овен',
+  Taurus: 'Телець',
+  Gemini: 'Близнюки',
+  Cancer: 'Рак',
+  Leo: 'Лев',
+  Virgo: 'Діва',
+  Libra: 'Терези',
+  Scorpio: 'Скорпіон',
+  Sagittarius: 'Стрілець',
+  Capricorn: 'Козоріг',
+  Aquarius: 'Водолій',
+  Pisces: 'Риби',
+  Fire: 'Вогонь',
+  Water: 'Вода',
+  Air: 'Повітря',
+  Earth: 'Земля',
+};
+
+export function localizeCorrespondenceTerm(raw: string, locale: 'ru' | 'uk' | 'en'): string {
+  const normalized = raw.trim();
+  const elementEntry = ELEMENT_CODE_LABELS[normalized.toLowerCase()];
+  if (elementEntry) {
+    return elementEntry[locale] ?? elementEntry.ru;
+  }
+  if (locale === 'en') {
+    return ASTROLOGY_EN_MAP[normalized] ?? normalized;
+  }
+  if (locale === 'uk') {
+    return ASTROLOGY_UK_MAP[normalized] ?? EN_TO_UK_ASTRO[normalized] ?? normalized;
+  }
+  return EN_TO_RU_ASTRO[normalized] ?? normalized;
+}
+
 function localizeAstrology(raw: string | null): LocalizedText | undefined {
   if (!raw) return undefined;
   return {

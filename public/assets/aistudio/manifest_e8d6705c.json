@@ -14,38 +14,38 @@
   "modules": [
     {
       "id": "thematic-interpretations",
-      "path": "data/thematic_interpretations.json",
+      "path": "public/assets/aistudio/thematic_interpretations_7c12996e.json",
       "version": "4.2.0",
-      "required": false,
-      "recordCount": 0
+      "required": true,
+      "recordCount": 3424
     },
     {
       "id": "visual-symbolism",
-      "path": "data/visual_symbolism.json",
+      "path": "public/assets/aistudio/visual_symbolism_365cbf43.json",
       "version": "4.2.0",
-      "required": false,
-      "recordCount": 0
+      "required": true,
+      "recordCount": 334
     },
     {
       "id": "psychology-profiles",
-      "path": "data/psychology_profiles.json",
+      "path": "public/assets/aistudio/psychology_profiles_01325e62.json",
       "version": "4.2.0",
-      "required": false,
-      "recordCount": 0
+      "required": true,
+      "recordCount": 134
     },
     {
       "id": "tradition-correspondences",
-      "path": "data/tradition_correspondences.json",
+      "path": "public/assets/aistudio/tradition_correspondences_19e65d7c.json",
       "version": "4.2.0",
-      "required": false,
-      "recordCount": 0
+      "required": true,
+      "recordCount": 262
     },
     {
       "id": "card-combinations",
-      "path": "data/card_combinations.json",
+      "path": "public/assets/aistudio/card_combinations_bbc30f8f.json",
       "version": "4.2.0",
-      "required": false,
-      "recordCount": 0
+      "required": true,
+      "recordCount": 60
     }
   ],
   "continuationProtocol": "One bounded phase per AI Studio turn; update docs/KNOWLEDGE_V4_2_PROGRESS.md; user sends Продолжить."

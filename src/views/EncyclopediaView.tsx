@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronUp, Search, Settings } from 'lucide-react';
 import {
-  getCard,
+  getAvailableContexts,
   getClaimsAndSources,
   getCorrespondences,
   getCourtRankProfile,
   getDeck,
+  getDeckForTradition,
   getInterpretation,
+  getInterpretationProvenance,
   getMajorEsotericLayer,
   getNumerologyProfilesForCard,
   getPsychologyProfile,
@@ -15,6 +17,8 @@ import {
   resolveText,
 } from '../adapters/knowledgeAdapter';
 import { ALL_CARDS } from '../data/cards';
+import { localizeCorrespondenceTerm } from '../data/tarotLibrary';
+import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
 import type {
   ArcanaType,
   InterpretationConfigSnapshot,
@@ -26,7 +30,10 @@ import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   Correspondence,
+  InterpretationContextKey,
   InterpretationDisplayMode,
+  RecordProvenanceV42,
+  Source,
   TraditionId,
 } from '../domain/types/knowledge';
 import { buildEditorialEnglishFallback } from '../domain/deck';
@@ -48,7 +55,7 @@ interface EncyclopediaViewProps {
   initialCardId?: string;
 }
 
-function formatCorrespondenceLine(corr: Correspondence): string {
+function formatCorrespondenceLine(corr: Correspondence, locale: Locale): string {
   switch (corr.kind) {
     case 'hebrew_letter':
       return `${corr.letterName} (${corr.hebrewChar})${corr.gematria ? ` · ${corr.gematria}` : ''}`;
@@ -57,13 +64,13 @@ function formatCorrespondenceLine(corr: Correspondence): string {
     case 'sephirah':
       return `Sephirah ${corr.sephirahNumber}: ${corr.sephirahName}`;
     case 'astrological_decan':
-      return `${corr.sign} (${corr.decanIndex} decan, ${corr.degreeRange}) · ${corr.rulerPlanet}`;
+      return `${localizeCorrespondenceTerm(corr.sign, locale)} (${corr.decanIndex} decan, ${corr.degreeRange}) · ${localizeCorrespondenceTerm(corr.rulerPlanet, locale)}`;
     case 'planetary':
-      return corr.planet;
+      return localizeCorrespondenceTerm(corr.planet, locale);
     case 'zodiac':
-      return corr.sign;
+      return localizeCorrespondenceTerm(corr.sign, locale);
     case 'elemental':
-      return corr.element;
+      return localizeCorrespondenceTerm(corr.element, locale);
     case 'numerological':
       return `${corr.numberValue} → ${corr.reductionValue}`;
   }
@@ -405,10 +412,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     const supportsReversed = activeTraditionObj ? activeTraditionObj.supportsReversed : false;
     const effectiveSphereOrientation = supportsReversed ? sphereOrientation : 'upright';
 
-    const activeDeckId =
-      focusedTraditionId === 'rws' || focusedTraditionId === 'arcana_editorial'
-        ? (getCard(selectedCard.id)?.defaultDeckId ?? 'deck_arcana_rws')
-        : undefined;
+    const activeDeckId = focusedTraditionId
+      ? getDeckForTradition(focusedTraditionId)
+      : undefined;
 
     const symbolismList = focusedTraditionId
       ? getSymbolism(selectedCard.id, activeDeckId, {
@@ -446,8 +452,20 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
       : undefined;
 
     const claimRefIds = new Set<string>();
-    uprightRes?.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
-    reversedRes?.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+    const recordSourceRefIds = new Set<string>();
+    const collectInterpProvenance = (interp: NonNullable<typeof uprightRes>['interpretation']) => {
+      if (!interp) return;
+      interp.claimRefs.forEach((c) => claimRefIds.add(c));
+      interp.provenance?.sourceRefs.forEach((s) => recordSourceRefIds.add(s));
+      if (interp.contextProvenance) {
+        Object.values(interp.contextProvenance).forEach((cp) => {
+          cp?.sourceRefs.forEach((s) => recordSourceRefIds.add(s));
+        });
+      }
+    };
+
+    collectInterpProvenance(uprightRes?.interpretation);
+    collectInterpProvenance(reversedRes?.interpretation);
     if (localConfig.interpretationDisplayMode === 'comparison') {
       for (const addId of localConfig.enabledAdditionalTraditions) {
         const addUp = getInterpretation({
@@ -455,25 +473,58 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           traditionId: addId,
           orientation: 'upright',
           context: 'general',
+          deckId: getDeckForTradition(addId),
         });
-        addUp.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+        collectInterpProvenance(addUp.interpretation);
         if (getTradition(addId)?.supportsReversed) {
           const addRev = getInterpretation({
             cardId: selectedCard.id,
             traditionId: addId,
             orientation: 'reversed',
             context: 'general',
+            deckId: getDeckForTradition(addId),
           });
-          addRev.interpretation?.claimRefs.forEach((c) => claimRefIds.add(c));
+          collectInterpProvenance(addRev.interpretation);
         }
       }
     }
-    symbolismList.forEach((s) => s.claimRefs.forEach((c) => claimRefIds.add(c)));
+    symbolismList.forEach((s) => {
+      s.claimRefs.forEach((c) => claimRefIds.add(c));
+      s.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
+    });
     psychology?.claimRefs.forEach((c) => claimRefIds.add(c));
-    correspondences.forEach((corr) => corr.claimRefs.forEach((c) => claimRefIds.add(c)));
+    psychology?.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
+    correspondences.forEach((corr) => {
+      corr.claimRefs.forEach((c) => claimRefIds.add(c));
+      corr.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
+    });
     numerologyList.forEach((n) => n.claimRefs.forEach((c) => claimRefIds.add(c)));
     courtProfile?.claimRefs.forEach((c) => claimRefIds.add(c));
-    const provenance = getClaimsAndSources(Array.from(claimRefIds));
+    const baseProvenance = getClaimsAndSources(Array.from(claimRefIds));
+    const seenSourceIds = new Set(baseProvenance.sources.map((s) => s.id));
+    const mergedSources: Source[] = [...baseProvenance.sources];
+    for (const srId of recordSourceRefIds) {
+      if (seenSourceIds.has(srId)) continue;
+      const src = SOURCES_BY_ID[srId];
+      if (src) {
+        seenSourceIds.add(srId);
+        mergedSources.push(src);
+      }
+    }
+    const provenance = {
+      claims: baseProvenance.claims,
+      sources: mergedSources,
+    };
+
+    const formatProvenanceSummary = (prov: RecordProvenanceV42 | undefined): string => {
+      if (!prov) return '';
+      const originLabel = t.encyclopedia.provenanceOrigins[prov.origin];
+      const statusLabel = t.encyclopedia.editorialStatuses[prov.editorialStatus];
+      const detail =
+        prov.pageOrSection ??
+        prov.sourceRefs.map((sr) => SOURCES_BY_ID[sr]?.title).find(Boolean);
+      return [originLabel, statusLabel, detail].filter(Boolean).join(' · ');
+    };
 
     const useNativeEditorial = focusedTraditionId === 'arcana_editorial' && locale !== 'en';
     const cardKeywords = selectedCard.keywords[locale] ?? selectedCard.keywords.ru;
@@ -481,19 +532,37 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
       effectiveSphereOrientation === 'upright'
         ? uprightRes?.interpretation
         : reversedRes?.interpretation;
-    const hasExplicitSpheres =
-      useNativeEditorial ||
-      (locale !== 'en' &&
-        Boolean(
-          activeV4Interp?.contexts?.love ||
-            activeV4Interp?.contexts?.career ||
-            activeV4Interp?.contexts?.finance
-        )) ||
-      Boolean(
-        resolveStrictLocaleText(activeV4Interp?.contexts?.love, locale) ||
-          resolveStrictLocaleText(activeV4Interp?.contexts?.career, locale) ||
-          resolveStrictLocaleText(activeV4Interp?.contexts?.finance, locale)
-      );
+
+    const contextCards = getAvailableContexts(activeV4Interp)
+      .map((ctxKey): {
+        key: InterpretationContextKey;
+        label: string;
+        text: string;
+        provenanceLine: string;
+        isWellbeing: boolean;
+      } | null => {
+        const text = resolveStrictLocaleText(activeV4Interp?.contexts[ctxKey], locale);
+        if (!text) return null;
+        return {
+          key: ctxKey,
+          label: t.encyclopedia.contextLabels[ctxKey],
+          text,
+          provenanceLine: formatProvenanceSummary(
+            getInterpretationProvenance(activeV4Interp, ctxKey)
+          ),
+          isWellbeing: ctxKey === 'wellbeing',
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    const reversedWarningText =
+      effectiveSphereOrientation === 'reversed'
+        ? useNativeEditorial
+          ? selectedCard.reversedDetails.warning[locale]
+          : resolveStrictLocaleText(reversedRes?.interpretation?.warning, locale)
+        : '';
+
+    const hasExplicitSpheres = contextCards.length > 0 || Boolean(reversedWarningText);
 
     return (
       <div
@@ -615,7 +684,13 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 </div>
                 <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5 text-xs">
                   <span className="font-semibold text-[#D2B982]">{t.encyclopedia.treeOfLifePath}: </span>
-                  <span className="text-[#F5F1F5]">{majorEsoteric.treeOfLifePath}</span>
+                  <span className="text-[#F5F1F5]">
+                    {locale === 'en'
+                      ? majorEsoteric.treeOfLifePath.replace(/(\d+)-й путь/g, 'Path $1')
+                      : locale === 'uk'
+                        ? majorEsoteric.treeOfLifePath.replace(/(\d+)-й путь/g, '$1-й шлях')
+                        : majorEsoteric.treeOfLifePath}
+                  </span>
                 </div>
                 {locale !== 'en' && (
                   <>
@@ -709,22 +784,30 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   const corrNotes = corr.notes
                     ? resolveStrictLocaleText(corr.notes, locale)
                     : '';
+                  const corrProvLine = formatProvenanceSummary(corr.provenance);
                   return (
                     <div
                       key={corr.id}
                       className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 px-3.5 py-2.5 text-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold text-[#D2B982]">{corr.kind}</p>
+                        <p className="font-semibold text-[#D2B982]">
+                          {t.encyclopedia.correspondenceKinds[corr.kind]}
+                        </p>
                         {corrTrad && (
                           <span className="text-[10px] text-[#AAA5B8]">
                             {resolveText(corrTrad.name, locale).text}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-sm text-[#F5F1F5]">{formatCorrespondenceLine(corr)}</p>
+                      <p className="mt-0.5 text-sm text-[#F5F1F5]">
+                        {formatCorrespondenceLine(corr, locale)}
+                      </p>
                       {corrNotes && (
                         <p className="mt-0.5 text-[11px] text-[#AAA5B8]">{corrNotes}</p>
+                      )}
+                      {corrProvLine && (
+                        <p className="mt-1 text-[10px] text-[#8E89A2]">{corrProvLine}</p>
                       )}
                     </div>
                   );
@@ -763,17 +846,23 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         const obsText = resolveStrictLocaleText(sym.visualObservation, locale);
                         const interpText = resolveStrictLocaleText(sym.interpretation, locale);
                         if (!obsText && !interpText) return null;
+                        const symProvLine = formatProvenanceSummary(sym.provenance);
+                        const deckName =
+                          sym.scope === 'deck_specific'
+                            ? resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId
+                            : undefined;
                         return (
                           <div
                             key={sym.id}
                             className="space-y-1 rounded-lg border border-[#77718D]/15 bg-[#222438]/70 p-3 text-xs"
                           >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold text-[#D2B982]">{sym.category}</span>
-                              {sym.scope === 'deck_specific' && (
-                                <span className="rounded border border-[#D2B982]/35 bg-[#D2B982]/10 px-1.5 py-0.5 text-[10px] text-[#D2B982]">
-                                  {t.encyclopedia.deckSpecificBadge}:{' '}
-                                  {resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId}
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-[#D2B982]">
+                                {t.encyclopedia.symbolCategories[sym.category]}
+                              </span>
+                              {deckName && (
+                                <span className="text-[11px] text-[#AAA5B8]">
+                                  {t.encyclopedia.deckSpecificBadge}: {deckName}
                                 </span>
                               )}
                             </div>
@@ -788,6 +877,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                                 <strong className="text-[#F5F1F5]">{t.encyclopedia.meaningLabel}: </strong>
                                 {interpText}
                               </p>
+                            )}
+                            {symProvLine && (
+                              <p className="pt-0.5 text-[10px] text-[#8E89A2]">{symProvLine}</p>
                             )}
                           </div>
                         );
@@ -880,6 +972,11 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     <p className="text-[11px] text-[#AAA5B8]">
                       {resolveText(psychology.epistemicNote, locale).text}
                     </p>
+                    {psychology.provenance && (
+                      <p className="text-[10px] text-[#8E89A2]">
+                        {formatProvenanceSummary(psychology.provenance)}
+                      </p>
+                    )}
                   </div>
                 )}
               </div>
@@ -921,71 +1018,33 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 )}
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(() => {
-                  const loveText = useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.love[locale]
-                      : selectedCard.reversedDetails.love[locale]
-                    : resolveStrictLocaleText(activeV4Interp?.contexts.love, locale);
-                  const careerText = useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.career[locale]
-                      : selectedCard.reversedDetails.career[locale]
-                    : resolveStrictLocaleText(activeV4Interp?.contexts.career, locale);
-                  const financeText = useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.finance[locale]
-                      : selectedCard.reversedDetails.finance[locale]
-                    : resolveStrictLocaleText(activeV4Interp?.contexts.finance, locale);
-                  const guidanceText = useNativeEditorial
-                    ? effectiveSphereOrientation === 'upright'
-                      ? selectedCard.uprightDetails.advice[locale]
-                      : selectedCard.reversedDetails.warning[locale]
-                    : effectiveSphereOrientation === 'upright'
-                      ? resolveStrictLocaleText(uprightRes?.interpretation?.advice, locale)
-                      : resolveStrictLocaleText(reversedRes?.interpretation?.warning, locale);
-
-                  return (
-                    <>
-                      {loveText && (
-                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                          <p className="text-xs font-semibold text-[#D2B982]">{t.encyclopedia.contextLove}</p>
-                          <p className="mt-1 text-sm text-[#F5F1F5]">{loveText}</p>
-                        </div>
-                      )}
-                      {careerText && (
-                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                          <p className="text-xs font-semibold text-[#D2B982]">
-                            {t.encyclopedia.contextCareer}
-                          </p>
-                          <p className="mt-1 text-sm text-[#F5F1F5]">{careerText}</p>
-                        </div>
-                      )}
-                      {financeText && (
-                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                          <p className="text-xs font-semibold text-[#D2B982]">
-                            {t.encyclopedia.contextFinance}
-                          </p>
-                          <p className="mt-1 text-sm text-[#F5F1F5]">{financeText}</p>
-                        </div>
-                      )}
-                      {guidanceText && (
-                        <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
-                          <p
-                            className={`text-xs font-semibold ${
-                              effectiveSphereOrientation === 'upright' ? 'text-[#D2B982]' : 'text-[#B8A6A0]'
-                            }`}
-                          >
-                            {effectiveSphereOrientation === 'upright'
-                              ? t.encyclopedia.advice
-                              : t.encyclopedia.warning}
-                          </p>
-                          <p className="mt-1 text-sm text-[#F5F1F5]">{guidanceText}</p>
-                        </div>
-                      )}
-                    </>
-                  );
-                })()}
+                {contextCards.map((ctx) => (
+                  <div
+                    key={ctx.key}
+                    className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5"
+                  >
+                    <p className="text-xs font-semibold text-[#D2B982]">{ctx.label}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-[#F5F1F5]">{ctx.text}</p>
+                    {ctx.isWellbeing && (
+                      <p className="mt-1.5 text-[11px] text-[#AAA5B8]">
+                        {t.daily.wellbeingDisclaimer}
+                      </p>
+                    )}
+                    {ctx.provenanceLine && (
+                      <p className="mt-1.5 text-[10px] text-[#8E89A2]">{ctx.provenanceLine}</p>
+                    )}
+                  </div>
+                ))}
+                {reversedWarningText && (
+                  <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/60 p-3.5">
+                    <p className="text-xs font-semibold text-[#B8A6A0]">
+                      {t.encyclopedia.warning}
+                    </p>
+                    <p className="mt-1 text-sm leading-relaxed text-[#F5F1F5]">
+                      {reversedWarningText}
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -994,10 +1053,22 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           <div className="space-y-3 border-t border-[#77718D]/20 pt-4 text-xs text-[#AAA5B8]">
             <div>
               <p className="font-semibold text-[#C9C5D0]">{t.encyclopedia.sourceTitle}</p>
-              <p className="mt-1">{selectedCard.sourceAttribution}</p>
-              <p className="mt-0.5">{selectedCard.license}</p>
+              <p className="mt-1">
+                {locale === 'en' && selectedCard.sourceAttribution.includes('Библиотека')
+                  ? 'Rider–Waite–Smith Tradition · ARCANA Library v4.2.0'
+                  : locale === 'uk' && selectedCard.sourceAttribution.includes('Библиотека')
+                    ? 'Традиція Rider–Waite–Smith · Бібліотека ARCANA v4.2.0'
+                    : selectedCard.sourceAttribution}
+              </p>
+              <p className="mt-0.5">
+                {locale === 'en' && selectedCard.license.includes('символика')
+                  ? 'Public Domain (symbolism) · CC BY-SA 4.0 (ARCANA texts)'
+                  : locale === 'uk' && selectedCard.license.includes('символика')
+                    ? 'Public Domain (символіка) · CC BY-SA 4.0 (тексти ARCANA)'
+                    : selectedCard.license}
+              </p>
             </div>
-            {provenance.claims.length > 0 && (
+            {(provenance.claims.length > 0 || provenance.sources.length > 0) && (
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
                 <button
                   type="button"
@@ -1016,8 +1087,8 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         <div key={claim.id} className="rounded-lg bg-[#222438]/70 p-2.5">
                           <p className="text-[#F5F1F5]">{resolveText(claim.statement, locale).text}</p>
                           <p className="mt-1 text-[#AAA5B8]">
-                            {t.encyclopedia.originLabel}: {claim.origin} · {t.encyclopedia.confidenceLabel}:{' '}
-                            {claim.confidence}
+                            {t.encyclopedia.originLabel}: {t.encyclopedia.provenanceOrigins[claim.origin]} ·{' '}
+                            {t.encyclopedia.confidenceLabel}: {claim.confidence}
                           </p>
                         </div>
                       ))}

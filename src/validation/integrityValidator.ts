@@ -24,6 +24,7 @@ import type {
   KnowledgePackageManifest,
   NumerologyProfile,
   PsychologyProfile,
+  RecordProvenanceV42,
   SolarModel,
   Source,
   SpreadCategoryV4,
@@ -108,6 +109,20 @@ function checkUniqueIds(
     seen.add(item.id);
   }
   return seen;
+}
+
+function checkProvenanceSources(
+  provenance: RecordProvenanceV42 | undefined,
+  entityLabel: string,
+  sourceIds: Set<string>,
+  errors: string[]
+): void {
+  if (!provenance) return;
+  for (const sRef of provenance.sourceRefs) {
+    if (!sourceIds.has(sRef)) {
+      errors.push(`${entityLabel} provenance references nonexistent source "${sRef}"`);
+    }
+  }
 }
 
 export function validateKnowledgePackageIntegrity(
@@ -249,6 +264,17 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`Interpretation "${interp.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkProvenanceSources(interp.provenance, `Interpretation "${interp.id}"`, sourceIds, errors);
+    if (interp.contextProvenance) {
+      for (const [ctxKey, ctxProv] of Object.entries(interp.contextProvenance)) {
+        checkProvenanceSources(
+          ctxProv,
+          `Interpretation "${interp.id}" context "${ctxKey}"`,
+          sourceIds,
+          errors
+        );
+      }
+    }
   }
 
   // 6. SymbolElements: deck_specific requires valid deckId
@@ -268,6 +294,7 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`SymbolElement "${sym.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkProvenanceSources(sym.provenance, `SymbolElement "${sym.id}"`, sourceIds, errors);
   }
 
   // 7. PsychologyProfiles & Correspondences & Numerology compatibility
@@ -285,6 +312,7 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`PsychologyProfile "${psych.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkProvenanceSources(psych.provenance, `PsychologyProfile "${psych.id}"`, sourceIds, errors);
   }
 
   for (const corr of dataset.correspondences) {
@@ -300,6 +328,7 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`Correspondence "${corr.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkProvenanceSources(corr.provenance, `Correspondence "${corr.id}"`, sourceIds, errors);
     if (
       card &&
       (corr.kind === 'hebrew_letter' || corr.kind === 'tree_of_life_path') &&
@@ -429,6 +458,7 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`SynthesisRule "${rule.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkProvenanceSources(rule.provenance, `SynthesisRule "${rule.id}"`, sourceIds, errors);
   }
 
   // Optional localization audit warning if EN translation missing on core cards

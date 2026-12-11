@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lucide-react';
+import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
 import { isSynthesisSupportedForTradition, synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
@@ -7,12 +8,14 @@ import type {
   Locale,
   ReadingSynthesis,
 } from '../domain/types';
+import type { InterpretationContextKey } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 
 interface ReadingSynthesisPanelProps {
   cards: DrawnCardRecord[];
   synthesis?: ReadingSynthesis;
   interpretationConfig?: InterpretationConfigSnapshot;
+  contextKey?: InterpretationContextKey;
   locale: Locale;
 }
 
@@ -20,6 +23,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   cards,
   synthesis,
   interpretationConfig,
+  contextKey,
   locale,
 }) => {
   const t = UI_COPY[locale];
@@ -44,10 +48,10 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
         interpretationConfig.standaloneTraditionId
           ? interpretationConfig.standaloneTraditionId
           : interpretationConfig.baseInterpretationSystem;
-      return synthesizeReading(cards, { traditionId: targetTradition });
+      return synthesizeReading(cards, { traditionId: targetTradition, contextKey });
     }
-    return synthesizeReading(cards);
-  }, [synthesis, cards, interpretationConfig, isAdditionalOnlyUnsupported]);
+    return synthesizeReading(cards, { contextKey });
+  }, [synthesis, cards, interpretationConfig, contextKey, isAdditionalOnlyUnsupported]);
 
   if (cards.length < 2) {
     return null;
@@ -130,25 +134,40 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
         </h3>
         {data.keyCombinations.length > 0 ? (
           <div className="space-y-2.5">
-            {data.keyCombinations.map((combo) => (
-              <div
-                key={`${combo.cards[0]}-${combo.cards[1]}-${combo.positionOrders.join('-')}`}
-                className="rounded-xl border border-[#D2B982]/30 bg-[#303044]/65 p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-display text-lg font-semibold text-[#F5F1F5]">
-                    {pickLocalized(combo.theme, locale)}
+            {data.keyCombinations.map((combo) => {
+              const interactionLabel = combo.interactionType
+                ? t.spreads.interactionTypes[combo.interactionType]
+                : undefined;
+              const comboSourceTitle = (combo.provenance?.sourceRefs ?? [])
+                .map((sRef) => SOURCES_BY_ID[sRef]?.title)
+                .find(Boolean);
+              const comboAttribution =
+                combo.provenance?.pageOrSection ?? comboSourceTitle;
+              return (
+                <div
+                  key={`${combo.cards[0]}-${combo.cards[1]}-${combo.positionOrders.join('-')}`}
+                  className="rounded-xl border border-[#D2B982]/30 bg-[#303044]/65 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-display text-lg font-semibold text-[#F5F1F5]">
+                      {pickLocalized(combo.theme, locale)}
+                    </p>
+                    <span className="text-xs text-[#D2B982] tabular-nums">
+                      {combo.positionOrders[0]}. {pickLocalized(combo.cardNames[0], locale)} +{' '}
+                      {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
+                    </span>
+                  </div>
+                  {(interactionLabel || comboAttribution) && (
+                    <p className="mt-1 text-[11px] text-[#AAA5B8]">
+                      {[interactionLabel, comboAttribution].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5D0]">
+                    {pickLocalized(combo.meaning, locale)}
                   </p>
-                  <span className="text-xs text-[#D2B982] tabular-nums">
-                    {combo.positionOrders[0]}. {pickLocalized(combo.cardNames[0], locale)} +{' '}
-                    {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
-                  </span>
                 </div>
-                <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5D0]">
-                  {pickLocalized(combo.meaning, locale)}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <p className="rounded-xl border border-[#77718D]/20 bg-[#222438]/60 p-3.5 text-xs leading-relaxed text-[#C9C5D0]">
@@ -261,6 +280,12 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
                 <p className="text-xs font-semibold text-[#F5F1F5]">
                   {pickLocalized(insight.theme, locale)}
                 </p>
+                {insight.interactionType && (
+                  <p className="mt-0.5 text-[11px] text-[#AAA5B8]">
+                    {(t.spreads.interactionTypes as Record<string, string>)[insight.interactionType] ??
+                      insight.interactionType}
+                  </p>
+                )}
                 <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
                   {pickLocalized(insight.explanation, locale)}
                 </p>

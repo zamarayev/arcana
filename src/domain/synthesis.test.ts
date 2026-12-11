@@ -64,4 +64,57 @@ describe('tarot-library-arcana integration', () => {
     expect(synthesis?.arcanaRule.kind).toBe('major + major');
     expect(synthesis?.orientationInteractions[0].pair).toBe('upright + upright');
   });
+
+  it('provides genuine EN translations on legacy combinations and matches curated v4.2 combinations with provenance', () => {
+    const legacyEnSynthesis = synthesizeReading(
+      [
+        { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
+        { cardId: 'major-01-magician', orientation: 'upright', revealOrder: 2 },
+      ],
+      { traditionId: 'arcana_editorial' }
+    );
+    expect(legacyEnSynthesis?.keyCombinations[0].theme.en).toBe('Bold Start with Full Resources');
+    expect(legacyEnSynthesis?.keyCombinations[0].provenance?.sourceRefs).toContain('src-arcana-library-v1');
+
+    const v42ComboSynthesis = synthesizeReading(
+      [
+        { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
+        { cardId: 'major-11-justice', orientation: 'upright', revealOrder: 2 },
+      ],
+      { traditionId: 'rws', contextKey: 'choices' }
+    );
+    expect(v42ComboSynthesis?.keyCombinations).toHaveLength(1);
+    const combo = v42ComboSynthesis!.keyCombinations[0];
+    expect(combo.ruleId).toBe('combo-v42-01-fool-justice');
+    expect(combo.interactionType).toBe('compensation');
+    expect(combo.provenance?.sourceRefs).toContain('src-crowley-thoth-1944');
+    expect(combo.meaning.en?.length).toBeGreaterThan(20);
+  });
+
+  it('triggers v4.2 dynamic AST rules (court presence, single-suit concentration, four-element wholeness)', () => {
+    const courtAndSuitSynthesis = synthesizeReading(
+      [
+        { cardId: 'wands-11-page', orientation: 'upright', revealOrder: 1 },
+        { cardId: 'wands-13-queen', orientation: 'upright', revealOrder: 2 },
+        { cardId: 'wands-03-three', orientation: 'upright', revealOrder: 3 },
+      ],
+      { traditionId: 'arcana_editorial' }
+    );
+    const courtAndSuitIds = courtAndSuitSynthesis?.dynamicInsights?.map((d) => d.ruleId) ?? [];
+    expect(courtAndSuitIds).toContain('rule-court-presence');
+    expect(courtAndSuitIds).toContain('rule-suit-concentration');
+
+    const wholenessSynthesis = synthesizeReading(
+      [
+        { cardId: 'wands-01-ace', orientation: 'upright', revealOrder: 1 },
+        { cardId: 'cups-02-two', orientation: 'upright', revealOrder: 2 },
+        { cardId: 'swords-03-three', orientation: 'upright', revealOrder: 3 },
+        { cardId: 'pentacles-04-four', orientation: 'upright', revealOrder: 4 },
+      ],
+      { traditionId: 'rws' }
+    );
+    const wholenessIds = wholenessSynthesis?.dynamicInsights?.map((d) => d.ruleId) ?? [];
+    expect(wholenessIds).toContain('rule-four-elements-wholeness');
+  });
 });
+

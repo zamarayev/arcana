@@ -130,6 +130,16 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     <div className="mt-2 space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3 text-[11px] leading-relaxed text-[#C9C5D0]">
                       <p>{resolveText(tr.differenceFromBase, locale).text}</p>
                       <p className="text-[#AAA5B8]">{resolveText(tr.limitations, locale).text}</p>
+                      <p className="text-[#D2B982] tabular-nums">
+                        {[
+                          cov.thematicContextCount ? `${copy.coverageContexts}: ${cov.thematicContextCount}` : '',
+                          cov.correspondenceCount ? `${copy.coverageCorrespondences}: ${cov.correspondenceCount}` : '',
+                          cov.symbolismCount ? `${copy.coverageSymbolism}: ${cov.symbolismCount}` : '',
+                          cov.psychologyCount ? `${copy.coveragePsychology}: ${cov.psychologyCount}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                     </div>
                   )}
                 </div>
@@ -300,6 +310,16 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     <div className="mt-2 space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3 text-[11px] leading-relaxed text-[#C9C5D0]">
                       <p>{resolveText(tr.differenceFromBase, locale).text}</p>
                       <p className="text-[#AAA5B8]">{resolveText(tr.limitations, locale).text}</p>
+                      <p className="text-[#D2B982] tabular-nums">
+                        {[
+                          cov.thematicContextCount ? `${copy.coverageContexts}: ${cov.thematicContextCount}` : '',
+                          cov.correspondenceCount ? `${copy.coverageCorrespondences}: ${cov.correspondenceCount}` : '',
+                          cov.symbolismCount ? `${copy.coverageSymbolism}: ${cov.symbolismCount}` : '',
+                          cov.psychologyCount ? `${copy.coveragePsychology}: ${cov.psychologyCount}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </p>
                     </div>
                   )}
                 </div>

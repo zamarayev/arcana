@@ -38,6 +38,15 @@ import {
 } from './spreadsV4';
 import { SYNTHESIS_RULES_V4 } from './synthesisRules';
 import { DECKS, DECKS_BY_ID, TRADITIONS, TRADITIONS_BY_ID } from './traditionsAndDecks';
+import {
+  V42_COMBINATION_RECORDS,
+  V42_CORRESPONDENCE_RECORDS,
+  V42_DYNAMIC_SYNTHESIS_RULES,
+  V42_MODULE_STATS,
+  V42_PSYCHOLOGY_RECORDS,
+  V42_SYMBOL_RECORDS,
+  V42_THEMATIC_RECORDS,
+} from './v42Loaders';
 import type { KnowledgePackageDataset } from '../../validation/integrityValidator';
 
 export const KNOWLEDGE_PACKAGE_V4: KnowledgePackageDataset = {
@@ -94,6 +103,13 @@ export {
   SYNTHESIS_RULES_V4,
   TRADITIONS,
   TRADITIONS_BY_ID,
+  V42_COMBINATION_RECORDS,
+  V42_CORRESPONDENCE_RECORDS,
+  V42_DYNAMIC_SYNTHESIS_RULES,
+  V42_MODULE_STATS,
+  V42_PSYCHOLOGY_RECORDS,
+  V42_SYMBOL_RECORDS,
+  V42_THEMATIC_RECORDS,
   V4_ID_TO_JSON_ID,
   getInterpretationV4,
   makeLocalizedV4,

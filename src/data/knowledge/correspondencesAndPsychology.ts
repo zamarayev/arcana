@@ -15,6 +15,11 @@ import {
   MAJOR_ESOTERIC_BY_JSON_ID,
 } from './expansionModule';
 import { makeLocalizedV4 } from './localization';
+import {
+  buildV42Correspondences,
+  buildV42PsychologyProfiles,
+  buildV42SymbolElements,
+} from './v42Loaders';
 
 interface RawCardSymbolSource {
   id: string;
@@ -82,11 +87,11 @@ const DECAN_TABLE: Record<string, { sign: string; decanIndex: 1 | 2 | 3; rulerPl
 };
 
 // Build typed Correspondences preserving historical Golden Dawn vs Thoth vs French Occult differences
-export const CORRESPONDENCES: Correspondence[] = [];
+const BASE_CORRESPONDENCES: Correspondence[] = [];
 
 for (const card of CARDS_V4) {
   // Base elemental correspondence (editorial & Golden Dawn share classical 4 elements)
-  CORRESPONDENCES.push({
+  BASE_CORRESPONDENCES.push({
     id: `corr-elem-${card.id}`,
     cardId: card.id,
     traditionId: 'arcana_editorial',
@@ -112,7 +117,7 @@ for (const card of CARDS_V4) {
       // Golden Dawn tradition correspondence
       // Note Strength/Justice and Emperor/Star distinction:
       // In Golden Dawn: Strength=Teth(19), Justice=Lamed(22), Emperor=Heh(15), Star=Tzaddi(28).
-      CORRESPONDENCES.push({
+      BASE_CORRESPONDENCES.push({
         id: `corr-gd-hebrew-${card.id}`,
         cardId: card.id,
         traditionId: 'golden_dawn',
@@ -136,7 +141,7 @@ for (const card of CARDS_V4) {
         claimRefs: ['claim-gd-correspondences'],
       });
 
-      CORRESPONDENCES.push({
+      BASE_CORRESPONDENCES.push({
         id: `corr-gd-path-${card.id}`,
         cardId: card.id,
         traditionId: 'golden_dawn',
@@ -150,7 +155,7 @@ for (const card of CARDS_V4) {
 
       // Thoth explicit Tzaddi / Heh swap + Strength (Lust XI) / Justice (Adjustment VIII) note
       if (card.number === 4) {
-        CORRESPONDENCES.push({
+        BASE_CORRESPONDENCES.push({
           id: `corr-thoth-hebrew-${card.id}`,
           cardId: card.id,
           traditionId: 'thoth',
@@ -165,7 +170,7 @@ for (const card of CARDS_V4) {
           claimRefs: ['claim-thoth-tzaddi-swap'],
         });
       } else if (card.number === 17) {
-        CORRESPONDENCES.push({
+        BASE_CORRESPONDENCES.push({
           id: `corr-thoth-hebrew-${card.id}`,
           cardId: card.id,
           traditionId: 'thoth',
@@ -183,7 +188,7 @@ for (const card of CARDS_V4) {
 
       // French Occult Fool distinction (Shin instead of Aleph in Papus)
       if (card.number === 0) {
-        CORRESPONDENCES.push({
+        BASE_CORRESPONDENCES.push({
           id: `corr-fo-hebrew-${card.id}`,
           cardId: card.id,
           traditionId: 'french_occult',
@@ -207,7 +212,7 @@ for (const card of CARDS_V4) {
         raw.astrology
       );
       if (hasPlanet) {
-        CORRESPONDENCES.push({
+        BASE_CORRESPONDENCES.push({
           id: `corr-planet-${card.id}`,
           cardId: card.id,
           traditionId: 'arcana_editorial',
@@ -216,7 +221,7 @@ for (const card of CARDS_V4) {
           claimRefs: ['claim-editorial-core'],
         });
       } else {
-        CORRESPONDENCES.push({
+        BASE_CORRESPONDENCES.push({
           id: `corr-zodiac-${card.id}`,
           cardId: card.id,
           traditionId: 'arcana_editorial',
@@ -229,7 +234,7 @@ for (const card of CARDS_V4) {
   } else {
     // Minor Arcana: Sephirah for 1..10, Decan for 2..10
     if (card.number <= 10) {
-      CORRESPONDENCES.push({
+      BASE_CORRESPONDENCES.push({
         id: `corr-sephirah-${card.id}`,
         cardId: card.id,
         traditionId: 'golden_dawn',
@@ -242,7 +247,7 @@ for (const card of CARDS_V4) {
       if (card.number >= 2) {
         const decan = DECAN_TABLE[`${card.suit}_${card.number}`];
         if (decan) {
-          CORRESPONDENCES.push({
+          BASE_CORRESPONDENCES.push({
             id: `corr-decan-${card.id}`,
             cardId: card.id,
             traditionId: 'golden_dawn',
@@ -271,7 +276,7 @@ for (const card of CARDS_V4) {
       const suitEnMap = { wands: 'Fire', cups: 'Water', swords: 'Air', pentacles: 'Earth' };
       const gdInfo = gdCourtElemMap[card.rank];
       if (gdInfo) {
-        CORRESPONDENCES.push({
+        BASE_CORRESPONDENCES.push({
           id: `corr-gd-court-elem-${card.id}`,
           cardId: card.id,
           traditionId: 'golden_dawn',
@@ -291,6 +296,8 @@ for (const card of CARDS_V4) {
     }
   }
 }
+
+export const CORRESPONDENCES: Correspondence[] = buildV42Correspondences(BASE_CORRESPONDENCES);
 
 // Atomic SymbolElements separating deck_specific visual observations from interpretation
 const CURATED_DECK_SYMBOLS: Array<{
@@ -353,7 +360,7 @@ const CURATED_DECK_SYMBOLS: Array<{
   },
 ];
 
-export const SYMBOL_ELEMENTS: SymbolElement[] = CARDS_V4.flatMap((card) => {
+const BASE_SYMBOL_ELEMENTS: SymbolElement[] = CARDS_V4.flatMap((card) => {
   const raw = rawById[card.slug];
   const baseGeneral: SymbolElement = {
     id: `sym-gen-${card.id}`,
@@ -381,6 +388,8 @@ export const SYMBOL_ELEMENTS: SymbolElement[] = CARDS_V4.flatMap((card) => {
 
   return [baseGeneral, ...curated];
 });
+
+export const SYMBOL_ELEMENTS: SymbolElement[] = buildV42SymbolElements(BASE_SYMBOL_ELEMENTS);
 
 // Psychology Profiles:
 // 1) ARCANA Editorial reflective psychology layer across all 78 cards (`traditionId: 'arcana_editorial'`)
@@ -489,10 +498,12 @@ const JUNGIAN_LENS_PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.flatMap((
   return [profile];
 });
 
-export const PSYCHOLOGY_PROFILES: PsychologyProfile[] = [
+const BASE_PSYCHOLOGY_PROFILES: PsychologyProfile[] = [
   ...EDITORIAL_PSYCHOLOGY_PROFILES,
   ...JUNGIAN_LENS_PSYCHOLOGY_PROFILES,
 ];
+
+export const PSYCHOLOGY_PROFILES: PsychologyProfile[] = buildV42PsychologyProfiles(BASE_PSYCHOLOGY_PROFILES);
 
 // Numerology Profiles from ARCANA_Module_Data (1..10) + Major reductions/cycles
 export const NUMEROLOGY_PROFILES: NumerologyProfile[] = [

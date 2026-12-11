@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
+  getDeckForTradition,
   getInterpretation,
+  getInterpretationProvenance,
   getTradition,
   resolveText,
   type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
+import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
+import { localizeCorrespondenceTerm } from '../data/tarotLibrary';
 import {
   buildEditorialEnglishFallback,
   buildHonestUnavailableText,
@@ -76,13 +80,13 @@ function formatCorrespondenceItem(corr: Correspondence, locale: Locale): string 
           ? `Sephirah ${corr.sephirahNumber}: ${corr.sephirahName}`
           : `Сефира ${corr.sephirahNumber}: ${corr.sephirahName}`;
     case 'astrological_decan':
-      return `${corr.sign} (${corr.decanIndex} decan, ${corr.degreeRange}) · ${corr.rulerPlanet}`;
+      return `${localizeCorrespondenceTerm(corr.sign, locale)} (${corr.decanIndex} decan, ${corr.degreeRange}) · ${localizeCorrespondenceTerm(corr.rulerPlanet, locale)}`;
     case 'planetary':
-      return corr.planet;
+      return localizeCorrespondenceTerm(corr.planet, locale);
     case 'zodiac':
-      return corr.sign;
+      return localizeCorrespondenceTerm(corr.sign, locale);
     case 'elemental':
-      return corr.element;
+      return localizeCorrespondenceTerm(corr.element, locale);
     case 'numerological':
       return `${corr.numberValue} → ${corr.reductionValue}`;
   }
@@ -93,9 +97,24 @@ interface ResolvedDisplayEntry {
   tradition: Tradition | undefined;
   status: InterpretationCompleteness;
   meaningText: string;
+  contextText?: string;
   adviceOrWarningLabel?: string;
   adviceOrWarningText?: string;
+  provenanceOriginLabel?: string;
+  provenanceStatusLabel?: string;
+  provenanceDetail?: string;
   liveResult?: ResolvedInterpretationResult;
+}
+
+function resolveStrictLocaleString(
+  value: Parameters<typeof resolveText>[0],
+  locale: Locale
+): string {
+  const res = resolveText(value, locale);
+  if (locale === 'en' && (res.isFallback || res.localeUsed !== 'en')) {
+    return '';
+  }
+  return res.text;
 }
 
 export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> = ({
@@ -183,7 +202,29 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       traditionId,
       orientation,
       context: contextKey,
+      deckId: getDeckForTradition(traditionId),
     });
+
+    const resolvedProvenance = getInterpretationProvenance(res.interpretation, contextKey);
+    const provenanceOriginLabel = resolvedProvenance
+      ? t.encyclopedia.provenanceOrigins[resolvedProvenance.origin]
+      : undefined;
+    const provenanceStatusLabel = resolvedProvenance
+      ? t.encyclopedia.editorialStatuses[resolvedProvenance.editorialStatus]
+      : res.interpretation?.editorialStatus
+        ? t.encyclopedia.editorialStatuses[res.interpretation.editorialStatus]
+        : undefined;
+    const provenanceSourceTitles = (resolvedProvenance?.sourceRefs ?? [])
+      .map((sRef) => SOURCES_BY_ID[sRef]?.title)
+      .filter((title): title is string => Boolean(title));
+    const provenanceDetail =
+      resolvedProvenance?.pageOrSection ??
+      (provenanceSourceTitles.length > 0 ? provenanceSourceTitles[0] : undefined);
+
+    const strictContextText =
+      contextKey !== 'general' && res.interpretation
+        ? resolveStrictLocaleString(res.interpretation.contexts[contextKey], locale)
+        : '';
 
     if (traditionId === 'arcana_editorial' && card) {
       if (locale === 'en') {
@@ -199,6 +240,10 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
           tradition: res.tradition,
           status: res.status,
           meaningText: entry.text.en ?? buildEditorialEnglishFallback(card, orientation),
+          contextText: strictContextText || undefined,
+          provenanceOriginLabel,
+          provenanceStatusLabel,
+          provenanceDetail,
           liveResult: res,
         };
       }
@@ -217,8 +262,13 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
         tradition: res.tradition,
         status: res.status,
         meaningText: meaning,
+        contextText:
+          strictContextText && strictContextText !== meaning ? strictContextText : undefined,
         adviceOrWarningLabel: auxLabel,
         adviceOrWarningText: auxText,
+        provenanceOriginLabel,
+        provenanceStatusLabel,
+        provenanceDetail,
         liveResult: res,
       };
     }
@@ -259,8 +309,13 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
         tradition: res.tradition,
         status: res.status,
         meaningText,
+        contextText:
+          strictContextText && strictContextText !== meaningText ? strictContextText : undefined,
         adviceOrWarningLabel: auxText ? auxLabel : undefined,
         adviceOrWarningText: auxText || undefined,
+        provenanceOriginLabel,
+        provenanceStatusLabel,
+        provenanceDetail,
         liveResult: res,
       };
     }
@@ -271,6 +326,9 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
         tradition: res.tradition,
         status: 'partial',
         meaningText: '',
+        provenanceOriginLabel,
+        provenanceStatusLabel,
+        provenanceDetail,
         liveResult: res,
       };
     }
@@ -324,6 +382,14 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
                 {entry.meaningText}
               </p>
             )}
+            {entry.contextText && (
+              <div className="rounded-lg border border-[#D2B982]/20 bg-[#171923]/55 p-3 text-xs leading-relaxed text-[#C9C5D0]">
+                <span className="font-semibold text-[#D2B982]">
+                  {t.encyclopedia.contextLabels[contextKey]}:{' '}
+                </span>
+                {entry.contextText}
+              </div>
+            )}
             {entry.adviceOrWarningText && entry.adviceOrWarningLabel && (
               <div
                 className={`rounded-lg border p-3 text-xs leading-relaxed text-[#C9C5D0] ${
@@ -341,6 +407,13 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
                 </span>
                 {entry.adviceOrWarningText}
               </div>
+            )}
+            {(entry.provenanceOriginLabel || entry.provenanceStatusLabel || entry.provenanceDetail) && (
+              <p className="text-[11px] leading-relaxed text-[#AAA5B8]">
+                {[entry.provenanceOriginLabel, entry.provenanceStatusLabel, entry.provenanceDetail]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
             )}
             {entry.status === 'partial' && entry.liveResult && (entry.liveResult.correspondences.length > 0 || entry.liveResult.symbolism.length > 0) && (
               <div className="space-y-2 rounded-lg border border-[#77718D]/25 bg-[#171923]/55 p-3 text-xs">

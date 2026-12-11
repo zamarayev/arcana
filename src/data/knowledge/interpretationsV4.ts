@@ -16,6 +16,7 @@ import {
 import { makeLocalizedV4 } from './localization';
 import { buildSupplementInterpretations } from './supplementV41';
 import { TRADITIONS_BY_ID } from './traditionsAndDecks';
+import { mergeV42ThematicInterpretations } from './v42Loaders';
 
 interface RawLibraryCardFull {
   id: string;
@@ -346,6 +347,14 @@ function buildEditorialInterpretations(card: TarotCardV4): Interpretation[] {
       choices: makeLocalizedV4(raw.upright.advice),
     },
     claimRefs: ['claim-editorial-core'],
+    provenance: {
+      sourceRefs: ['src-arcana-library-v1', 'src-arcana-expansion-v1', 'src-arcana-editorial-v4'],
+      origin: 'editorial_interpretation',
+      confidence: 'high',
+      editorialStatus: 'approved',
+      pageOrSection: 'ARCANA Core Library & Editorial Matrix (v4.0 upright)',
+    },
+    editorialStatus: 'approved',
   };
 
   const reversed: Interpretation = {
@@ -395,6 +404,14 @@ function buildEditorialInterpretations(card: TarotCardV4): Interpretation[] {
       choices: makeLocalizedV4(raw.reversed.warning),
     },
     claimRefs: ['claim-editorial-core'],
+    provenance: {
+      sourceRefs: ['src-arcana-library-v1', 'src-arcana-expansion-v1', 'src-arcana-editorial-v4'],
+      origin: 'editorial_interpretation',
+      confidence: 'high',
+      editorialStatus: 'approved',
+      pageOrSection: 'ARCANA Core Library & Editorial Matrix (v4.0 reversed)',
+    },
+    editorialStatus: 'approved',
   };
 
   return [upright, reversed];
@@ -454,6 +471,14 @@ function buildCuratedTraditionUpright(
     possibleActions: [makeLocalizedV4(override.advice)],
     contexts: {},
     claimRefs: [CLAIM_BY_TRADITION[traditionId]],
+    provenance: {
+      sourceRefs: [...TRADITIONS_BY_ID[traditionId].sourceRefs],
+      origin: 'primary_source',
+      confidence: 'high',
+      editorialStatus: 'approved',
+      pageOrSection: `Curated Reference Reading (${traditionId})`,
+    },
+    editorialStatus: 'approved',
   };
 }
 
@@ -514,6 +539,14 @@ function buildJungianMajorInterpretations(card: TarotCardV4): Interpretation[] {
     ],
     contexts: {},
     claimRefs: ['claim-jungian-lens-disclaimer'],
+    provenance: {
+      sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-jung-archetypes', 'src-arcana-expansion-v1'],
+      origin: 'editorial_interpretation',
+      confidence: 'medium',
+      editorialStatus: 'review',
+      pageOrSection: 'ARCANA Reflective Jungian Lens (Major Arcana)',
+    },
+    editorialStatus: 'review',
   };
 
   const reversed: Interpretation = {
@@ -560,10 +593,10 @@ const existingBaseKeys = new Set(
   BASE_INTERPRETATIONS_V4.map((entry) => `${entry.cardId}::${entry.traditionId}::${entry.orientation}`)
 );
 
-export const INTERPRETATIONS_V4: Interpretation[] = [
+export const INTERPRETATIONS_V4: Interpretation[] = mergeV42ThematicInterpretations([
   ...BASE_INTERPRETATIONS_V4,
   ...buildSupplementInterpretations(existingBaseKeys),
-];
+]);
 
 const INTERPRETATION_LOOKUP: Record<string, Interpretation> = Object.fromEntries(
   INTERPRETATIONS_V4.map((entry) => [`${entry.cardId}::${entry.traditionId}::${entry.orientation}`, entry])

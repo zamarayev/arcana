@@ -3,6 +3,8 @@ import type {
   BaseInterpretationSystem,
   InterpretationCompleteness,
   InterpretationDisplayMode,
+  RecordProvenanceV42,
+  SynthesisInteractionType,
 } from './types/knowledge';
 
 export type Locale = 'ru' | 'uk' | 'en';
@@ -182,11 +184,14 @@ export interface TarotCard {
 }
 
 export interface MatchedCardCombination {
+  ruleId?: string;
   cards: [string, string];
   cardNames: [LocalizedText, LocalizedText];
   positionOrders: [number, number];
+  interactionType?: SynthesisInteractionType;
   theme: LocalizedText;
   meaning: LocalizedText;
+  provenance?: RecordProvenanceV42;
 }
 
 export interface ElementInteractionInsight {
