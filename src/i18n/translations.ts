@@ -306,8 +306,15 @@ export const UI_COPY = {
         geometric_symbol: 'Геометрический символ',
       },
       sourcesAndClaimsBtn: 'Источники и проверяемость',
+      sourcesCountLabel: 'Источники',
       sourceTitle: 'Источник и лицензия',
       confidenceLabel: 'Уровень надёжности',
+      confidenceLevels: {
+        high: 'Высокая',
+        medium: 'Средняя',
+        low: 'Низкая',
+        unverified: 'Не подтверждено',
+      },
       originLabel: 'Происхождение',
       provenanceOrigins: {
         primary_source: 'Первоисточник',
@@ -686,8 +693,15 @@ export const UI_COPY = {
         geometric_symbol: 'Геометричний символ',
       },
       sourcesAndClaimsBtn: 'Джерела та перевірність',
+      sourcesCountLabel: 'Джерела',
       sourceTitle: 'Джерело та ліцензія',
       confidenceLabel: 'Рівень надійності',
+      confidenceLevels: {
+        high: 'Висока',
+        medium: 'Середня',
+        low: 'Низька',
+        unverified: 'Не підтверджено',
+      },
       originLabel: 'Походження',
       provenanceOrigins: {
         primary_source: 'Першоджерело',
@@ -1066,8 +1080,15 @@ export const UI_COPY = {
         geometric_symbol: 'Geometric Symbol',
       },
       sourcesAndClaimsBtn: 'Sources & Provenance',
+      sourcesCountLabel: 'Sources',
       sourceTitle: 'Source & License',
       confidenceLabel: 'Confidence',
+      confidenceLevels: {
+        high: 'High',
+        medium: 'Medium',
+        low: 'Low',
+        unverified: 'Unverified',
+      },
       originLabel: 'Origin',
       provenanceOrigins: {
         primary_source: 'Primary Source',

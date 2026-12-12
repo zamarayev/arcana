@@ -41,6 +41,7 @@ import { useSwipeBack } from '../hooks/useSwipeBack';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import { ProvenanceFooter } from '../components/ProvenanceFooter';
 import { TarotCardArt } from '../components/TarotCardArt';
 import {
   loadEncyclopediaReviewConfig,
@@ -516,16 +517,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
       sources: mergedSources,
     };
 
-    const formatProvenanceSummary = (prov: RecordProvenanceV42 | undefined): string => {
-      if (!prov) return '';
-      const originLabel = t.encyclopedia.provenanceOrigins[prov.origin];
-      const statusLabel = t.encyclopedia.editorialStatuses[prov.editorialStatus];
-      const detail =
-        prov.pageOrSection ??
-        prov.sourceRefs.map((sr) => SOURCES_BY_ID[sr]?.title).find(Boolean);
-      return [originLabel, statusLabel, detail].filter(Boolean).join(' · ');
-    };
-
     const useNativeEditorial = focusedTraditionId === 'arcana_editorial' && locale !== 'en';
     const cardKeywords = selectedCard.keywords[locale] ?? selectedCard.keywords.ru;
     const activeV4Interp =
@@ -538,7 +529,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
         key: InterpretationContextKey;
         label: string;
         text: string;
-        provenanceLine: string;
+        provenance: RecordProvenanceV42 | undefined;
         isWellbeing: boolean;
       } | null => {
         const text = resolveStrictLocaleText(activeV4Interp?.contexts[ctxKey], locale);
@@ -547,9 +538,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
           key: ctxKey,
           label: t.encyclopedia.contextLabels[ctxKey],
           text,
-          provenanceLine: formatProvenanceSummary(
-            getInterpretationProvenance(activeV4Interp, ctxKey)
-          ),
+          provenance: getInterpretationProvenance(activeV4Interp, ctxKey),
           isWellbeing: ctxKey === 'wellbeing',
         };
       })
@@ -784,7 +773,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   const corrNotes = corr.notes
                     ? resolveStrictLocaleText(corr.notes, locale)
                     : '';
-                  const corrProvLine = formatProvenanceSummary(corr.provenance);
                   return (
                     <div
                       key={corr.id}
@@ -806,9 +794,12 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                       {corrNotes && (
                         <p className="mt-0.5 text-[11px] text-[#AAA5B8]">{corrNotes}</p>
                       )}
-                      {corrProvLine && (
-                        <p className="mt-1 text-[10px] text-[#8E89A2]">{corrProvLine}</p>
-                      )}
+                      <ProvenanceFooter
+                        locale={locale}
+                        provenance={corr.provenance}
+                        compact
+                        className="mt-1"
+                      />
                     </div>
                   );
                 })}
@@ -846,7 +837,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         const obsText = resolveStrictLocaleText(sym.visualObservation, locale);
                         const interpText = resolveStrictLocaleText(sym.interpretation, locale);
                         if (!obsText && !interpText) return null;
-                        const symProvLine = formatProvenanceSummary(sym.provenance);
                         const deckName =
                           sym.scope === 'deck_specific'
                             ? resolveText(getDeck(sym.deckId)?.name, locale).text || sym.deckId
@@ -878,9 +868,12 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                                 {interpText}
                               </p>
                             )}
-                            {symProvLine && (
-                              <p className="pt-0.5 text-[10px] text-[#8E89A2]">{symProvLine}</p>
-                            )}
+                            <ProvenanceFooter
+                              locale={locale}
+                              provenance={sym.provenance}
+                              compact
+                              className="pt-0.5"
+                            />
                           </div>
                         );
                       })}
@@ -972,11 +965,12 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     <p className="text-[11px] text-[#AAA5B8]">
                       {resolveText(psychology.epistemicNote, locale).text}
                     </p>
-                    {psychology.provenance && (
-                      <p className="text-[10px] text-[#8E89A2]">
-                        {formatProvenanceSummary(psychology.provenance)}
-                      </p>
-                    )}
+                    <ProvenanceFooter
+                      locale={locale}
+                      provenance={psychology.provenance}
+                      editorialStatus={psychology.editorialStatus}
+                      compact
+                    />
                   </div>
                 )}
               </div>
@@ -1030,9 +1024,12 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                         {t.daily.wellbeingDisclaimer}
                       </p>
                     )}
-                    {ctx.provenanceLine && (
-                      <p className="mt-1.5 text-[10px] text-[#8E89A2]">{ctx.provenanceLine}</p>
-                    )}
+                    <ProvenanceFooter
+                      locale={locale}
+                      provenance={ctx.provenance}
+                      compact
+                      className="mt-1.5"
+                    />
                   </div>
                 ))}
                 {reversedWarningText && (
@@ -1088,7 +1085,8 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                           <p className="text-[#F5F1F5]">{resolveText(claim.statement, locale).text}</p>
                           <p className="mt-1 text-[#AAA5B8]">
                             {t.encyclopedia.originLabel}: {t.encyclopedia.provenanceOrigins[claim.origin]} ·{' '}
-                            {t.encyclopedia.confidenceLabel}: {claim.confidence}
+                            {t.encyclopedia.confidenceLabel}:{' '}
+                            {t.encyclopedia.confidenceLevels[claim.confidence]}
                           </p>
                         </div>
                       ))}

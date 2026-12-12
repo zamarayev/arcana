@@ -1789,8 +1789,162 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(filteredHtml).not.toContain('Crowley Book of Thoth');
     expect(filteredHtml).toContain(UI_COPY.en.spreads.noKeyCombinations);
   });
+
+  it('5. Renders per-context confidence levels and expandable full sourceRefs list across CardInterpretationBlocks, ReadingSynthesisPanel, and EncyclopediaView in RU/UK/EN', () => {
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const rwsConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    };
+    const marseilleConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'marseille',
+    };
+
+    const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
+
+    // (A) RWS Fool in 'career' has 2 sourceRefs (Waite 1910 WITH url + ARCANA v4 WITHOUT url)
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const html = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(CardInterpretationBlocks, {
+            locale: loc,
+            config: rwsConfig,
+            orientation: 'upright',
+            card: fool,
+            cardId: fool.id,
+            contextKey: 'career',
+          })
+        )
+      );
+
+      expect(html).toContain(UI_COPY[loc].encyclopedia.confidenceLabel);
+      expect(html).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.high);
+      expect(html).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (2)`);
+      expect(html).toContain('<details');
+      expect(html).toContain('<summary');
+      expect(html).toContain('The Pictorial Key to the Tarot');
+      expect(html).toContain('https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot');
+      expect(html).toContain('ARCANA Knowledge Package v4.0 Editorial Specification & Solar Model');
+      if (loc === 'en') {
+        expect(html).not.toMatch(/[\u0400-\u04FF]/);
+      }
+      if (loc === 'uk') {
+        expect(html).not.toMatch(/[ыэёъЫЭЁЪ]/);
+      }
+    }
+
+    // (B) Per-context confidence differs between 'general' (high) and 'spirituality' (medium) in Marseille Fool
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const marseilleGeneralHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(CardInterpretationBlocks, {
+            locale: loc,
+            config: marseilleConfig,
+            orientation: 'upright',
+            card: fool,
+            cardId: fool.id,
+            contextKey: 'general',
+          })
+        )
+      );
+      const marseilleSpiritualityHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(CardInterpretationBlocks, {
+            locale: loc,
+            config: marseilleConfig,
+            orientation: 'upright',
+            card: fool,
+            cardId: fool.id,
+            contextKey: 'spirituality',
+          })
+        )
+      );
+
+      expect(marseilleGeneralHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.high);
+      expect(marseilleSpiritualityHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.medium);
+      expect(marseilleSpiritualityHtml).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (2)`);
+    }
+
+    // (C) ReadingSynthesisPanel renders localized confidence & expandable source list for RWS combo
+    const rwsComboCards = [
+      {
+        positionId: 'pos-1',
+        positionKey: 'choices',
+        positionName: { ru: 'Выбор', uk: 'Вибір', en: 'Choice' },
+        positionDescription: { ru: 'Выбор', uk: 'Вибір', en: 'Choice' },
+        cardId: 'major-02-high-priestess',
+        cardName: CARDS_BY_ID['major-02-high-priestess'].name,
+        orientation: 'upright' as const,
+        revealOrder: 1,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+      {
+        positionId: 'pos-2',
+        positionKey: 'advice',
+        positionName: { ru: 'Совет', uk: 'Порада', en: 'Advice' },
+        positionDescription: { ru: 'Совет', uk: 'Порада', en: 'Advice' },
+        cardId: 'major-05-hierophant',
+        cardName: CARDS_BY_ID['major-05-hierophant'].name,
+        orientation: 'upright' as const,
+        revealOrder: 2,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+    ];
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const synthHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(ReadingSynthesisPanel, {
+            cards: rwsComboCards,
+            interpretationConfig: rwsConfig,
+            contextKey: 'choices',
+            locale: loc,
+          })
+        )
+      );
+      expect(synthHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLabel);
+      expect(synthHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.high);
+      expect(synthHtml).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (`);
+      expect(synthHtml).toContain('The Pictorial Key to the Tarot');
+      if (loc === 'en') {
+        expect(synthHtml).not.toMatch(/[\u0400-\u04FF]/);
+      }
+      if (loc === 'uk') {
+        expect(synthHtml).not.toMatch(/[ыэёъЫЭЁЪ]/);
+      }
+    }
+
+    // (D) EncyclopediaView French Occult Hierophant displays medium confidence & dual Levi/Papus expandable source list
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: ['french_occult'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'french_occult',
+    });
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const encHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(EncyclopediaView, {
+            locale: loc,
+            onBack: () => {},
+            initialCardId: 'major-05-hierophant',
+          })
+        )
+      );
+      expect(encHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.medium);
+      expect(encHtml).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (2)`);
+      if (loc === 'en') {
+        expect(encHtml).not.toMatch(/[\u0400-\u04FF]/);
+      }
+      if (loc === 'uk') {
+        expect(encHtml).not.toMatch(/[ыэёъЫЭЁЪ]/);
+      }
+    }
+    consoleErrorSpy.mockRestore();
+  });
 });
-
-
-
-

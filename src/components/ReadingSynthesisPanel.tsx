@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lucide-react';
-import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
 import { SYNTHESIS_RULES_V4 } from '../data/knowledge/synthesisRules';
 import { TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
+import { ProvenanceFooter } from './ProvenanceFooter';
 import { isSynthesisSupportedForTradition, synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
@@ -158,22 +158,9 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
               const interactionLabel = combo.interactionType
                 ? t.spreads.interactionTypes[combo.interactionType]
                 : undefined;
-              const preferredSourceIds = new Set(
-                targetTradition ? TRADITIONS_BY_ID[targetTradition]?.sourceRefs ?? [] : []
-              );
-              const comboSourceRefs = combo.provenance?.sourceRefs ?? [];
-              const prioritizedRefs =
-                preferredSourceIds.size > 0
-                  ? [
-                      ...comboSourceRefs.filter((sRef) => preferredSourceIds.has(sRef)),
-                      ...comboSourceRefs.filter((sRef) => !preferredSourceIds.has(sRef)),
-                    ]
-                  : comboSourceRefs;
-              const comboSourceTitle = prioritizedRefs
-                .map((sRef) => SOURCES_BY_ID[sRef]?.title)
-                .find(Boolean);
-              const comboAttribution =
-                combo.provenance?.pageOrSection ?? comboSourceTitle;
+              const preferredSourceIds = targetTradition
+                ? TRADITIONS_BY_ID[targetTradition]?.sourceRefs ?? []
+                : [];
               return (
                 <div
                   key={`${combo.cards[0]}-${combo.cards[1]}-${combo.positionOrders.join('-')}`}
@@ -188,11 +175,13 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
                       {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
                     </span>
                   </div>
-                  {(interactionLabel || comboAttribution) && (
-                    <p className="mt-1 text-[11px] text-[#AAA5B8]">
-                      {[interactionLabel, comboAttribution].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
+                  <ProvenanceFooter
+                    locale={locale}
+                    provenance={combo.provenance}
+                    prefixLabel={interactionLabel}
+                    sourceOrderRefIds={preferredSourceIds}
+                    className="mt-1"
+                  />
                   <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5D0]">
                     {pickLocalized(combo.meaning, locale)}
                   </p>

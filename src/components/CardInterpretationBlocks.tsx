@@ -8,7 +8,7 @@ import {
   resolveText,
   type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
-import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
+import { ProvenanceFooter } from './ProvenanceFooter';
 import { localizeCorrespondenceTerm } from '../data/tarotLibrary';
 import {
   buildEditorialEnglishFallback,
@@ -26,8 +26,10 @@ import type {
 } from '../domain/types';
 import type {
   Correspondence,
+  EditorialStatusV42,
   InterpretationCompleteness,
   InterpretationContextKey,
+  RecordProvenanceV42,
   Tradition,
   TraditionId,
 } from '../domain/types/knowledge';
@@ -100,9 +102,8 @@ interface ResolvedDisplayEntry {
   contextText?: string;
   adviceOrWarningLabel?: string;
   adviceOrWarningText?: string;
-  provenanceOriginLabel?: string;
-  provenanceStatusLabel?: string;
-  provenanceDetail?: string;
+  provenance?: RecordProvenanceV42;
+  editorialStatus?: EditorialStatusV42;
   liveResult?: ResolvedInterpretationResult;
 }
 
@@ -206,20 +207,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
     });
 
     const resolvedProvenance = getInterpretationProvenance(res.interpretation, contextKey);
-    const provenanceOriginLabel = resolvedProvenance
-      ? t.encyclopedia.provenanceOrigins[resolvedProvenance.origin]
-      : undefined;
-    const provenanceStatusLabel = resolvedProvenance
-      ? t.encyclopedia.editorialStatuses[resolvedProvenance.editorialStatus]
-      : res.interpretation?.editorialStatus
-        ? t.encyclopedia.editorialStatuses[res.interpretation.editorialStatus]
-        : undefined;
-    const provenanceSourceTitles = (resolvedProvenance?.sourceRefs ?? [])
-      .map((sRef) => SOURCES_BY_ID[sRef]?.title)
-      .filter((title): title is string => Boolean(title));
-    const provenanceDetail =
-      resolvedProvenance?.pageOrSection ??
-      (provenanceSourceTitles.length > 0 ? provenanceSourceTitles[0] : undefined);
+    const resolvedEditorialStatus = res.interpretation?.editorialStatus;
 
     const strictContextText =
       contextKey !== 'general' && res.interpretation
@@ -241,9 +229,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
           status: res.status,
           meaningText: entry.text.en ?? buildEditorialEnglishFallback(card, orientation),
           contextText: strictContextText || undefined,
-          provenanceOriginLabel,
-          provenanceStatusLabel,
-          provenanceDetail,
+          provenance: resolvedProvenance,
+          editorialStatus: resolvedEditorialStatus,
           liveResult: res,
         };
       }
@@ -266,9 +253,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
           strictContextText && strictContextText !== meaning ? strictContextText : undefined,
         adviceOrWarningLabel: auxLabel,
         adviceOrWarningText: auxText,
-        provenanceOriginLabel,
-        provenanceStatusLabel,
-        provenanceDetail,
+        provenance: resolvedProvenance,
+        editorialStatus: resolvedEditorialStatus,
         liveResult: res,
       };
     }
@@ -313,9 +299,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
           strictContextText && strictContextText !== meaningText ? strictContextText : undefined,
         adviceOrWarningLabel: auxText ? auxLabel : undefined,
         adviceOrWarningText: auxText || undefined,
-        provenanceOriginLabel,
-        provenanceStatusLabel,
-        provenanceDetail,
+        provenance: resolvedProvenance,
+        editorialStatus: resolvedEditorialStatus,
         liveResult: res,
       };
     }
@@ -326,9 +311,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
         tradition: res.tradition,
         status: 'partial',
         meaningText: '',
-        provenanceOriginLabel,
-        provenanceStatusLabel,
-        provenanceDetail,
+        provenance: resolvedProvenance,
+        editorialStatus: resolvedEditorialStatus,
         liveResult: res,
       };
     }
@@ -408,13 +392,11 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
                 {entry.adviceOrWarningText}
               </div>
             )}
-            {(entry.provenanceOriginLabel || entry.provenanceStatusLabel || entry.provenanceDetail) && (
-              <p className="text-[11px] leading-relaxed text-[#AAA5B8]">
-                {[entry.provenanceOriginLabel, entry.provenanceStatusLabel, entry.provenanceDetail]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
-            )}
+            <ProvenanceFooter
+              locale={locale}
+              provenance={entry.provenance}
+              editorialStatus={entry.editorialStatus}
+            />
             {entry.status === 'partial' && entry.liveResult && (entry.liveResult.correspondences.length > 0 || entry.liveResult.symbolism.length > 0) && (
               <div className="space-y-2 rounded-lg border border-[#77718D]/25 bg-[#171923]/55 p-3 text-xs">
                 <p className="font-semibold text-[#D2B982]">{copy.partialAuxHeading}</p>

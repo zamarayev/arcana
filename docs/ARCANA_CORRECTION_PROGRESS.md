@@ -4,8 +4,8 @@
 - **Reference Baseline Commit (Owner-Stated):** `5386902a9e70088fab196d6b7c580cfd89290a28` (`zamarayev/arcana`, branch `main`)
 - **Actual Workspace HEAD Check:** `HEAD: NOT_VERIFIABLE` (`.git` directory is absent in the Google AI Studio container `/app/applet`; `git rev-parse HEAD` cannot verify a local commit object).
 - **Start Date:** `2026-12-11` (Updated to `v2` protocol: `2026-12-12`)
-- **Current Phase:** `PHASE 4 — Исправление календарной границы Соляра (Local vs UTC + TZ CI)` (`COMPLETED_LOCAL`)
-- **Current Batch:** `Batch 4.1` (`COMPLETED_LOCAL`; awaiting `"Продолжить"` for `PHASE 5`)
+- **Current Phase:** `PHASE 5 — Прослеживаемость (provenance, confidence, sourceRefs) в UI + i18n` (`COMPLETED_LOCAL`)
+- **Current Batch:** `Batch 5.1` (`COMPLETED_LOCAL`; awaiting `"Продолжить"` for `PHASE 6A`)
 - **Allowed Statuses:** `NOT_STARTED` | `IN_PROGRESS` | `COMPLETED_LOCAL` | `NEEDS_REVIEW` | `NEEDS_OWNER_DECISION` | `BLOCKED` | `PUBLISHED`
 
 > **Note on Prior Local Edits (`v1` -> `v2` Transition):** Before `MASTER CORRECTION TASK v2` was issued, prior local edits had already been applied to `card_combinations_bbc30f8f.json`, `synthesisRules.ts`, `v42Loaders.ts`, `astSynthesis.ts`, `ReadingSynthesisPanel.tsx`, `sources_registry_a386a6da.json`, `integrityValidator.ts`, `storage.ts`, `App.tsx`, `translations.ts`, and test files. Under `v2` protocol, every defect hypothesis has been re-verified against the **actual current workspace files**, preserving valid prior local fixes while scheduling every remaining `v2` requirement across `PHASE 1–9`.
@@ -21,7 +21,7 @@
 | PHASE 2 | Единый реестр источников и строгая валидация | HIGH | `COMPLETED_LOCAL` | `Batch 2.1` (`COMPLETED_LOCAL`): stripped ungrounded `supports`/`usage`/date prose from the `7` added registry sources, enforced bidirectional URL parity & empty-title validation, verified `20/20` parity across all JSON modules; `4` follow-up registry items logged under `NEEDS_OWNER_DECISION`. |
 | PHASE 3 | Изоляция традиций в `card_combinations` и синтезе | HIGH | `COMPLETED_LOCAL` | `Batch 3.1` (`COMPLETED_LOCAL`): verified `60/60` v4.2 combinations (0 self-pairs, 0 empty contexts, 0 duplicate pairs per tradition, 0 cross-tradition source/lexical leaks) + exhaustive AST/engine tests; `3` follow-up `card_combinations` items logged under `NEEDS_OWNER_DECISION`. |
 | PHASE 4 | Исправление календарной границы Соляра (Local vs UTC + TZ CI) | HIGH | `COMPLETED_LOCAL` | `Batch 4.1` (`COMPLETED_LOCAL`): `solar.ts` reads local calendar date (`getFullYear/Month/Date`) for `referenceDate`, `SolarView.tsx` keys cycle by local day, `solar.test.ts` (`7` tests) + full suite (`123/123`) verified under default TZ, `Pacific/Kiritimati`, and `America/Los_Angeles`; TZ checks added to CI. |
-| PHASE 5 | Прослеживаемость (`provenance`, `confidence`, `sourceRefs`) в UI + i18n | MEDIUM | `NOT_STARTED` | Confirmed missing per-context `confidence` & expandable `sourceRefs` in `CardInterpretationBlocks.tsx`. |
+| PHASE 5 | Прослеживаемость (`provenance`, `confidence`, `sourceRefs`) в UI + i18n | MEDIUM | `COMPLETED_LOCAL` | `Batch 5.1` (`COMPLETED_LOCAL`): created `ProvenanceFooter.tsx`, surfaced per-context localized `confidence` and expandable `<details>` `sourceRefs` lists across `CardInterpretationBlocks.tsx`, `ReadingSynthesisPanel.tsx`, and `EncyclopediaView.tsx` in RU/UK/EN (`124/124` tests). |
 | PHASE 6A | Измерение бандла и план оптимизации (без переписывания) | HIGH | `NOT_STARTED` | Measurement-only step; stops for owner approval before 6B. |
 | PHASE 6B | Code Splitting, Fonts, PWA Icons & Offline-First `sw.js` | HIGH | `NOT_STARTED` | Awaits Phase 6A metrics and approval. |
 | PHASE 7 | Контрастность (360–390px) и честная демо-витрина (`example.org`) | MEDIUM | `NOT_STARTED` | Confirmed active `example.org` links in `ShopView.tsx` & low-contrast `#8E89A2` text. |
@@ -75,7 +75,7 @@
 | **P2-2** | `integrityValidator.ts` gaps (`curated_combination`, AST refs, `applicableTraditions`, `contextProvenance`) | `NOT_REPRODUCED` | Already enforced locally (`v42Loaders.ts` loads 100% of v4.2 module records `3424/334/134/262/60`, and `integrityValidator.ts` validates all provenance, AST card refs, `applicableTraditions`, `applicableContexts`, and `contextProvenance`). |
 | **P3-1** | Cross-tradition leakage in 60 `card_combinations` + engine + `ReadingSynthesisPanel` | `COMPLETED_LOCAL` (`Batch 3.1`) | Verified all `60` v4.2 records (`0` self-pairs, `0` empty contexts, `0` duplicate pairs per tradition, `0` source/lexical cross-tradition leaks), added exhaustive `60`-combo AST reachability & isolation tests in `src/domain/synthesis.test.ts`, and formally logged additional-tradition synthesis support (`thoth`, `etteilla`, `golden_dawn`, `marseille`, `french_occult`, `jungian_lens`) under `NEEDS_OWNER_DECISION`. |
 | **P4-1** | `computeSolarCycle` uses `getUTCFullYear/Month/Date` instead of local calendar date when defaulting to `new Date()` | `COMPLETED_LOCAL` (`Batch 4.1`) | Updated `src/domain/solar.ts` (`getFullYear/Month/Date` on `referenceDate`) and `src/views/SolarView.tsx` (`localDayKey`); added boundary & DST tests in `src/domain/solar.test.ts` and ran full `vitest` suite (`123/123`) under `TZ=Pacific/Kiritimati` and `TZ=America/Los_Angeles`; added TZ test steps to `.github/workflows/ci.yml`. |
-| **P5-1** | `CardInterpretationBlocks.tsx` omits per-context `confidence` & expandable full `provenance.sourceRefs` | `CONFIRMED` | `CardInterpretationBlocks.tsx:208-223, 411-417` renders origin/status and only `pageOrSection` or first source title; `confidence` and expandable sources list are absent. |
+| **P5-1** | `CardInterpretationBlocks.tsx` omits per-context `confidence` & expandable full `provenance.sourceRefs` | `COMPLETED_LOCAL` (`Batch 5.1`) | Added `ProvenanceFooter.tsx` (`<details>/<summary>`) and trilingual `confidenceLevels` (`RU/UK/EN`) across `CardInterpretationBlocks.tsx`, `ReadingSynthesisPanel.tsx`, and `EncyclopediaView.tsx`; verified per-context `confidence`, expandable `sourceRefs` with verified links, and strict RU/UK/EN hygiene (`124/124` tests). |
 | **P6-1** | Heavy `~8.04 MB` JS chunk (`v42Loaders` static imports), external Google Fonts, SVG-only manifest, `sw.js` missing precache for split assets | `CONFIRMED` | `dist/assets/index-4IyBBjov.js` = `8,039.89 kB` (`1,724.59 kB` gzip); `index.html:20-25` loads Google Fonts CDN; `public/manifest.webmanifest` lacks 192/512 PNG icons; `public/sw.js` caches only 4 shell URLs. |
 | **P7-1** | `shop.ts` uses 4 `https://example.org/...` links as active buttons + mobile `360–390px` contrast audit | `CONFIRMED` | `src/data/shop.ts:31,53,75,97` + `ShopView.tsx:137-145`; `EncyclopediaView.tsx:1034` has low-contrast `#8E89A2` text on dark background. |
 | **P8-1** | Stale/contradictory docs (`README.md` `v4.0` & `tsx server.ts`, `D-002` RU/UK-only, `SOURCES_AND_LICENSES.md` 10/20, `KNOWLEDGE_V4_2_FINAL_AUDIT.md`, `CC BY-SA 4.0` vs `D-004`) | `CONFIRMED` | Verified across `README.md`, `docs/DECISIONS.md`, `docs/SOURCES_AND_LICENSES.md`, `docs/KNOWLEDGE_V4_2_FINAL_AUDIT.md`, `src/views/EncyclopediaView.tsx`. |
@@ -112,19 +112,24 @@
 - `src/domain/solar.ts` (**Batch 4.1**) — Updated `computeSolarCycle` to extract local calendar year/month/day (`getFullYear`, `getMonth`, `getDate`) from `referenceDate` while keeping pure UTC arithmetic for birthday-to-birthday intervals.
 - `src/views/SolarView.tsx` (**Batch 4.1**) — Keyed `solarCycle` memo on local calendar date (`localDayKey`) instead of unkeyed `new Date()`.
 - `src/domain/solar.test.ts` (**Batch 4.1**) — Expanded to `7` tests covering early-morning (`00:15`), late-evening (`23:45`), and DST transition calendar boundaries.
-- `docs/ARCANA_CORRECTION_PROGRESS.md` — Logged `3` `card_combinations` `NEEDS_OWNER_DECISION` items and updated through `PHASE 4` (`COMPLETED_LOCAL`).
+- `docs/ARCANA_CORRECTION_PROGRESS.md` — Logged `3` `card_combinations` `NEEDS_OWNER_DECISION` items and updated through `PHASE 5` (`COMPLETED_LOCAL`).
+- `src/i18n/translations.ts` (**Batch 5.1**) — Added localized `confidenceLevels` (`high`/`medium`/`low`/`unverified`) and `sourcesCountLabel` across `ru`, `uk`, and `en`.
+- `src/components/ProvenanceFooter.tsx` (**Batch 5.1**) — Created shared provenance attribution & native `<details>` expandable source-list component resolving `SOURCES_BY_ID` with verified URL links only.
+- `src/components/CardInterpretationBlocks.tsx` (**Batch 5.1**) — Switched provenance rendering to `ProvenanceFooter` with per-context `resolvedProvenance` (`confidence` + expandable `sourceRefs`).
+- `src/components/ReadingSynthesisPanel.tsx` (**Batch 5.1**) — Switched combination attribution to `ProvenanceFooter` preserving preferred tradition source ordering, localized `confidence`, and expandable `sourceRefs`.
+- `src/views/EncyclopediaView.tsx` (**Batch 5.1**) — Switched correspondences, atomic symbolism, psychology profile, and context cards to `ProvenanceFooter`, and localized `claim.confidence` in the bottom claims drawer.
+- `src/domain/interpretationSystem.test.ts` (**Batch 5.1**) — Expanded to `44` tests verifying per-context `confidence` changes (`high` vs `medium`), expandable full `sourceRefs` `<details>` lists across all three components, and strict RU/UK/EN locale hygiene.
 
-### Batch 4.1 Verification Outputs (`2026-12-12`)
+### Batch 5.1 Verification Outputs (`2026-12-12`)
 - `npm run lint` (`tsc --noEmit`): `RUN`, exit code `0` (`0` errors).
-- `npm test` (`vitest run`, default TZ): `RUN`, exit code `0` — **9/9 test files passed, 123/123 tests passed** (`solar.test.ts`: `7` tests) in `7.06s`.
-- `TZ=Pacific/Kiritimati npm test`: `RUN`, exit code `0` — **9/9 test files passed, 123/123 tests passed** (`7.24s`).
-- `TZ=America/Los_Angeles npm test`: `RUN`, exit code `0` — **9/9 test files passed, 123/123 tests passed** (`6.85s`).
-- `npm run build` (`vite build`): `RUN`, exit code `0` (`1729` modules, `5.52s`; main JS `8,047.29 kB` / `1,726.58 kB` gzip).
+- `npm test` (`vitest run`): `RUN`, exit code `0` — **9/9 test files passed, 124/124 tests passed** (`interpretationSystem.test.ts`: `44` tests) in `6.67s`.
+- `npm run build` (`vite build`): `RUN`, exit code `0` (`1730` modules, `4.97s`; main JS `8,049.65 kB` / `1,727.09 kB` gzip).
 
 ---
 
-## 6. Exact Next Task (`PHASE 5 — Прослеживаемость (provenance, confidence, sourceRefs) в UI + i18n`)
+## 6. Exact Next Task (`PHASE 6A — Измерение бандла и план оптимизации`)
 
-**Next Action (awaiting user `"Продолжить"`):** Execute **Batch 5.1 (`PHASE 5`)**:
-- Surface per-context `confidence` (`high`/`medium`/`low`/`unverified`), `editorialStatus` (`draft`/`review`/`approved`), `origin`, and an expandable full list of `provenance.sourceRefs` (titles/authors/publishers/links where present in `SOURCES_BY_ID`) cleanly across `src/components/CardInterpretationBlocks.tsx`, `src/views/EncyclopediaView.tsx`, and `src/components/ReadingSynthesisPanel.tsx`.
-- Add all needed UI strings in RU/UK/EN (`src/i18n/translations.ts`, checking Ukrainian/English locale hygiene) and verify rendering via Vitest RTL/SSR tests (`src/domain/interpretationSystem.test.ts`).
+**Next Action (awaiting user `"Продолжить"`):** Execute **Batch 6A.1 (`PHASE 6A`)**:
+- Measurement & architecture plan ONLY (no premature code splitting or rewrite yet; stops for owner approval before `PHASE 6B`):
+  - Measure production `dist/` chunk sizes, asset counts/weights (`public/assets/aistudio/`, card/shop/solar JPEGs), static vs dynamic JSON import cost in `v42Loaders.ts`, external Google Fonts in `index.html`, PWA manifest icons, and `public/sw.js` cache scope.
+  - Document concrete optimization plan (`PHASE 6B`) in `docs/ARCANA_CORRECTION_PROGRESS.md` and stop for owner approval.
