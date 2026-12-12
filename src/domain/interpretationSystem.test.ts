@@ -1806,7 +1806,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
 
     const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
 
-    // (A) RWS Fool in 'career' has 2 sourceRefs (Waite 1910 WITH url + ARCANA v4 WITHOUT url)
+    // (A) RWS Fool in 'career' has 2 sourceRefs (Waite 1910 + ARCANA v4) rendered as plain text with zero <a> links and zero license lines
     for (const loc of ['ru', 'uk', 'en'] as const) {
       const html = decodeEntities(
         renderToStaticMarkup(
@@ -1827,8 +1827,11 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       expect(html).toContain('<details');
       expect(html).toContain('<summary');
       expect(html).toContain('The Pictorial Key to the Tarot');
-      expect(html).toContain('https://en.wikisource.org/wiki/The_Pictorial_Key_to_the_Tarot');
       expect(html).toContain('ARCANA Knowledge Package v4.0 Editorial Specification & Solar Model');
+      expect(html).not.toContain('<a ');
+      expect(html).not.toContain('href=');
+      expect(html).not.toContain('Public Domain (historical text)');
+      expect(html).not.toContain('CC BY-SA 4.0 (ARCANA editorial texts)');
       if (loc === 'en') {
         expect(html).not.toMatch(/[\u0400-\u04FF]/);
       }
@@ -1867,9 +1870,12 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       expect(marseilleGeneralHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.high);
       expect(marseilleSpiritualityHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.medium);
       expect(marseilleSpiritualityHtml).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (2)`);
+      expect(marseilleSpiritualityHtml).not.toContain('<a ');
+      expect(marseilleSpiritualityHtml).not.toContain('Public Domain (historical deck iconography)');
+      expect(marseilleSpiritualityHtml).not.toContain('CC BY-SA 4.0 (ARCANA editorial texts)');
     }
 
-    // (C) ReadingSynthesisPanel renders localized confidence & expandable source list for RWS combo
+    // (C) ReadingSynthesisPanel renders localized confidence & plain-text expandable source list for RWS combo (no <a>, no license)
     const rwsComboCards = [
       {
         positionId: 'pos-1',
@@ -1910,6 +1916,8 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       expect(synthHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.high);
       expect(synthHtml).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (`);
       expect(synthHtml).toContain('The Pictorial Key to the Tarot');
+      expect(synthHtml).not.toContain('<a ');
+      expect(synthHtml).not.toContain('Public Domain (historical text)');
       if (loc === 'en') {
         expect(synthHtml).not.toMatch(/[\u0400-\u04FF]/);
       }
@@ -1938,6 +1946,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       );
       expect(encHtml).toContain(UI_COPY[loc].encyclopedia.confidenceLevels.medium);
       expect(encHtml).toContain(`${UI_COPY[loc].encyclopedia.sourcesCountLabel} (2)`);
+      // Verify expanded ProvenanceFooter <details> lists in EncyclopediaView contain no <a> links or src.license text
+      const footerDetails = encHtml.match(/<details class="group mt-1">[\s\S]*?<\/details>/g) ?? [];
+      expect(footerDetails.length).toBeGreaterThan(0);
+      for (const block of footerDetails) {
+        expect(block).not.toContain('<a ');
+        expect(block).not.toContain('Public Domain (historical treatises)');
+        expect(block).not.toContain('Public Domain (historical translation)');
+      }
       if (loc === 'en') {
         expect(encHtml).not.toMatch(/[\u0400-\u04FF]/);
       }

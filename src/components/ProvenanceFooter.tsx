@@ -111,21 +111,9 @@ export const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
             {sources.map((src) => (
               <li key={src.id}>
                 • {src.author ? `${src.author} — ` : ''}
-                {src.url ? (
-                  <a
-                    href={src.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#D2B982] underline decoration-[#D2B982]/40 underline-offset-2 hover:text-[#F5F1F5]"
-                  >
-                    {src.title}
-                  </a>
-                ) : (
-                  <span className="text-[#F5F1F5]">{src.title}</span>
-                )}
+                <span className="text-[#F5F1F5]">{src.title}</span>
                 {src.year ? ` (${src.year})` : ''}
                 {src.publisher ? ` · ${src.publisher}` : ''}
-                {src.license ? ` · ${src.license}` : ''}
               </li>
             ))}
           </ul>
