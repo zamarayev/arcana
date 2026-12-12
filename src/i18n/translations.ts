@@ -90,6 +90,10 @@ export const UI_COPY = {
       soundOff: 'Включить фоновую музыку',
       storageQuotaError: 'Локальное хранилище переполнено. Экспортируйте резервную копию и освободите место.',
       storageSaveError: 'Не удалось сохранить данные в локальном хранилище устройства.',
+      loadingScreen: 'Загрузка раздела...',
+      chunkLoadErrorTitle: 'Не удалось открыть раздел',
+      chunkLoadErrorBody: 'Проверьте подключение к сети или повторите попытку, чтобы загрузить модуль.',
+      retry: 'Повторить',
     },
     periods: {
       day: 'День',
@@ -477,6 +481,10 @@ export const UI_COPY = {
       soundOff: 'Увімкнути фонову музику',
       storageQuotaError: 'Локальне сховище переповнене. Експортуйте резервну копію та звільніть місце.',
       storageSaveError: 'Не вдалося зберегти дані в локальному сховищі пристрою.',
+      loadingScreen: 'Завантаження розділу...',
+      chunkLoadErrorTitle: 'Не вдалося відкрити розділ',
+      chunkLoadErrorBody: 'Перевірте підключення до мережі або повторіть спробу, щоб завантажити модуль.',
+      retry: 'Повторити',
     },
     periods: {
       day: 'День',
@@ -864,6 +872,10 @@ export const UI_COPY = {
       soundOff: 'Enable ambient audio',
       storageQuotaError: 'Local device storage is full. Export a JSON backup and clear space.',
       storageSaveError: 'Failed to save changes to local device storage.',
+      loadingScreen: 'Loading section...',
+      chunkLoadErrorTitle: 'Could not open this section',
+      chunkLoadErrorBody: 'Check your connection or retry to load the screen module.',
+      retry: 'Retry',
     },
     periods: {
       day: 'Day',

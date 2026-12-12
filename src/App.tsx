@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LazyViewBoundary } from './components/LazyViewBoundary';
 import { Navigation, type MainTab } from './components/Navigation';
 import { ScreenBackdrop } from './components/ScreenBackdrop';
 import { resolveActiveScreenKey } from './data/backgrounds';
@@ -24,14 +25,29 @@ import {
   wipeAllLocalData,
 } from './infrastructure/storage';
 import { HomeView } from './views/HomeView';
-import { SpreadsView } from './views/SpreadsView';
-import { DailyView } from './views/DailyView';
-import { SolarView } from './views/SolarView';
-import { EncyclopediaView } from './views/EncyclopediaView';
-import { ShopView } from './views/ShopView';
-import { HistoryView } from './views/HistoryView';
-import { ProfileView } from './views/ProfileView';
 import { useAmbientAudio } from './hooks/useAmbientAudio';
+
+const SpreadsView = lazy(() =>
+  import('./views/SpreadsView').then((m) => ({ default: m.SpreadsView }))
+);
+const DailyView = lazy(() =>
+  import('./views/DailyView').then((m) => ({ default: m.DailyView }))
+);
+const SolarView = lazy(() =>
+  import('./views/SolarView').then((m) => ({ default: m.SolarView }))
+);
+const EncyclopediaView = lazy(() =>
+  import('./views/EncyclopediaView').then((m) => ({ default: m.EncyclopediaView }))
+);
+const ShopView = lazy(() =>
+  import('./views/ShopView').then((m) => ({ default: m.ShopView }))
+);
+const HistoryView = lazy(() =>
+  import('./views/HistoryView').then((m) => ({ default: m.HistoryView }))
+);
+const ProfileView = lazy(() =>
+  import('./views/ProfileView').then((m) => ({ default: m.ProfileView }))
+);
 
 type SubRoute = 'none' | 'daily' | 'solar' | 'encyclopedia';
 type TransitionDir = 'left' | 'right' | 'up';
@@ -575,34 +591,7 @@ export function App() {
                   : 'animate-view-up'
             }
           >
-            {subRoute === 'daily' ? (
-              <DailyView
-                locale={settings.locale}
-                allowReversed={settings.allowReversedCards}
-                preferredTradition={preferredTradition}
-                interpretationConfig={interpretationConfig}
-                localDate={todayLocalDate}
-                todayReadings={todayDailyReadings}
-                syncEnabled={settings.syncEnabled}
-                onSaveReading={handleSaveReading}
-                onBack={closeSubRoute}
-              />
-            ) : subRoute === 'solar' ? (
-              <SolarView
-                locale={settings.locale}
-                settings={settings}
-                preferredTradition={preferredTradition}
-                interpretationConfig={interpretationConfig}
-                onUpdateSettings={handleUpdateSettings}
-                onSaveReading={handleSaveReading}
-                onBack={closeSubRoute}
-              />
-            ) : subRoute === 'encyclopedia' ? (
-              <EncyclopediaView
-                locale={settings.locale}
-                onBack={closeSubRoute}
-              />
-            ) : activeTab === 'home' ? (
+            {subRoute === 'none' && activeTab === 'home' ? (
               <HomeView
                 locale={settings.locale}
                 displayName={settings.displayName}
@@ -618,40 +607,74 @@ export function App() {
                 }}
                 onOpenHistory={() => selectMainTab('history')}
               />
-            ) : activeTab === 'spreads' ? (
-              <SpreadsView
-                locale={settings.locale}
-                allowReversed={settings.allowReversedCards}
-                preferredTradition={preferredTradition}
-                interpretationConfig={interpretationConfig}
-                syncEnabled={settings.syncEnabled}
-                onSaveReading={handleSaveReading}
-                onOpenEncyclopedia={() => openSubRoute('encyclopedia')}
-                onOpenSolar={() => openSubRoute('solar')}
-                onOpenHistory={() => selectMainTab('history')}
-              />
-            ) : activeTab === 'shop' ? (
-              <ShopView locale={settings.locale} />
-            ) : activeTab === 'history' ? (
-              <HistoryView
-                locale={settings.locale}
-                readings={readings}
-                selectedReading={selectedHistoryReading}
-                onSelectReading={setSelectedHistoryReading}
-                onUpdateReading={handleSaveReading}
-                onDeleteReading={handleDeleteReading}
-              />
             ) : (
-              <ProfileView
+              <LazyViewBoundary
                 locale={settings.locale}
-                settings={settings}
-                pendingSyncCount={pendingSyncCount}
-                isSoundOn={isSoundOn}
-                onToggleSound={toggleSound}
-                onUpdateSettings={handleUpdateSettings}
-                onRefreshData={refreshData}
-                onWipeAllData={handleWipeAllData}
-              />
+                resetKey={`${subRoute}:${activeTab}`}
+              >
+                {subRoute === 'daily' ? (
+                  <DailyView
+                    locale={settings.locale}
+                    allowReversed={settings.allowReversedCards}
+                    preferredTradition={preferredTradition}
+                    interpretationConfig={interpretationConfig}
+                    localDate={todayLocalDate}
+                    todayReadings={todayDailyReadings}
+                    syncEnabled={settings.syncEnabled}
+                    onSaveReading={handleSaveReading}
+                    onBack={closeSubRoute}
+                  />
+                ) : subRoute === 'solar' ? (
+                  <SolarView
+                    locale={settings.locale}
+                    settings={settings}
+                    preferredTradition={preferredTradition}
+                    interpretationConfig={interpretationConfig}
+                    onUpdateSettings={handleUpdateSettings}
+                    onSaveReading={handleSaveReading}
+                    onBack={closeSubRoute}
+                  />
+                ) : subRoute === 'encyclopedia' ? (
+                  <EncyclopediaView
+                    locale={settings.locale}
+                    onBack={closeSubRoute}
+                  />
+                ) : activeTab === 'spreads' ? (
+                  <SpreadsView
+                    locale={settings.locale}
+                    allowReversed={settings.allowReversedCards}
+                    preferredTradition={preferredTradition}
+                    interpretationConfig={interpretationConfig}
+                    syncEnabled={settings.syncEnabled}
+                    onSaveReading={handleSaveReading}
+                    onOpenEncyclopedia={() => openSubRoute('encyclopedia')}
+                    onOpenSolar={() => openSubRoute('solar')}
+                    onOpenHistory={() => selectMainTab('history')}
+                  />
+                ) : activeTab === 'shop' ? (
+                  <ShopView locale={settings.locale} />
+                ) : activeTab === 'history' ? (
+                  <HistoryView
+                    locale={settings.locale}
+                    readings={readings}
+                    selectedReading={selectedHistoryReading}
+                    onSelectReading={setSelectedHistoryReading}
+                    onUpdateReading={handleSaveReading}
+                    onDeleteReading={handleDeleteReading}
+                  />
+                ) : (
+                  <ProfileView
+                    locale={settings.locale}
+                    settings={settings}
+                    pendingSyncCount={pendingSyncCount}
+                    isSoundOn={isSoundOn}
+                    onToggleSound={toggleSound}
+                    onUpdateSettings={handleUpdateSettings}
+                    onRefreshData={refreshData}
+                    onWipeAllData={handleWipeAllData}
+                  />
+                )}
+              </LazyViewBoundary>
             )}
           </div>
         </div>
