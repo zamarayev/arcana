@@ -180,37 +180,35 @@
       "id": "src-golden-dawn-regardie",
       "author": "Israel Regardie",
       "title": "The Golden Dawn",
-      "date": "1937 (Aries Press edition)",
+      "date": "1937",
+      "publisher": "Aries Press",
       "traditions": [
         "golden_dawn"
       ],
-      "sourceType": "secondary_compilation_of_order_material",
-      "supports": "Historical attribution citation key used in v4.0–v4.2 Golden Dawn Kabbalistic and astrological claims (paired with src-book-t-1912 and src-regardie-gd-1940).",
-      "usage": "Reference citation only without fabricated URL; corroborate order tarot papers against Book T (src-book-t-1912)."
+      "sourceType": "esoteric_treatise",
+      "license": "Reference citation only (historical attribution)"
     },
     {
       "id": "src-marseille-converse",
       "author": "Historical Tarot de Marseille lineage (Conver / Camoin / Jodorowsky reference)",
       "title": "Tarot de Marseille — classical woodcut and pip tradition",
-      "date": "1760 (Conver pattern lineage)",
+      "date": "1760",
       "traditions": [
         "marseille"
       ],
-      "sourceType": "historical_tradition_reference",
-      "supports": "Classical Tarot de Marseille woodcut iconography and non-scenic numeric pip lineage cited across v4.0–v4.2 records.",
-      "usage": "Distinguish classical game/woodcut iconography from later esoteric overlays; cite BnF/Dummett museum records for provenance."
+      "sourceType": "historical_book",
+      "license": "Public Domain (historical deck iconography)"
     },
     {
       "id": "src-french-occult-levi-papus",
       "author": "Éliphas Lévi & Papus (Gérard Encausse)",
       "title": "French Occult Tarot corpus (Dogme et Rituel / Le Tarot des Bohémiens)",
-      "date": "1889 (corpus citation spanning 1854–1892)",
+      "date": "1889",
       "traditions": [
         "french_occult"
       ],
-      "sourceType": "corpus_reference",
-      "supports": "Aggregate French Occult Tarot citation key spanning Lévi (src-levi-1854) and Papus (src-papus-1892).",
-      "usage": "Preserve disagreements between Lévi and Papus; link individual card claims to src-levi-1854 or src-papus-1892 whenever specified."
+      "sourceType": "esoteric_treatise",
+      "license": "Public Domain (historical treatises)"
     },
     {
       "id": "src-jung-archetypes",
@@ -220,9 +218,8 @@
       "traditions": [
         "jungian_lens"
       ],
-      "sourceType": "conceptual_reference",
-      "supports": "Conceptual citation key for archetype, Shadow, and individuation framing in ARCANA reflective Jungian Lens (paired with src-jung-1959).",
-      "usage": "Reflective psychological lens only; do not attribute Tarot decks or divinatory rules to Jung and keep critical context (src-neher-1996) visible."
+      "sourceType": "psychological_work",
+      "license": "Conceptual reference only (archetypal framework)"
     },
     {
       "id": "src-arcana-library-v1",
@@ -232,9 +229,8 @@
       "traditions": [
         "arcana_editorial"
       ],
-      "sourceType": "internal_dataset_module",
-      "supports": "Base 78-card ARCANA upright/reversed meanings, symbolism notes, and legacy editorial keyCombinations.",
-      "usage": "Internal project dataset module (public/assets/aistudio/tarot-library-arcana_dfde446d.json); no external bibliographic URL."
+      "sourceType": "dataset_module",
+      "license": "CC BY-SA 4.0 (ARCANA editorial texts)"
     },
     {
       "id": "src-arcana-expansion-v1",
@@ -245,9 +241,8 @@
         "arcana_editorial",
         "jungian_lens"
       ],
-      "sourceType": "internal_dataset_module",
-      "supports": "Elemental dignity rules, Court Rank Matrix, numerology 1–10 profiles, Major esoteric reflection layer, and 7 expansion spreads.",
-      "usage": "Internal project dataset module (public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md); no external bibliographic URL."
+      "sourceType": "dataset_module",
+      "license": "CC BY-SA 4.0 (ARCANA editorial texts)"
     },
     {
       "id": "src-arcana-editorial-v4",
@@ -257,9 +252,8 @@
       "traditions": [
         "arcana_editorial"
       ],
-      "sourceType": "internal_editorial_specification",
-      "supports": "ARCANA Knowledge Package v4.0–v4.2 architecture, 13-card birthday-to-birthday Solar model, and AST dynamic synthesis rules.",
-      "usage": "Internal editorial specification; no external bibliographic URL."
+      "sourceType": "editorial_document",
+      "license": "CC BY-SA 4.0 (ARCANA editorial texts)"
     }
   ]
 }

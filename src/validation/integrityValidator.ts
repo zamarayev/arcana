@@ -61,7 +61,17 @@ export interface KnowledgePackageDataset {
 
 export interface SourcesRegistryEntry {
   id: string;
+  author?: string;
+  title?: string;
+  date?: string;
+  publisher?: string;
+  traditions?: string[];
+  sourceType?: string;
+  license?: string;
   url?: string;
+  secondaryUrl?: string;
+  supports?: string;
+  usage?: string;
 }
 
 export interface IntegrityValidationOptions {
@@ -220,9 +230,14 @@ export function validateSourcesRegistryParity(
       errors.push(`Source "${id}" exists in SOURCES but is missing from sources_registry_a386a6da.json`);
       continue;
     }
-    if (reg.url && src.url !== reg.url) {
+    if (reg.title !== undefined && reg.title.trim().length === 0) {
+      errors.push(`Source "${id}" in sources_registry has an empty title`);
+    }
+    const srcUrl = src.url ?? undefined;
+    const regUrl = reg.url ?? undefined;
+    if (srcUrl !== regUrl) {
       errors.push(
-        `Source "${id}" URL mismatch between SOURCES ("${String(src.url)}") and sources_registry ("${reg.url}")`
+        `Source "${id}" URL mismatch between SOURCES ("${String(srcUrl)}") and sources_registry ("${String(regUrl)}")`
       );
     }
   }

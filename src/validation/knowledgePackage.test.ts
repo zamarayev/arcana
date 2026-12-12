@@ -521,6 +521,43 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
           expect(SOURCES_BY_ID[regSrc.id].url).toBeUndefined();
         }
       }
+
+      const addedRegistryIds = [
+        'src-golden-dawn-regardie',
+        'src-marseille-converse',
+        'src-french-occult-levi-papus',
+        'src-jung-archetypes',
+        'src-arcana-library-v1',
+        'src-arcana-expansion-v1',
+        'src-arcana-editorial-v4',
+      ];
+      for (const id of addedRegistryIds) {
+        const regEntry = rawSourcesRegistry.sources.find((s) => s.id === id) as Record<
+          string,
+          unknown
+        >;
+        const runtimeSrc = SOURCES_BY_ID[id];
+        expect(regEntry).toBeDefined();
+        expect(regEntry.author).toBe(runtimeSrc.author);
+        expect(regEntry.title).toBe(runtimeSrc.title);
+        expect(regEntry.date).toBe(String(runtimeSrc.year));
+        expect(regEntry.publisher).toBe(runtimeSrc.publisher);
+        expect(regEntry.sourceType).toBe(runtimeSrc.sourceType);
+        expect(regEntry.license).toBe(runtimeSrc.license);
+        expect(regEntry.url).toBeUndefined();
+        expect(regEntry.supports).toBeUndefined();
+        expect(regEntry.usage).toBeUndefined();
+
+        const groundedTraditions = Array.from(
+          new Set([
+            ...KNOWLEDGE_PACKAGE_V4.claims
+              .filter((c) => c.sourceRefs.includes(id))
+              .map((c) => c.traditionId),
+            ...TRADITIONS.filter((t) => t.sourceRefs.includes(id)).map((t) => t.id),
+          ])
+        ).sort();
+        expect([...((regEntry.traditions as string[]) ?? [])].sort()).toEqual(groundedTraditions);
+      }
     });
 
     it('reaches exact v4.1 tradition coverage, Book T court correspondences, and honest Etteilla/Marseille/Jungian limits', () => {
@@ -754,16 +791,25 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('unknown_symbol_tradition'))).toBe(true);
     });
 
-    it('rejects source registry parity mismatch or URL drift', () => {
+    it('rejects source registry parity mismatch or bidirectional URL drift', () => {
       const ds = cloneDataset();
       const rep = validateKnowledgePackageIntegrity(ds, {
         registrySources: rawSourcesRegistry.sources
           .filter((s) => s.id !== 'src-arcana-editorial-v4')
-          .map((s) => (s.id === 'src-waite-1910' ? { ...s, url: 'https://example.org/drift' } : s)),
+          .map((s) => {
+            if (s.id === 'src-waite-1910') return { ...s, url: 'https://example.org/drift' };
+            if (s.id === 'src-dummett-1981') return { ...s, url: undefined };
+            if (s.id === 'src-golden-dawn-regardie') return { ...s, url: 'https://example.org/invented' };
+            return s;
+          }),
       });
       expect(rep.valid).toBe(false);
       expect(rep.errors.some((e) => e.includes('src-arcana-editorial-v4'))).toBe(true);
-      expect(rep.errors.some((e) => e.includes('URL mismatch'))).toBe(true);
+      expect(rep.errors.some((e) => e.includes('src-waite-1910') && e.includes('URL mismatch'))).toBe(true);
+      expect(rep.errors.some((e) => e.includes('src-dummett-1981') && e.includes('URL mismatch'))).toBe(true);
+      expect(
+        rep.errors.some((e) => e.includes('src-golden-dawn-regardie') && e.includes('URL mismatch'))
+      ).toBe(true);
     });
   });
 });
