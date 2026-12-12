@@ -254,6 +254,82 @@ describe('tradition & context isolation in card combinations', () => {
       );
     }
   });
+
+  it('audits all 60 v4.2 curated combinations for card validity, duplicate pairs, AST reachability, and zero cross-tradition leakage', async () => {
+    const { V42_COMBINATION_RECORDS, CARDS_V4_BY_ID, TRADITIONS } = await import(
+      '../data/knowledge'
+    );
+    const { isSynthesisSupportedForTradition } = await import('./synthesis');
+
+    expect(V42_COMBINATION_RECORDS).toHaveLength(60);
+    const curatedRules = SYNTHESIS_RULES_V4.filter((r) => r.kind === 'curated_combination');
+    expect(curatedRules).toHaveLength(76); // 16 legacy + 60 v4.2
+
+    const allTraditionIds = TRADITIONS.map((t) => t.id);
+    const seenPairByTradition = new Set<string>();
+    const lexicalGuards: Array<{ re: RegExp; allowed: (typeof allTraditionIds)[number] }> = [
+      { re: /\b(Thoth|Crowley|Adjustment|Lust|Aeon|Universe|Disks)\b|Таро Тота|Кроул[иі]/i, allowed: 'thoth' },
+      { re: /\bEtteilla\b|[ЭЕ]ттейл/i, allowed: 'etteilla' },
+      { re: /\bMarseille\b|Марсел/i, allowed: 'marseille' },
+      { re: /\b(Golden Dawn|Regardie|Book T)\b|Золота[я] Зар|Золота Зор|Регард[иі]/i, allowed: 'golden_dawn' },
+      { re: /\b(French Occult|Papus)\b|Французск|Французьк|Леви|Леві|Папюс/i, allowed: 'french_occult' },
+      { re: /\b(Jung|individuation)\b|Юнг|индивидуаци|індивідуаці/i, allowed: 'jungian_lens' },
+      { re: /\b(Waite|RWS|Rider)\b|Уэйт|Вейт/i, allowed: 'rws' },
+    ];
+
+    for (const rec of V42_COMBINATION_RECORDS) {
+      expect(rec.cardA).not.toBe(rec.cardB);
+      expect(CARDS_V4_BY_ID[rec.cardA]).toBeDefined();
+      expect(CARDS_V4_BY_ID[rec.cardB]).toBeDefined();
+      expect(rec.contexts.length).toBeGreaterThan(0);
+      expect(rec.traditionIds.length).toBeGreaterThan(0);
+      expect(rec.provenance.sourceRefs.length).toBeGreaterThan(0);
+
+      for (const tid of rec.traditionIds) {
+        const dedupeKey = `${tid}::${[rec.cardA, rec.cardB].sort().join('+')}`;
+        expect(seenPairByTradition.has(dedupeKey)).toBe(false);
+        seenPairByTradition.add(dedupeKey);
+      }
+
+      if (rec.traditionIds.includes('rws')) {
+        expect(rec.provenance.sourceRefs).not.toContain('src-crowley-thoth-1944');
+        expect(rec.provenance.sourceRefs).not.toContain('src-etteilla-1783');
+        expect(rec.provenance.sourceRefs).not.toContain('src-levi-1854');
+        expect(rec.provenance.sourceRefs).not.toContain('src-papus-1892');
+        expect(rec.provenance.sourceRefs).not.toContain('src-jung-1959');
+        expect(rec.provenance.sourceRefs).not.toContain('src-jung-archetypes');
+      }
+
+      const fullText = [rec.interpretation.ru, rec.interpretation.uk, rec.interpretation.en].join(' ');
+      for (const guard of lexicalGuards) {
+        if (guard.re.test(fullText)) {
+          expect(rec.traditionIds).toContain(guard.allowed);
+        }
+      }
+
+      const primaryCtx = rec.contexts[0];
+      for (const tid of allTraditionIds) {
+        const matchedIds = evalCuratedComboIds([rec.cardA, rec.cardB], tid, primaryCtx).map((r) => r.id);
+        if (rec.traditionIds.includes(tid)) {
+          expect(matchedIds).toContain(rec.id);
+        } else {
+          expect(matchedIds).not.toContain(rec.id);
+        }
+      }
+    }
+
+    // Current scope gate remains explicit (pending owner decision for additional traditions)
+    expect(isSynthesisSupportedForTradition('arcana_editorial')).toBe(true);
+    expect(isSynthesisSupportedForTradition('rws')).toBe(true);
+    for (const addTid of [
+      'thoth',
+      'etteilla',
+      'golden_dawn',
+      'marseille',
+      'french_occult',
+      'jungian_lens',
+    ] as const) {
+      expect(isSynthesisSupportedForTradition(addTid)).toBe(false);
+    }
+  });
 });
-
-
