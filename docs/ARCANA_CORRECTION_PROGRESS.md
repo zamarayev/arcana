@@ -4,8 +4,8 @@
 - **Reference Baseline Commit (Owner-Stated):** `5386902a9e70088fab196d6b7c580cfd89290a28` (`zamarayev/arcana`, branch `main`)
 - **Actual Workspace HEAD Check:** `HEAD: NOT_VERIFIABLE` (`.git` directory is absent in the Google AI Studio container `/app/applet`; `git rev-parse HEAD` cannot verify a local commit object).
 - **Start Date:** `2026-12-11` (Updated to `v2` protocol: `2026-12-12`)
-- **Current Phase:** `PHASE 0 — Инвентаризация и baseline` (`COMPLETED_LOCAL`)
-- **Current Batch:** `Batch 0.1` (`COMPLETED_LOCAL`; stopped cleanly awaiting user `"Продолжить"` for `PHASE 1`)
+- **Current Phase:** `PHASE 1 — Надёжность локального хранилища (storage.ts + fake-indexeddb)` (`COMPLETED_LOCAL`)
+- **Current Batch:** `Batch 1.2` (`COMPLETED_LOCAL`; awaiting `"Продолжить"` for `PHASE 2`)
 - **Allowed Statuses:** `NOT_STARTED` | `IN_PROGRESS` | `COMPLETED_LOCAL` | `NEEDS_REVIEW` | `NEEDS_OWNER_DECISION` | `BLOCKED` | `PUBLISHED`
 
 > **Note on Prior Local Edits (`v1` -> `v2` Transition):** Before `MASTER CORRECTION TASK v2` was issued, prior local edits had already been applied to `card_combinations_bbc30f8f.json`, `synthesisRules.ts`, `v42Loaders.ts`, `astSynthesis.ts`, `ReadingSynthesisPanel.tsx`, `sources_registry_a386a6da.json`, `integrityValidator.ts`, `storage.ts`, `App.tsx`, `translations.ts`, and test files. Under `v2` protocol, every defect hypothesis has been re-verified against the **actual current workspace files**, preserving valid prior local fixes while scheduling every remaining `v2` requirement across `PHASE 1–9`.
@@ -17,7 +17,7 @@
 | Phase | Name | Priority | Status | Notes |
 |---|---|---|---|---|
 | PHASE 0 | Инвентаризация, CI, Lockfile и Baseline | CRITICAL | `COMPLETED_LOCAL` | `.github/workflows/ci.yml` + `package-lock.json` created; baseline `RUN` verified. |
-| PHASE 1 | Надёжность локального хранилища (`storage.ts` + `fake-indexeddb`) | CRITICAL | `NOT_STARTED` | `(a)–(c)` already fixed locally; `(d)–(g)` + `fake-indexeddb` scheduled in `Batch 1.1–1.2`. |
+| PHASE 1 | Надёжность локального хранилища (`storage.ts` + `fake-indexeddb`) | CRITICAL | `COMPLETED_LOCAL` | `Batch 1.1–1.2` (`COMPLETED_LOCAL`): `(a)–(g)` resolved, IDB write fallback recovery, conflict-safe batch `importLocalData`, `fake-indexeddb` integration suite (`12` storage tests). |
 | PHASE 2 | Единый реестр источников и строгая валидация | HIGH | `NOT_STARTED` | `20/20` ID parity fixed earlier; strict `v2` metadata-no-invention check pending. |
 | PHASE 3 | Изоляция традиций в `card_combinations` и синтезе | HIGH | `NOT_STARTED` | 60 records & engine/UI isolated earlier; formal `NEEDS_OWNER_DECISION` + 60-combo tests pending. |
 | PHASE 4 | Исправление календарной границы Соляра (Local vs UTC + TZ CI) | HIGH | `NOT_STARTED` | Confirmed UTC bug in `solar.ts`; TZ CI matrix scheduled in Phase 4. |
@@ -66,11 +66,11 @@
 | **P1-(a)** | `onabort` unhandled in `storage.ts` IDB writes | `NOT_REPRODUCED` | Already fixed locally prior to `v2` (`tx.onabort` rejects with `StorageError` in `saveSettings`, `upsertReading`, `wipeAllLocalData`). |
 | **P1-(b)** | `tx.onerror` calls `resolve()` on writes | `NOT_REPRODUCED` | Already fixed locally prior to `v2` (`tx.onerror` rejects with `StorageError`). |
 | **P1-(c)** | `loadReadings`/`loadSettings` fail without fallback recovery or `try/catch` around `db.transaction` | `NOT_REPRODUCED` | Already fixed locally prior to `v2`; `try/catch` calls `resolveFallback`. |
-| **P1-(d)** | Opens a fresh IDB connection per call and never closes (`db.close()`) | `CONFIRMED` | `openDatabase()` (`storage.ts:303`) calls `window.indexedDB.open` per operation and never closes handles after transaction completion or reuses a singleton handle. |
-| **P1-(e)** | Uncaught exception inside `req.onsuccess` leaves Promise unresolved | `PARTIAL` | `createdAt ?? ''` guarded, but `req.onsuccess` bodies in `loadSettings` (`397`), `loadReadings` (`465`), and `loadSyncQueueCount` (`578`) are not wrapped in `try/catch`. |
-| **P1-(f)** | `importLocalData`: validates only `app`/`Array.isArray`, doesn't check `createdAt`, overwrites newer readings, returns imprecise count | `PARTIAL` | `id`/`cards` validated & `importedCount` tracked earlier, **but** `createdAt` string is NOT validated, older exports overwrite newer local records without `revision`/`updatedAt` check, and skipped/failed counts are omitted. |
-| **P1-(g)** | Fallback `localStorage` data written while IDB failed is never synced back into IDB when IDB recovers | `CONFIRMED` | No fallback-to-IDB reconciliation/merge or post-sync cleanup exists in `storage.ts`. |
-| **P1-UI** | Honest `syncEnabled` status across RU/UK/EN | `NOT_REPRODUCED` | `ProfileView.tsx` & `translations.ts` state local-only queue; still re-verify RU/UK/EN copy & `fake-indexeddb` integration in Phase 1. |
+| **P1-(d)** | Opens a fresh IDB connection per call and never closes (`db.close()`) | `COMPLETED_LOCAL` (`Batch 1.1`) | Managed singleton connection (`openDatabase` reuses active handle for current `indexedDB` factory, deduplicates concurrent opens, closes on `onversionchange` / `wipeAllLocalData` / `closeDatabaseConnection()`); `importLocalData` uses single batch transaction `upsertReadingsBatch`. |
+| **P1-(e)** | Uncaught exception inside `req.onsuccess` leaves Promise unresolved | `COMPLETED_LOCAL` (`Batch 1.1`) | Wrapped `req.onsuccess` bodies (`loadSettings`, `loadReadings`, `loadSyncQueueCount`, `readIdbSnapshot`) in `try/catch` settling via `resolveFallback(err)` before setting `settled = true`. |
+| **P1-(f)** | `importLocalData`: validates only `app`/`Array.isArray`, doesn't check `createdAt`, overwrites newer readings, returns imprecise count | `COMPLETED_LOCAL` (`Batch 1.2`) | Added `isValidImportReading` (`id`, non-empty `cards` with `cardId`, `createdAt` timestamp check), conflict-safe merge against existing readings & tombstones (`pickNewerReading`), and structured `{ readingsCount, importedCount, skippedCount, failedCount, settings }` surfaced in `ProfileView.tsx` (`RU/UK/EN`). |
+| **P1-(g)** | Fallback `localStorage` data written while IDB failed is never synced back into IDB when IDB recovers | `COMPLETED_LOCAL` (`Batch 1.1`) | Added `reconcileFallbackToIdb` (merges readings by `id`, higher `revision`, newer `updatedAt`, preserving tombstones; merges `syncQueue` & `settings`; clears `localStorage` fallback only inside `tx.oncomplete`); failed IDB writes fall back to `localStorage` and throw `StorageError` only if fallback also fails. |
+| **P1-UI** | Honest `syncEnabled` status across RU/UK/EN + `fake-indexeddb` tests | `COMPLETED_LOCAL` (`Batch 1.2`) | Verified `syncExplanation`/`syncQueueHint` across RU/UK/EN; installed `fake-indexeddb` (`devDependencies`) and added real `IDBFactory` integration tests. |
 | **P2-1** | `sources_registry_a386a6da.json` (`13`) vs `SOURCES` (`20`) parity + metadata fabrication guard | `PARTIAL` | Parity expanded to `20/20` locally earlier; under `v2` rule #2, verify the 7 added JSON entries did not introduce fields absent in `SOURCES` (`supports`/`usage`) without justification; clean up in Phase 2. |
 | **P2-2** | `integrityValidator.ts` gaps (`curated_combination`, AST refs, `applicableTraditions`, `contextProvenance`) | `NOT_REPRODUCED` | Already enforced locally prior to `v2`; re-verify cleanly in Phase 2. |
 | **P3-1** | Cross-tradition leakage in 60 `card_combinations` + engine + `ReadingSynthesisPanel` | `PARTIAL` | 60 records, `synthesisRules.ts`, `v42Loaders.ts`, `astSynthesis.ts`, and `ReadingSynthesisPanel.tsx` isolated locally earlier; Phase 3 still needs full 60-record coverage/duplicate test assertions and formal `NEEDS_OWNER_DECISION` note for `thoth`/`etteilla` synthesis support (`synthesis.ts:28`). |
@@ -91,23 +91,25 @@
 
 ---
 
-## 5. Modified Files in `v2` Phase 0
+## 5. Modified Files in `v2` (`PHASE 0–1`)
 
-- `.github/workflows/ci.yml` — Created CI workflow (`npm ci`, `npm run lint`, `npm test`, `npm run build`).
-- `package-lock.json` — Generated lockfile matching `package.json` (`39,032` bytes).
-- `docs/ARCANA_CORRECTION_PROGRESS.md` — Reset to `v2` Master Correction Task structure with `HEAD: NOT_VERIFIABLE`, `RUN`/`NOT_RUN` metrics, factual confirmation matrix (`CONFIRMED` / `PARTIAL` / `NOT_REPRODUCED`), and Phase 1 batch plan.
+- `.github/workflows/ci.yml` (**Batch 0.1**) — Created CI workflow (`npm ci`, `npm run lint`, `npm test`, `npm run build`).
+- `package.json` (**Batch 1.2**) — Added `fake-indexeddb` in `devDependencies`.
+- `package-lock.json` (**Batch 0.1 / Batch 1.2**) — Generated & updated lockfile matching `package.json`.
+- `src/infrastructure/storage.ts` (**Batch 1.1–1.2**) — Managed singleton IDB connection (`openDatabase`, `closeDatabaseConnection`), `try/catch` in `req.onsuccess`, `localStorage` fallback on failed IDB writes, fallback-to-IDB reconciliation (`reconcileFallbackToIdb`), strict `isValidImportReading` (`createdAt` + `cards`), conflict-safe `importLocalData`, and `{ importedCount, skippedCount, failedCount }`.
+- `src/views/ProfileView.tsx` & `src/i18n/translations.ts` (**Batch 1.2**) — Displayed imported/skipped/invalid record counts after JSON import in RU/UK/EN.
+- `src/infrastructure/storage.test.ts` (**Batch 1.1–1.2**) — Expanded to `12` tests including real `fake-indexeddb` CRUD, fallback reconciliation, `importLocalData` validation & conflict protection, and settings normalization.
+- `docs/ARCANA_CORRECTION_PROGRESS.md` — Updated through `PHASE 1` (`COMPLETED_LOCAL`).
+
+### Batch 1.2 Verification Outputs (`2026-12-12`)
+- `npm run lint` (`tsc --noEmit`): `RUN`, exit code `0` (`0` errors).
+- `npm test` (`vitest run`): `RUN`, exit code `0` — **9/9 test files passed, 120/120 tests passed** (`storage.test.ts`: `12` tests) in `6.95s`.
+- `npm run build` (`vite build`): `RUN`, exit code `0` (`1729` modules, `5.16s`; main JS `8,047.17 kB` / `1,726.49 kB` gzip).
 
 ---
 
-## 6. Exact Next Task & Proposed Batch Order for `PHASE 1`
+## 6. Exact Next Task (`PHASE 2 — Единый реестр источников и строгая валидация`)
 
-**Next Action (awaiting user `"Продолжить"`):** Begin **`PHASE 1 — Надёжность локального хранилища`** in 2 bounded batches:
-
-1. **Batch 1.1 (`src/infrastructure/storage.ts` — Connection Lifecycle, Read Safety & Fallback-to-IDB Sync):**
-   - Fix **(d)**: Reuse a managed singleton IDB connection (and close safely on `onversionchange`/failure/wipe instead of leaking open handles per call).
-   - Fix **(e)**: Wrap `req.onsuccess` bodies (`loadSettings`, `loadReadings`, `loadSyncQueueCount`) in `try/catch` so runtime exceptions resolve via fallback cleanly and never hang Promises.
-   - Fix **(g)**: Reconcile `localStorage` fallback records/settings/queue back into IndexedDB on recovery (merge by `id`, higher `revision`, then newer `updatedAt`, preserving `deletedAt` tombstones, clearing fallback only after IDB `oncomplete`).
-   - Verify honest `syncEnabled` copy across RU/UK/EN.
-2. **Batch 1.2 (`src/infrastructure/storage.ts`, `src/views/ProfileView.tsx`, `src/i18n/translations.ts`, `package.json`, `src/infrastructure/storage.test.ts` — Conflict-Safe Import & `fake-indexeddb` Tests):**
-   - Fix **(f)**: Strict validation in `importLocalData` (`id`, `cards`, `createdAt`), conflict-safe merge (never overwrite newer local record with older import), and structured return counts (`importedCount`, `skippedCount`, `failedCount` + updated `ProfileView` feedback in RU/UK/EN).
-   - Install `fake-indexeddb` (devDependency) and expand `src/infrastructure/storage.test.ts` to cover real IDB write/read/abort/error/quota, fallback->IDB merge reconciliation, `importLocalData` conflict/validation cases, and `settings` normalization.
+**Next Action (awaiting user `"Продолжить"`):** Execute **Batch 2.1 (`PHASE 2`)**:
+- Audit the `7` added entries in `public/assets/aistudio/sources_registry_a386a6da.json` against `src/data/knowledge/sourcesAndClaims.ts` (`SOURCES`) to verify exact field/metadata fidelity under `v2` Rule #4 & Phase 2 rule #2 (remove/correct any metadata not justified by `SOURCES`/runtime claims, never invent URLs/fields).
+- Re-verify `src/validation/integrityValidator.ts` (`sourceRefs`, `claimRefs`, `contextProvenance`, `Deck`, `SymbolElement`, `CourtRankProfile`, `SynthesisRule`) and tests in `src/validation/knowledgePackage.test.ts`.

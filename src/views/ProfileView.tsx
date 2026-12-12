@@ -89,14 +89,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     if (!file) return;
     try {
       const text = await file.text();
-      await importLocalData(text);
+      const result = await importLocalData(text);
       await onRefreshData();
-      setImportMessage(t.profile.importSuccess);
+      setImportMessage(
+        `${t.profile.importSuccess}: ${t.profile.importImportedLabel}: ${result.importedCount}, ${t.profile.importSkippedLabel}: ${result.skippedCount}, ${t.profile.importFailedLabel}: ${result.failedCount}`
+      );
     } catch {
       setImportMessage(t.profile.importError);
     } finally {
       e.target.value = '';
-      setTimeout(() => setImportMessage(null), 3500);
+      setTimeout(() => setImportMessage(null), 5000);
     }
   };
 

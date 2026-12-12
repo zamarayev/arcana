@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { IDBFactory } from 'fake-indexeddb';
 import type { ReadingRecord } from '../domain/types';
 import {
   DEFAULT_SETTINGS,
   StorageError,
+  closeDatabaseConnection,
   exportAllLocalData,
   importLocalData,
   loadReadings,
   loadSettings,
   loadSyncQueueCount,
+  normalizeInterpretationSettings,
   saveSettings,
   softDeleteReading,
+  toggleAdditionalTraditionSetting,
   upsertReading,
   wipeAllLocalData,
 } from './storage';
@@ -38,7 +42,11 @@ function createMemoryStorage(options?: { throwOnSet?: Error; throwOnRemove?: Err
   };
 }
 
-function makeReading(id: string, createdAt = '2026-06-01T10:00:00.000Z'): ReadingRecord {
+function makeReading(
+  id: string,
+  createdAt = '2026-06-01T10:00:00.000Z',
+  overrides?: Partial<ReadingRecord>
+): ReadingRecord {
   return {
     id,
     kind: 'daily',
@@ -66,11 +74,19 @@ function makeReading(id: string, createdAt = '2026-06-01T10:00:00.000Z'): Readin
     updatedAt: createdAt,
     revision: 1,
     syncStatus: 'local-only',
+    ...overrides,
   };
 }
 
 interface MockTxBehavior {
-  mode: 'complete' | 'error' | 'abort' | 'req_error' | 'throw_on_tx';
+  mode:
+    | 'complete'
+    | 'error'
+    | 'abort'
+    | 'req_error'
+    | 'throw_on_tx'
+    | 'readonly_ok_write_fail'
+    | 'malformed_result_throw';
   error?: unknown;
 }
 
@@ -80,17 +96,17 @@ function createMockIndexedDB(options?: {
   initialReadings?: ReadingRecord[];
 }) {
   const stores: Record<string, Map<string, unknown>> = {
-    readings: new Map(
-      (options?.initialReadings ?? []).map((r) => [r.id, r])
-    ),
+    readings: new Map((options?.initialReadings ?? []).map((r) => [r.id, r])),
     settings: new Map(),
     sync_queue: new Map(),
   };
 
   const openBehavior = options?.openBehavior ?? 'success';
   const txBehavior: MockTxBehavior = options?.txBehavior ?? { mode: 'complete' };
+  let openCalls = 0;
+  let transactionCalls = 0;
 
-  const makeRequest = <T,>(resultValue?: T) => {
+  const makeRequest = <T,>(resultValue?: T, forceThrowingGetter = false) => {
     const req: {
       result: T | undefined;
       error: unknown;
@@ -102,9 +118,17 @@ function createMockIndexedDB(options?: {
       onsuccess: null,
       onerror: null,
     };
+    if (forceThrowingGetter) {
+      Object.defineProperty(req, 'result', {
+        get() {
+          throw new Error('Unexpected corrupted IDB cursor/result');
+        },
+      });
+    }
     return req;
   };
 
+  const closeSpy = vi.fn();
   const db = {
     objectStoreNames: {
       contains: (name: string) => name in stores,
@@ -114,8 +138,10 @@ function createMockIndexedDB(options?: {
       return {};
     },
     onversionchange: null as (() => void) | null,
-    close: vi.fn(),
-    transaction: (storeNames: string | string[]) => {
+    onclose: null as (() => void) | null,
+    close: closeSpy,
+    transaction: (storeNames: string | string[], mode: IDBTransactionMode = 'readonly') => {
+      transactionCalls += 1;
       if (txBehavior.mode === 'throw_on_tx') {
         throw txBehavior.error ?? new Error('InvalidStateError: database closing');
       }
@@ -123,6 +149,14 @@ function createMockIndexedDB(options?: {
       for (const n of names) {
         if (!stores[n]) stores[n] = new Map();
       }
+
+      const effectiveMode =
+        txBehavior.mode === 'readonly_ok_write_fail'
+          ? mode === 'readonly'
+            ? 'complete'
+            : 'error'
+          : txBehavior.mode;
+
       const tx: {
         error: unknown;
         oncomplete: ((ev?: unknown) => void) | null;
@@ -143,13 +177,16 @@ function createMockIndexedDB(options?: {
           const store = stores[name];
           return {
             get: (key: string) => {
-              const req = makeRequest(store.get(key));
+              const req = makeRequest(
+                store.get(key),
+                effectiveMode === 'malformed_result_throw'
+              );
               queueMicrotask(() => {
-                if (txBehavior.mode === 'req_error') {
+                if (effectiveMode === 'req_error') {
                   req.onerror?.();
-                } else if (txBehavior.mode === 'error') {
+                } else if (effectiveMode === 'error') {
                   tx.onerror?.();
-                } else if (txBehavior.mode === 'abort') {
+                } else if (effectiveMode === 'abort') {
                   tx.onabort?.();
                 } else {
                   req.onsuccess?.();
@@ -158,13 +195,16 @@ function createMockIndexedDB(options?: {
               return req;
             },
             getAll: () => {
-              const req = makeRequest(Array.from(store.values()));
+              const req = makeRequest(
+                Array.from(store.values()),
+                effectiveMode === 'malformed_result_throw'
+              );
               queueMicrotask(() => {
-                if (txBehavior.mode === 'req_error') {
+                if (effectiveMode === 'req_error') {
                   req.onerror?.();
-                } else if (txBehavior.mode === 'error') {
+                } else if (effectiveMode === 'error') {
                   tx.onerror?.();
-                } else if (txBehavior.mode === 'abort') {
+                } else if (effectiveMode === 'abort') {
                   tx.onabort?.();
                 } else {
                   req.onsuccess?.();
@@ -174,7 +214,7 @@ function createMockIndexedDB(options?: {
             },
             put: (value: Record<string, unknown>) => {
               const req = makeRequest(undefined);
-              if (txBehavior.mode === 'complete') {
+              if (effectiveMode === 'complete') {
                 const key = String(value.id ?? value.key ?? '');
                 store.set(key, value);
               }
@@ -182,7 +222,7 @@ function createMockIndexedDB(options?: {
             },
             clear: () => {
               const req = makeRequest(undefined);
-              if (txBehavior.mode === 'complete') {
+              if (effectiveMode === 'complete') {
                 store.clear();
               }
               return req;
@@ -192,11 +232,11 @@ function createMockIndexedDB(options?: {
       };
 
       queueMicrotask(() => {
-        if (txBehavior.mode === 'complete') {
+        if (effectiveMode === 'complete' || effectiveMode === 'malformed_result_throw') {
           tx.oncomplete?.();
-        } else if (txBehavior.mode === 'error' || txBehavior.mode === 'req_error') {
+        } else if (effectiveMode === 'error' || effectiveMode === 'req_error') {
           tx.onerror?.();
-        } else if (txBehavior.mode === 'abort') {
+        } else if (effectiveMode === 'abort') {
           tx.onabort?.();
         }
       });
@@ -207,8 +247,13 @@ function createMockIndexedDB(options?: {
 
   return {
     stores,
+    db,
+    closeSpy,
+    getOpenCalls: () => openCalls,
+    getTransactionCalls: () => transactionCalls,
     indexedDB: {
       open: () => {
+        openCalls += 1;
         const req: {
           result: typeof db;
           error: unknown;
@@ -242,6 +287,7 @@ function createMockIndexedDB(options?: {
 
 describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
   beforeEach(() => {
+    closeDatabaseConnection();
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal('window', {
       localStorage: createMemoryStorage(),
@@ -249,6 +295,7 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
   });
 
   afterEach(() => {
+    closeDatabaseConnection();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -290,45 +337,231 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
     expect(queueCount).toBe(1);
   });
 
-  it('rejects saveSettings, upsertReading, and wipeAllLocalData on IndexedDB tx.onerror and tx.onabort', async () => {
+  it('persists writes to localStorage fallback when IndexedDB fails (quota/error/abort), and throws StorageError only if fallback also fails', async () => {
     const quotaErr = Object.assign(new Error('IDB quota hit'), {
       name: 'QuotaExceededError',
     });
 
-    // 1. tx.onerror with QuotaExceededError -> rejects with quota_exceeded
+    // 1. IDB tx fails with QuotaExceededError, localStorage works -> saves to fallback cleanly
     const quotaMock = createMockIndexedDB({
-      txBehavior: { mode: 'error', error: quotaErr },
+      txBehavior: { mode: 'readonly_ok_write_fail', error: quotaErr },
     });
+    const ls = createMemoryStorage();
     vi.stubGlobal('window', {
-      localStorage: createMemoryStorage(),
+      localStorage: ls,
       indexedDB: quotaMock.indexedDB,
     });
 
-    await expect(saveSettings(DEFAULT_SETTINGS)).rejects.toMatchObject({
-      code: 'quota_exceeded',
-    });
-    await expect(upsertReading(makeReading('r-fail-1'), false)).rejects.toMatchObject({
-      code: 'quota_exceeded',
-    });
+    await expect(saveSettings({ ...DEFAULT_SETTINGS, locale: 'uk' })).resolves.toBeUndefined();
+    await expect(upsertReading(makeReading('r-fb-save'), true)).resolves.toBeUndefined();
 
-    // 2. tx.onabort -> rejects with idb_transaction_aborted (never hangs or resolves void)
-    const abortMock = createMockIndexedDB({
+    expect(ls.getItem(FALLBACK_KEY)).not.toBeNull();
+    expect((await loadSettings()).locale).toBe('uk');
+    expect((await loadReadings()).map((r) => r.id)).toEqual(['r-fb-save']);
+    expect(await loadSyncQueueCount()).toBe(1);
+
+    // 2. IDB tx aborts AND localStorage also fails -> rejects with StorageError
+    const abortBothMock = createMockIndexedDB({
       txBehavior: { mode: 'abort', error: new Error('Aborted') },
     });
     vi.stubGlobal('window', {
-      localStorage: createMemoryStorage(),
-      indexedDB: abortMock.indexedDB,
+      localStorage: createMemoryStorage({ throwOnSet: quotaErr }),
+      indexedDB: abortBothMock.indexedDB,
     });
 
     await expect(saveSettings(DEFAULT_SETTINGS)).rejects.toMatchObject({
-      code: 'idb_transaction_aborted',
+      name: 'StorageError',
+      code: 'quota_exceeded',
     });
-    await expect(upsertReading(makeReading('r-abort'), true)).rejects.toMatchObject({
-      code: 'idb_transaction_aborted',
+    await expect(upsertReading(makeReading('r-abort-both'), true)).rejects.toMatchObject({
+      name: 'StorageError',
+      code: 'quota_exceeded',
+    });
+
+    // 3. wipeAllLocalData still rejects if IDB clear aborts (does not fail silently)
+    vi.stubGlobal('window', {
+      localStorage: createMemoryStorage(),
+      indexedDB: abortBothMock.indexedDB,
     });
     await expect(wipeAllLocalData()).rejects.toMatchObject({
       code: 'idb_transaction_aborted',
     });
+  });
+
+  it('recovers from exceptions thrown inside req.onsuccess without hanging Promises (defect e)', async () => {
+    const ls = createMemoryStorage();
+    ls.setItem(
+      FALLBACK_KEY,
+      JSON.stringify({
+        readings: [makeReading('safe-fallback', '2026-08-01T09:00:00.000Z')],
+        settings: { ...DEFAULT_SETTINGS, locale: 'uk' },
+        syncQueue: [
+          {
+            id: 'op-e1',
+            entityType: 'reading',
+            entityId: 'safe-fallback',
+            operation: 'upsert',
+            revision: 1,
+            status: 'pending',
+            attempts: 0,
+            createdAt: '2026-08-01T09:00:00.000Z',
+          },
+        ],
+      })
+    );
+
+    const throwInSuccessMock = createMockIndexedDB({
+      txBehavior: { mode: 'malformed_result_throw' },
+    });
+    vi.stubGlobal('window', {
+      localStorage: ls,
+      indexedDB: throwInSuccessMock.indexedDB,
+    });
+
+    await expect(loadSettings()).resolves.toMatchObject({ locale: 'uk' });
+    await expect(loadReadings()).resolves.toHaveLength(1);
+    await expect(loadSyncQueueCount()).resolves.toBe(1);
+  });
+
+  it('reuses a single IndexedDB connection across operations & importLocalData, and closes cleanly on versionchange (defect d)', async () => {
+    const mock = createMockIndexedDB({ openBehavior: 'success', txBehavior: { mode: 'complete' } });
+    vi.stubGlobal('window', {
+      localStorage: createMemoryStorage(),
+      indexedDB: mock.indexedDB,
+    });
+
+    await Promise.all([loadSettings(), loadReadings()]);
+    await upsertReading(makeReading('single-conn-1'), false);
+
+    const payload = JSON.stringify({
+      app: 'ARCANA',
+      schemaVersion: 2,
+      readings: [
+        makeReading('batch-1', '2026-06-01T10:00:00.000Z'),
+        makeReading('batch-2', '2026-06-02T10:00:00.000Z'),
+        makeReading('batch-3', '2026-06-03T10:00:00.000Z'),
+      ],
+    });
+    const txBeforeImport = mock.getTransactionCalls();
+    const res = await importLocalData(payload);
+
+    expect(res.readingsCount).toBe(3);
+    expect(mock.getOpenCalls()).toBe(1);
+    // Constant O(1) transactions for the whole batch (1 conflict-check read + 1 batch write)
+    expect(mock.getTransactionCalls() - txBeforeImport).toBe(2);
+
+    // Trigger versionchange -> closes connection cleanly, next read opens fresh handle
+    mock.db.onversionchange?.();
+    expect(mock.closeSpy).toHaveBeenCalledTimes(1);
+
+    const loaded = await loadReadings();
+    expect(loaded).toHaveLength(4);
+    expect(mock.getOpenCalls()).toBe(2);
+  });
+
+  it('reconciles localStorage fallback data into IndexedDB upon recovery and clears fallback only after tx.oncomplete (defect g)', async () => {
+    const ls = createMemoryStorage();
+    ls.setItem(
+      FALLBACK_KEY,
+      JSON.stringify({
+        readings: [
+          makeReading('reconcile-new', '2026-09-01T10:00:00.000Z', { revision: 1, note: 'from fallback' }),
+          makeReading('reconcile-conflict', '2026-09-02T10:00:00.000Z', {
+            revision: 3,
+            updatedAt: '2026-09-02T12:00:00.000Z',
+            note: 'newer in fallback',
+          }),
+          makeReading('reconcile-stale', '2026-09-03T10:00:00.000Z', {
+            revision: 1,
+            note: 'older in fallback',
+          }),
+          makeReading('reconcile-deleted', '2026-09-04T10:00:00.000Z', {
+            revision: 2,
+            deletedAt: '2026-09-04T12:00:00.000Z',
+          }),
+        ],
+        settings: { ...DEFAULT_SETTINGS, locale: 'en', displayName: 'RecoveredUser' },
+        settingsUpdatedAt: '2026-09-05T10:00:00.000Z',
+        syncQueue: [
+          {
+            id: 'op-fb-1',
+            entityType: 'reading',
+            entityId: 'reconcile-new',
+            operation: 'upsert',
+            revision: 1,
+            status: 'pending',
+            attempts: 0,
+            createdAt: '2026-09-01T10:00:00.000Z',
+          },
+        ],
+      })
+    );
+
+    // 1. While IDB writes still fail, fallback must NOT be cleared and merged data remains readable
+    const writeFailMock = createMockIndexedDB({
+      txBehavior: { mode: 'readonly_ok_write_fail' },
+      initialReadings: [
+        makeReading('reconcile-stale', '2026-09-03T10:00:00.000Z', {
+          revision: 4,
+          note: 'newer in IDB',
+        }),
+      ],
+    });
+    vi.stubGlobal('window', {
+      localStorage: ls,
+      indexedDB: writeFailMock.indexedDB,
+    });
+
+    const whileWriteFails = await loadReadings();
+    expect(ls.getItem(FALLBACK_KEY)).not.toBeNull();
+    expect(whileWriteFails.map((r) => r.id)).toEqual([
+      'reconcile-stale',
+      'reconcile-conflict',
+      'reconcile-new',
+    ]);
+    expect(whileWriteFails.find((r) => r.id === 'reconcile-stale')?.note).toBe('newer in IDB');
+
+    // 2. Once IDB recovers, fallback reconciles into IDB and clears FALLBACK_KEY
+    const healthyMock = createMockIndexedDB({
+      txBehavior: { mode: 'complete' },
+      initialReadings: [
+        makeReading('reconcile-conflict', '2026-09-02T10:00:00.000Z', {
+          revision: 1,
+          note: 'older in IDB',
+        }),
+        makeReading('reconcile-stale', '2026-09-03T10:00:00.000Z', {
+          revision: 4,
+          note: 'newer in IDB',
+        }),
+        makeReading('reconcile-deleted', '2026-09-04T10:00:00.000Z', {
+          revision: 1,
+        }),
+      ],
+    });
+    vi.stubGlobal('window', {
+      localStorage: ls,
+      indexedDB: healthyMock.indexedDB,
+    });
+
+    const recoveredReadings = await loadReadings();
+    const recoveredSettings = await loadSettings();
+    const recoveredQueue = await loadSyncQueueCount();
+
+    expect(ls.getItem(FALLBACK_KEY)).toBeNull();
+    expect(recoveredReadings.map((r) => r.id)).toEqual([
+      'reconcile-stale',
+      'reconcile-conflict',
+      'reconcile-new',
+    ]);
+    expect(recoveredReadings.find((r) => r.id === 'reconcile-conflict')?.note).toBe(
+      'newer in fallback'
+    );
+    expect(recoveredReadings.find((r) => r.id === 'reconcile-stale')?.note).toBe('newer in IDB');
+    // Tombstone preserved in IDB instead of resurrecting deleted record
+    expect((healthyMock.stores.readings.get('reconcile-deleted') as ReadingRecord)?.deletedAt).toBeTruthy();
+    expect(recoveredSettings.locale).toBe('en');
+    expect(recoveredSettings.displayName).toBe('RecoveredUser');
+    expect(recoveredQueue).toBe(1);
   });
 
   it('recovers readings, settings, and syncQueue count from localStorage fallback when IndexedDB reads fail', async () => {
@@ -353,7 +586,6 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
       })
     );
 
-    // Simulate req.onerror / tx.onerror on reads
     const errMock = createMockIndexedDB({
       txBehavior: { mode: 'req_error', error: new Error('Read failed') },
     });
@@ -372,7 +604,6 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
     expect(readings[0].id).toBe('fallback-r1');
     expect(syncCount).toBe(1);
 
-    // Also simulate db.transaction() throwing synchronously (e.g., InvalidStateError)
     const throwMock = createMockIndexedDB({
       txBehavior: { mode: 'throw_on_tx', error: new Error('InvalidStateError') },
     });
@@ -398,7 +629,7 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
       settings: { locale: 'en' },
       readings: [
         makeReading('valid-1'),
-        { id: '', cards: [] }, // invalid reading entry
+        { id: '', cards: [] },
       ],
     });
 
@@ -432,5 +663,155 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
     await wipeAllLocalData();
     expect(await loadReadings()).toHaveLength(0);
     expect(await loadSyncQueueCount()).toBe(0);
+  });
+
+  it('executes full IndexedDB CRUD, soft-delete, fallback reconciliation, and wipe against real fake-indexeddb', async () => {
+    const ls = createMemoryStorage();
+    const realIdb = new IDBFactory();
+
+    // 1. Offline fallback write first while IndexedDB is unavailable
+    vi.stubGlobal('window', { localStorage: ls });
+    const offlineReading = makeReading('fake-idb-offline', '2026-10-01T10:00:00.000Z', {
+      note: 'written offline',
+    });
+    await saveSettings({ ...DEFAULT_SETTINGS, locale: 'uk', displayName: 'Olena' });
+    await upsertReading(offlineReading, true);
+    expect(ls.getItem(FALLBACK_KEY)).not.toBeNull();
+
+    // 2. Real fake-indexeddb mounts -> fallback reconciles cleanly into IDB & clears FALLBACK_KEY
+    vi.stubGlobal('window', {
+      localStorage: ls,
+      indexedDB: realIdb,
+    });
+
+    const readingsAfterRecovery = await loadReadings();
+    expect(readingsAfterRecovery.map((r) => r.id)).toEqual(['fake-idb-offline']);
+    expect((await loadSettings()).displayName).toBe('Olena');
+    expect(await loadSyncQueueCount()).toBe(1);
+    expect(ls.getItem(FALLBACK_KEY)).toBeNull();
+
+    // 3. Additional CRUD + soft delete + export + wipe on fake-indexeddb
+    const second = makeReading('fake-idb-2', '2026-10-02T10:00:00.000Z');
+    await upsertReading(second, true);
+    expect(await loadReadings()).toHaveLength(2);
+    expect(await loadSyncQueueCount()).toBe(2);
+
+    await softDeleteReading(offlineReading, true);
+    expect((await loadReadings()).map((r) => r.id)).toEqual(['fake-idb-2']);
+    expect(await loadSyncQueueCount()).toBe(3);
+
+    const exported = await exportAllLocalData();
+    expect(exported).toContain('fake-idb-2');
+    expect(exported).not.toContain('fake-idb-offline');
+
+    await wipeAllLocalData();
+    expect(await loadReadings()).toEqual([]);
+    expect(await loadSyncQueueCount()).toBe(0);
+  });
+
+  it('validates createdAt/cards, prevents overwriting newer local readings or tombstones, and counts imported/skipped/failed in importLocalData (defect f)', async () => {
+    const ls = createMemoryStorage();
+    const realIdb = new IDBFactory();
+    vi.stubGlobal('window', {
+      localStorage: ls,
+      indexedDB: realIdb,
+    });
+
+    // Existing local state:
+    // - r-newer at revision 3
+    // - r-deleted soft-deleted at revision 2
+    // - r-older at revision 1
+    await upsertReading(
+      makeReading('r-newer', '2026-11-01T10:00:00.000Z', {
+        revision: 3,
+        updatedAt: '2026-11-05T10:00:00.000Z',
+        note: 'keep local rev 3',
+      }),
+      false
+    );
+    const toDelete = makeReading('r-deleted', '2026-11-02T10:00:00.000Z', { revision: 1 });
+    await upsertReading(toDelete, false);
+    await softDeleteReading(toDelete, false);
+    await upsertReading(
+      makeReading('r-older', '2026-11-03T10:00:00.000Z', {
+        revision: 1,
+        updatedAt: '2026-11-03T10:00:00.000Z',
+        note: 'stale local rev 1',
+      }),
+      false
+    );
+
+    const backupPayload = JSON.stringify({
+      app: 'ARCANA',
+      schemaVersion: 2,
+      readings: [
+        // Stale import (rev 1 < local rev 3) -> skippedCount
+        makeReading('r-newer', '2026-11-01T10:00:00.000Z', {
+          revision: 1,
+          updatedAt: '2026-11-01T10:00:00.000Z',
+          note: 'old import overwrite attempt',
+        }),
+        // Stale non-deleted import for locally tombstoned record (rev 1 < local tombstone rev 2) -> skippedCount
+        makeReading('r-deleted', '2026-11-02T10:00:00.000Z', {
+          revision: 1,
+          note: 'resurrection attempt',
+        }),
+        // Newer import (rev 5 > local rev 1) -> importedCount
+        makeReading('r-older', '2026-11-03T10:00:00.000Z', {
+          revision: 5,
+          updatedAt: '2026-11-06T10:00:00.000Z',
+          note: 'updated from backup rev 5',
+        }),
+        // Brand-new valid reading -> importedCount
+        makeReading('r-fresh', '2026-11-04T10:00:00.000Z'),
+        // Invalid createdAt -> failedCount
+        makeReading('r-bad-date', 'not-a-valid-date'),
+        // Empty createdAt -> failedCount
+        makeReading('r-empty-date', ''),
+        // Empty cards array -> failedCount
+        { ...makeReading('r-empty-cards'), cards: [] },
+      ],
+    });
+
+    const firstResult = await importLocalData(backupPayload);
+    expect(firstResult).toMatchObject({
+      readingsCount: 2,
+      importedCount: 2,
+      skippedCount: 2,
+      failedCount: 3,
+    });
+
+    const stored = await loadReadings();
+    expect(stored.map((r) => r.id)).toEqual(['r-fresh', 'r-older', 'r-newer']);
+    expect(stored.find((r) => r.id === 'r-newer')?.note).toBe('keep local rev 3');
+    expect(stored.find((r) => r.id === 'r-older')?.note).toBe('updated from backup rev 5');
+    expect(stored.find((r) => r.id === 'r-deleted')).toBeUndefined();
+
+    // Re-importing the same valid subset skips duplicates instead of rewriting
+    const secondPayload = JSON.stringify({
+      app: 'ARCANA',
+      schemaVersion: 2,
+      readings: [makeReading('r-fresh', '2026-11-04T10:00:00.000Z')],
+    });
+    const secondResult = await importLocalData(secondPayload);
+    expect(secondResult).toMatchObject({
+      readingsCount: 0,
+      importedCount: 0,
+      skippedCount: 1,
+      failedCount: 0,
+    });
+  });
+
+  it('normalizes legacy settings cleanly without losing base system invariants', () => {
+    const migrated = normalizeInterpretationSettings({
+      preferredTradition: 'thoth',
+    });
+    expect(migrated.baseInterpretationSystem).toBe('arcana_editorial');
+    expect(migrated.enabledAdditionalTraditions).toEqual(['thoth']);
+    expect(migrated.standaloneTraditionId).toBe('thoth');
+
+    const toggled = toggleAdditionalTraditionSetting(migrated, 'jungian_lens');
+    expect(toggled.baseInterpretationSystem).toBe('arcana_editorial');
+    expect(toggled.enabledAdditionalTraditions).toEqual(['thoth', 'jungian_lens']);
   });
 });

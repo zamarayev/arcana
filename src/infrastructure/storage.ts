@@ -217,10 +217,33 @@ function isQuotaError(err: unknown): boolean {
   );
 }
 
+function isValidReadingTimestamp(value: unknown): boolean {
+  if (typeof value !== 'string' || value.trim().length === 0) return false;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms);
+}
+
 function isValidStoredReading(item: unknown): item is ReadingRecord {
   if (!item || typeof item !== 'object') return false;
-  const rec = item as { id?: unknown; cards?: unknown };
-  return typeof rec.id === 'string' && rec.id.length > 0 && Array.isArray(rec.cards);
+  const rec = item as { id?: unknown; cards?: unknown; createdAt?: unknown };
+  return (
+    typeof rec.id === 'string' &&
+    rec.id.length > 0 &&
+    Array.isArray(rec.cards) &&
+    isValidReadingTimestamp(rec.createdAt)
+  );
+}
+
+function isValidImportReading(item: unknown): item is ReadingRecord {
+  if (!isValidStoredReading(item)) return false;
+  if (item.cards.length === 0) return false;
+  return item.cards.every(
+    (card) =>
+      Boolean(card) &&
+      typeof card === 'object' &&
+      typeof (card as { cardId?: unknown }).cardId === 'string' &&
+      (card as { cardId: string }).cardId.length > 0
+  );
 }
 
 function createIdbTransactionError(
@@ -250,31 +273,90 @@ function createIdbTransactionError(
 
 interface FallbackState {
   readings: ReadingRecord[];
-  settings: UserSettings;
+  settings?: UserSettings;
+  settingsUpdatedAt?: string;
+  hasExplicitSettings?: boolean;
   syncQueue: SyncOperation[];
+}
+
+interface SettingsStoreRecord {
+  key: 'user_settings';
+  value: UserSettings;
+  updatedAt?: string;
+}
+
+let activeDb: IDBDatabase | null = null;
+let activeIndexedDbFactory: IDBFactory | null = null;
+let pendingOpenPromise: Promise<IDBDatabase | null> | null = null;
+let pendingOpenFactory: IDBFactory | null = null;
+let pendingReconcilePromise: Promise<boolean> | null = null;
+
+function normalizeSyncOp(item: unknown): SyncOperation | null {
+  if (!item || typeof item !== 'object') return null;
+  const op = item as Partial<SyncOperation>;
+  if (typeof op.id !== 'string' || op.id.length === 0) return null;
+  return op as SyncOperation;
+}
+
+export function closeDatabaseConnection(): void {
+  pendingOpenPromise = null;
+  pendingOpenFactory = null;
+  pendingReconcilePromise = null;
+  activeIndexedDbFactory = null;
+  if (activeDb) {
+    const closing = activeDb;
+    activeDb = null;
+    try {
+      closing.close();
+    } catch {
+      // ignore close error
+    }
+  }
+}
+
+function hasRawFallbackEntry(): boolean {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return false;
+  }
+  try {
+    return window.localStorage.getItem(FALLBACK_STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
 }
 
 function readFallback(): FallbackState {
   if (typeof window === 'undefined' || !window.localStorage) {
-    return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
+    return { readings: [], syncQueue: [] };
   }
   try {
     const raw = window.localStorage.getItem(FALLBACK_STORAGE_KEY);
-    if (!raw) return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
-    const parsed = JSON.parse(raw) as Partial<FallbackState>;
+    if (!raw) return { readings: [], syncQueue: [] };
+    const parsed = JSON.parse(raw) as Partial<FallbackState> & { settings?: Partial<UserSettings> };
     if (!parsed || typeof parsed !== 'object') {
-      return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
+      return { readings: [], syncQueue: [] };
     }
+    const hasExplicitSettings =
+      parsed.settings !== undefined &&
+      parsed.settings !== null &&
+      typeof parsed.settings === 'object';
     return {
       readings: Array.isArray(parsed.readings)
         ? parsed.readings.filter(isValidStoredReading)
         : [],
-      settings: normalizeInterpretationSettings(parsed.settings),
-      syncQueue: Array.isArray(parsed.syncQueue) ? parsed.syncQueue : [],
+      settings: hasExplicitSettings
+        ? normalizeInterpretationSettings(parsed.settings)
+        : undefined,
+      settingsUpdatedAt:
+        typeof parsed.settingsUpdatedAt === 'string' ? parsed.settingsUpdatedAt : undefined,
+      hasExplicitSettings,
+      syncQueue: Array.isArray(parsed.syncQueue)
+        ? parsed.syncQueue.map(normalizeSyncOp).filter((op): op is SyncOperation => op !== null)
+        : [],
     };
   } catch (err) {
     console.warn('[arcana/storage] Failed to parse fallback state from localStorage:', err);
-    return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
+    return { readings: [], syncQueue: [] };
   }
 }
 
@@ -283,7 +365,17 @@ function writeFallback(state: FallbackState): void {
     throw new StorageError('unavailable', 'localStorage fallback is unavailable in this environment.');
   }
   try {
-    window.localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(state));
+    const payload: Record<string, unknown> = {
+      readings: state.readings,
+      syncQueue: state.syncQueue,
+    };
+    if (state.settings !== undefined) {
+      payload.settings = state.settings;
+      if (state.settingsUpdatedAt) {
+        payload.settingsUpdatedAt = state.settingsUpdatedAt;
+      }
+    }
+    window.localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(payload));
   } catch (err) {
     if (isQuotaError(err)) {
       throw new StorageError(
@@ -300,20 +392,134 @@ function writeFallback(state: FallbackState): void {
   }
 }
 
+function clearFallbackSafely(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(FALLBACK_STORAGE_KEY);
+  } catch {
+    // ignore cleanup errors; fallback remains harmless until cleared
+  }
+}
+
+function combineWriteFailure(idbErr: StorageError, fallbackErr: unknown): StorageError {
+  if (fallbackErr instanceof StorageError) {
+    if (idbErr.code === 'quota_exceeded' && fallbackErr.code !== 'quota_exceeded') {
+      return new StorageError(
+        'quota_exceeded',
+        `${idbErr.message} Fallback save also failed: ${fallbackErr.message}`,
+        fallbackErr
+      );
+    }
+    return fallbackErr;
+  }
+  return idbErr;
+}
+
+function pickNewerReading(existing: ReadingRecord, incoming: ReadingRecord): ReadingRecord {
+  const revA =
+    typeof existing.revision === 'number' && Number.isFinite(existing.revision)
+      ? existing.revision
+      : 0;
+  const revB =
+    typeof incoming.revision === 'number' && Number.isFinite(incoming.revision)
+      ? incoming.revision
+      : 0;
+  if (revB !== revA) {
+    return revB > revA ? incoming : existing;
+  }
+  const updA = isValidReadingTimestamp(existing.updatedAt) ? Date.parse(existing.updatedAt) : -1;
+  const updB = isValidReadingTimestamp(incoming.updatedAt) ? Date.parse(incoming.updatedAt) : -1;
+  if (updB !== updA) {
+    return updB > updA ? incoming : existing;
+  }
+  if (Boolean(incoming.deletedAt) !== Boolean(existing.deletedAt)) {
+    return incoming.deletedAt ? incoming : existing;
+  }
+  return incoming;
+}
+
+function mergeReadingLists(primary: ReadingRecord[], secondary: ReadingRecord[]): ReadingRecord[] {
+  const byId = new Map<string, ReadingRecord>();
+  for (const r of primary) {
+    if (isValidStoredReading(r)) {
+      byId.set(r.id, r);
+    }
+  }
+  for (const r of secondary) {
+    if (!isValidStoredReading(r)) continue;
+    const prev = byId.get(r.id);
+    byId.set(r.id, prev ? pickNewerReading(prev, r) : r);
+  }
+  return Array.from(byId.values());
+}
+
+function mergeSyncQueues(primary: SyncOperation[], secondary: SyncOperation[]): SyncOperation[] {
+  const byId = new Map<string, SyncOperation>();
+  for (const op of primary) {
+    byId.set(op.id, op);
+  }
+  for (const op of secondary) {
+    const prev = byId.get(op.id);
+    if (!prev || (op.status === 'synced' && prev.status !== 'synced')) {
+      byId.set(op.id, op);
+    }
+  }
+  return Array.from(byId.values());
+}
+
+function shouldPreferFallbackSettings(
+  idbRecord: SettingsStoreRecord | undefined,
+  fallback: FallbackState
+): boolean {
+  if (!fallback.hasExplicitSettings || !fallback.settings) return false;
+  if (!idbRecord) return true;
+  if (fallback.settingsUpdatedAt) {
+    if (!idbRecord.updatedAt) return true;
+    const fbMs = Date.parse(fallback.settingsUpdatedAt);
+    const idbMs = Date.parse(idbRecord.updatedAt);
+    if (Number.isFinite(fbMs) && Number.isFinite(idbMs)) {
+      return fbMs >= idbMs;
+    }
+    return fallback.settingsUpdatedAt >= idbRecord.updatedAt;
+  }
+  return false;
+}
+
 function openDatabase(): Promise<IDBDatabase | null> {
   if (typeof window === 'undefined' || !('indexedDB' in window) || !window.indexedDB) {
+    closeDatabaseConnection();
     return Promise.resolve(null);
   }
-  return new Promise((resolve) => {
+
+  const factory = window.indexedDB;
+
+  if (activeDb && activeIndexedDbFactory === factory) {
+    return Promise.resolve(activeDb);
+  }
+
+  if (activeDb && activeIndexedDbFactory !== factory) {
+    closeDatabaseConnection();
+  }
+
+  if (pendingOpenPromise && pendingOpenFactory === factory) {
+    return pendingOpenPromise;
+  }
+
+  pendingOpenFactory = factory;
+  const openPromise = new Promise<IDBDatabase | null>((resolve) => {
     let settled = false;
     const finish = (db: IDBDatabase | null) => {
       if (settled) return;
       settled = true;
+      if (pendingOpenPromise === openPromise) {
+        pendingOpenPromise = null;
+        pendingOpenFactory = null;
+      }
       resolve(db);
     };
 
     try {
-      const req = window.indexedDB.open(DB_NAME, DB_VERSION);
+      const req = factory.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_READINGS)) {
@@ -333,17 +539,45 @@ function openDatabase(): Promise<IDBDatabase | null> {
         finish(null);
       };
       req.onsuccess = () => {
-        const db = req.result;
-        if (db && typeof db === 'object') {
-          db.onversionchange = () => {
+        try {
+          const db = req.result;
+          if (!db || typeof db !== 'object') {
+            finish(null);
+            return;
+          }
+          if (pendingOpenFactory !== factory) {
             try {
               db.close();
             } catch {
-              // ignore close error during version change
+              // ignore stale factory handle close
+            }
+            finish(null);
+            return;
+          }
+          activeDb = db;
+          activeIndexedDbFactory = factory;
+          db.onversionchange = () => {
+            if (activeDb === db) {
+              closeDatabaseConnection();
+            } else {
+              try {
+                db.close();
+              } catch {
+                // ignore close error during version change
+              }
             }
           };
+          (db as IDBDatabase & { onclose?: (() => void) | null }).onclose = () => {
+            if (activeDb === db) {
+              activeDb = null;
+              activeIndexedDbFactory = null;
+            }
+          };
+          finish(db);
+        } catch (err) {
+          console.warn('[arcana/storage] Unexpected error inside IndexedDB open onsuccess:', err);
+          finish(null);
         }
-        finish(db);
       };
       req.onerror = () => {
         console.warn(
@@ -360,10 +594,204 @@ function openDatabase(): Promise<IDBDatabase | null> {
       finish(null);
     }
   });
+
+  pendingOpenPromise = openPromise;
+  return openPromise;
+}
+
+async function readIdbSnapshot(db: IDBDatabase): Promise<{
+  readings: ReadingRecord[];
+  settingsRecord: SettingsStoreRecord | undefined;
+  syncQueue: SyncOperation[];
+} | null> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let remaining = 3;
+    let readings: ReadingRecord[] = [];
+    let settingsRecord: SettingsStoreRecord | undefined;
+    let syncQueue: SyncOperation[] = [];
+
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    };
+
+    const markDone = () => {
+      if (settled) return;
+      remaining -= 1;
+      if (remaining === 0) {
+        settled = true;
+        resolve({ readings, settingsRecord, syncQueue });
+      }
+    };
+
+    try {
+      const tx = db.transaction([STORE_READINGS, STORE_SETTINGS, STORE_SYNC_QUEUE], 'readonly');
+      const rReq = tx.objectStore(STORE_READINGS).getAll();
+      const sReq = tx.objectStore(STORE_SETTINGS).get('user_settings');
+      const qReq = tx.objectStore(STORE_SYNC_QUEUE).getAll();
+
+      rReq.onsuccess = () => {
+        try {
+          const raw = Array.isArray(rReq.result) ? rReq.result : [];
+          readings = raw.filter(isValidStoredReading);
+          markDone();
+        } catch {
+          fail();
+        }
+      };
+      sReq.onsuccess = () => {
+        try {
+          settingsRecord = sReq.result as SettingsStoreRecord | undefined;
+          markDone();
+        } catch {
+          fail();
+        }
+      };
+      qReq.onsuccess = () => {
+        try {
+          const raw = Array.isArray(qReq.result) ? qReq.result : [];
+          syncQueue = raw.map(normalizeSyncOp).filter((op): op is SyncOperation => op !== null);
+          markDone();
+        } catch {
+          fail();
+        }
+      };
+
+      rReq.onerror = fail;
+      sReq.onerror = fail;
+      qReq.onerror = fail;
+      tx.onerror = fail;
+      tx.onabort = fail;
+    } catch {
+      if (activeDb === db) {
+        closeDatabaseConnection();
+      }
+      fail();
+    }
+  });
+}
+
+async function reconcileFallbackToIdb(db: IDBDatabase): Promise<boolean> {
+  if (!hasRawFallbackEntry()) return true;
+  if (pendingReconcilePromise) {
+    return pendingReconcilePromise;
+  }
+
+  const run = (async (): Promise<boolean> => {
+    const fallback = readFallback();
+    const hasPayload =
+      fallback.readings.length > 0 ||
+      fallback.syncQueue.length > 0 ||
+      Boolean(fallback.hasExplicitSettings && fallback.settings);
+
+    if (!hasPayload) {
+      clearFallbackSafely();
+      return true;
+    }
+
+    const idbSnap = await readIdbSnapshot(db);
+    if (!idbSnap) {
+      return false;
+    }
+
+    const idbReadingsById = new Map(idbSnap.readings.map((r) => [r.id, r]));
+    const readingsToPut: ReadingRecord[] = [];
+    for (const fbReading of fallback.readings) {
+      const existing = idbReadingsById.get(fbReading.id);
+      if (!existing) {
+        readingsToPut.push(fbReading);
+      } else {
+        const winner = pickNewerReading(fbReading, existing);
+        if (winner !== existing) {
+          readingsToPut.push(winner);
+        }
+      }
+    }
+
+    const idbQueueById = new Map(idbSnap.syncQueue.map((op) => [op.id, op]));
+    const queueToPut: SyncOperation[] = [];
+    for (const fbOp of fallback.syncQueue) {
+      const existing = idbQueueById.get(fbOp.id);
+      if (!existing || (fbOp.status === 'synced' && existing.status !== 'synced')) {
+        queueToPut.push(fbOp);
+      }
+    }
+
+    const writeSettings = shouldPreferFallbackSettings(idbSnap.settingsRecord, fallback);
+    if (readingsToPut.length === 0 && queueToPut.length === 0 && !writeSettings) {
+      clearFallbackSafely();
+      return true;
+    }
+
+    const committed = await new Promise<boolean>((resolve) => {
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        resolve(ok);
+      };
+
+      try {
+        const stores: string[] = [];
+        if (readingsToPut.length > 0) stores.push(STORE_READINGS);
+        if (queueToPut.length > 0) stores.push(STORE_SYNC_QUEUE);
+        if (writeSettings) stores.push(STORE_SETTINGS);
+
+        const tx = db.transaction(stores, 'readwrite');
+        if (readingsToPut.length > 0) {
+          const rStore = tx.objectStore(STORE_READINGS);
+          for (const rec of readingsToPut) {
+            const req = rStore.put(rec);
+            req.onerror = () => finish(false);
+          }
+        }
+        if (queueToPut.length > 0) {
+          const qStore = tx.objectStore(STORE_SYNC_QUEUE);
+          for (const op of queueToPut) {
+            const req = qStore.put(op);
+            req.onerror = () => finish(false);
+          }
+        }
+        if (writeSettings && fallback.settings) {
+          const sReq = tx.objectStore(STORE_SETTINGS).put({
+            key: 'user_settings',
+            value: fallback.settings,
+            updatedAt: fallback.settingsUpdatedAt ?? new Date().toISOString(),
+          } satisfies SettingsStoreRecord);
+          sReq.onerror = () => finish(false);
+        }
+
+        tx.oncomplete = () => {
+          clearFallbackSafely();
+          finish(true);
+        };
+        tx.onerror = () => finish(false);
+        tx.onabort = () => finish(false);
+      } catch {
+        if (activeDb === db) {
+          closeDatabaseConnection();
+        }
+        finish(false);
+      }
+    });
+
+    return committed;
+  })();
+
+  pendingReconcilePromise = run;
+  try {
+    return await run;
+  } finally {
+    if (pendingReconcilePromise === run) {
+      pendingReconcilePromise = null;
+    }
+  }
 }
 
 function loadSettingsFromFallback(): UserSettings {
-  return readFallback().settings;
+  return readFallback().settings ?? DEFAULT_SETTINGS;
 }
 
 function loadReadingsFromFallback(): ReadingRecord[] {
@@ -381,6 +809,8 @@ export async function loadSettings(): Promise<UserSettings> {
   const db = await openDatabase();
   if (!db) return loadSettingsFromFallback();
 
+  await reconcileFallbackToIdb(db);
+
   return new Promise((resolve) => {
     let settled = false;
     const resolveFallback = (reason: unknown) => {
@@ -396,14 +826,28 @@ export async function loadSettings(): Promise<UserSettings> {
       const req = store.get('user_settings');
       req.onsuccess = () => {
         if (settled) return;
-        settled = true;
-        const value = req.result?.value as Partial<UserSettings> | undefined;
-        resolve(normalizeInterpretationSettings(value));
+        try {
+          const record = req.result as SettingsStoreRecord | undefined;
+          const fallback = readFallback();
+          if (hasRawFallbackEntry() && shouldPreferFallbackSettings(record, fallback)) {
+            settled = true;
+            resolve(fallback.settings ?? DEFAULT_SETTINGS);
+            return;
+          }
+          const normalized = normalizeInterpretationSettings(record?.value);
+          settled = true;
+          resolve(normalized);
+        } catch (err) {
+          resolveFallback(err);
+        }
       };
       req.onerror = () => resolveFallback(req.error);
       tx.onerror = () => resolveFallback(tx.error);
       tx.onabort = () => resolveFallback(tx.error ?? new Error('Transaction aborted'));
     } catch (err) {
+      if (activeDb === db) {
+        closeDatabaseConnection();
+      }
       resolveFallback(err);
     }
   });
@@ -411,37 +855,72 @@ export async function loadSettings(): Promise<UserSettings> {
 
 export async function saveSettings(settings: UserSettings): Promise<void> {
   const normalized = normalizeInterpretationSettings(settings);
+  const nowIso = new Date().toISOString();
+
+  const saveToFallback = (): void => {
+    const state = readFallback();
+    writeFallback({
+      ...state,
+      settings: normalized,
+      settingsUpdatedAt: nowIso,
+      hasExplicitSettings: true,
+    });
+  };
+
   const db = await openDatabase();
   if (!db) {
-    const state = readFallback();
-    writeFallback({ ...state, settings: normalized });
+    saveToFallback();
     return;
   }
 
-  await new Promise<void>((resolve, reject) => {
-    let settled = false;
-    const succeed = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    const fail = (err: StorageError) => {
-      if (settled) return;
-      settled = true;
-      reject(err);
-    };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const succeed = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const fail = (err: StorageError) => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
 
-    try {
-      const tx = db.transaction(STORE_SETTINGS, 'readwrite');
-      const req = tx.objectStore(STORE_SETTINGS).put({ key: 'user_settings', value: normalized });
-      req.onerror = () => fail(createIdbTransactionError('error', req.error ?? tx.error));
-      tx.oncomplete = succeed;
-      tx.onerror = () => fail(createIdbTransactionError('error', tx.error ?? req.error));
-      tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
-    } catch (err) {
-      fail(createIdbTransactionError('error', err));
+      try {
+        const tx = db.transaction(STORE_SETTINGS, 'readwrite');
+        const req = tx.objectStore(STORE_SETTINGS).put({
+          key: 'user_settings',
+          value: normalized,
+          updatedAt: nowIso,
+        } satisfies SettingsStoreRecord);
+        req.onerror = () => fail(createIdbTransactionError('error', req.error ?? tx.error));
+        tx.oncomplete = succeed;
+        tx.onerror = () => fail(createIdbTransactionError('error', tx.error ?? req.error));
+        tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
+      } catch (err) {
+        if (activeDb === db) {
+          closeDatabaseConnection();
+        }
+        fail(createIdbTransactionError('error', err));
+      }
+    });
+    if (hasRawFallbackEntry()) {
+      await reconcileFallbackToIdb(db);
     }
-  });
+  } catch (idbErr) {
+    const storageErr =
+      idbErr instanceof StorageError ? idbErr : createIdbTransactionError('error', idbErr);
+    console.warn(
+      '[arcana/storage] IndexedDB saveSettings failed, falling back to localStorage:',
+      storageErr
+    );
+    try {
+      saveToFallback();
+    } catch (fallbackErr) {
+      throw combineWriteFailure(storageErr, fallbackErr);
+    }
+  }
 }
 
 export async function loadReadings(): Promise<ReadingRecord[]> {
@@ -449,6 +928,8 @@ export async function loadReadings(): Promise<ReadingRecord[]> {
   if (!db) {
     return loadReadingsFromFallback();
   }
+
+  await reconcileFallbackToIdb(db);
 
   return new Promise((resolve) => {
     let settled = false;
@@ -464,18 +945,29 @@ export async function loadReadings(): Promise<ReadingRecord[]> {
       const req = tx.objectStore(STORE_READINGS).getAll();
       req.onsuccess = () => {
         if (settled) return;
-        settled = true;
-        const rawList = Array.isArray(req.result) ? req.result : [];
-        const list = rawList
-          .filter(isValidStoredReading)
-          .filter((r) => !r.deletedAt)
-          .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-        resolve(migrateLegacyReadings(list).migrated);
+        try {
+          const rawList = Array.isArray(req.result) ? req.result : [];
+          const idbReadings = rawList.filter(isValidStoredReading);
+          const mergedAll = hasRawFallbackEntry()
+            ? mergeReadingLists(idbReadings, readFallback().readings)
+            : idbReadings;
+          const active = mergedAll
+            .filter((r) => !r.deletedAt)
+            .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+          const migrated = migrateLegacyReadings(active).migrated;
+          settled = true;
+          resolve(migrated);
+        } catch (err) {
+          resolveFallback(err);
+        }
       };
       req.onerror = () => resolveFallback(req.error);
       tx.onerror = () => resolveFallback(tx.error);
       tx.onabort = () => resolveFallback(tx.error ?? new Error('Transaction aborted'));
     } catch (err) {
+      if (activeDb === db) {
+        closeDatabaseConnection();
+      }
       resolveFallback(err);
     }
   });
@@ -485,7 +977,6 @@ export async function upsertReading(
   reading: ReadingRecord,
   enqueueSync: boolean
 ): Promise<void> {
-  const db = await openDatabase();
   const syncOp: SyncOperation | null = enqueueSync
     ? {
         id: crypto.randomUUID(),
@@ -499,45 +990,134 @@ export async function upsertReading(
       }
     : null;
 
-  if (!db) {
+  const saveToFallback = (): void => {
     const state = readFallback();
-    const others = state.readings.filter((r) => r.id !== reading.id);
-    const nextQueue = syncOp ? [...state.syncQueue, syncOp] : state.syncQueue;
-    writeFallback({ ...state, readings: [reading, ...others], syncQueue: nextQueue });
+    const mergedReadings = mergeReadingLists(state.readings, [reading]);
+    const nextQueue = syncOp ? mergeSyncQueues(state.syncQueue, [syncOp]) : state.syncQueue;
+    writeFallback({ ...state, readings: mergedReadings, syncQueue: nextQueue });
+  };
+
+  const db = await openDatabase();
+  if (!db) {
+    saveToFallback();
     return;
   }
 
-  await new Promise<void>((resolve, reject) => {
-    let settled = false;
-    const succeed = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    const fail = (err: StorageError) => {
-      if (settled) return;
-      settled = true;
-      reject(err);
-    };
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const succeed = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const fail = (err: StorageError) => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
 
-    try {
-      const stores = syncOp ? [STORE_READINGS, STORE_SYNC_QUEUE] : [STORE_READINGS];
-      const tx = db.transaction(stores, 'readwrite');
-      const readingReq = tx.objectStore(STORE_READINGS).put(reading);
-      readingReq.onerror = () =>
-        fail(createIdbTransactionError('error', readingReq.error ?? tx.error));
-      if (syncOp) {
-        const queueReq = tx.objectStore(STORE_SYNC_QUEUE).put(syncOp);
-        queueReq.onerror = () =>
-          fail(createIdbTransactionError('error', queueReq.error ?? tx.error));
+      try {
+        const stores = syncOp ? [STORE_READINGS, STORE_SYNC_QUEUE] : [STORE_READINGS];
+        const tx = db.transaction(stores, 'readwrite');
+        const readingReq = tx.objectStore(STORE_READINGS).put(reading);
+        readingReq.onerror = () =>
+          fail(createIdbTransactionError('error', readingReq.error ?? tx.error));
+        if (syncOp) {
+          const queueReq = tx.objectStore(STORE_SYNC_QUEUE).put(syncOp);
+          queueReq.onerror = () =>
+            fail(createIdbTransactionError('error', queueReq.error ?? tx.error));
+        }
+        tx.oncomplete = succeed;
+        tx.onerror = () => fail(createIdbTransactionError('error', tx.error));
+        tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
+      } catch (err) {
+        if (activeDb === db) {
+          closeDatabaseConnection();
+        }
+        fail(createIdbTransactionError('error', err));
       }
-      tx.oncomplete = succeed;
-      tx.onerror = () => fail(createIdbTransactionError('error', tx.error));
-      tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
-    } catch (err) {
-      fail(createIdbTransactionError('error', err));
+    });
+    if (hasRawFallbackEntry()) {
+      await reconcileFallbackToIdb(db);
     }
-  });
+  } catch (idbErr) {
+    const storageErr =
+      idbErr instanceof StorageError ? idbErr : createIdbTransactionError('error', idbErr);
+    console.warn(
+      '[arcana/storage] IndexedDB upsertReading failed, falling back to localStorage:',
+      storageErr
+    );
+    try {
+      saveToFallback();
+    } catch (fallbackErr) {
+      throw combineWriteFailure(storageErr, fallbackErr);
+    }
+  }
+}
+
+async function upsertReadingsBatch(readings: ReadingRecord[]): Promise<void> {
+  if (readings.length === 0) return;
+
+  const saveBatchToFallback = (): void => {
+    const state = readFallback();
+    const mergedReadings = mergeReadingLists(state.readings, readings);
+    writeFallback({ ...state, readings: mergedReadings });
+  };
+
+  const db = await openDatabase();
+  if (!db) {
+    saveBatchToFallback();
+    return;
+  }
+
+  try {
+    await new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const succeed = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      const fail = (err: StorageError) => {
+        if (settled) return;
+        settled = true;
+        reject(err);
+      };
+
+      try {
+        const tx = db.transaction(STORE_READINGS, 'readwrite');
+        const store = tx.objectStore(STORE_READINGS);
+        for (const reading of readings) {
+          const req = store.put(reading);
+          req.onerror = () => fail(createIdbTransactionError('error', req.error ?? tx.error));
+        }
+        tx.oncomplete = succeed;
+        tx.onerror = () => fail(createIdbTransactionError('error', tx.error));
+        tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
+      } catch (err) {
+        if (activeDb === db) {
+          closeDatabaseConnection();
+        }
+        fail(createIdbTransactionError('error', err));
+      }
+    });
+    if (hasRawFallbackEntry()) {
+      await reconcileFallbackToIdb(db);
+    }
+  } catch (idbErr) {
+    const storageErr =
+      idbErr instanceof StorageError ? idbErr : createIdbTransactionError('error', idbErr);
+    console.warn(
+      '[arcana/storage] IndexedDB batch import failed, falling back to localStorage:',
+      storageErr
+    );
+    try {
+      saveBatchToFallback();
+    } catch (fallbackErr) {
+      throw combineWriteFailure(storageErr, fallbackErr);
+    }
+  }
 }
 
 export async function softDeleteReading(
@@ -560,6 +1140,8 @@ export async function loadSyncQueueCount(): Promise<number> {
     return loadSyncQueueCountFromFallback();
   }
 
+  await reconcileFallbackToIdb(db);
+
   return new Promise((resolve) => {
     let settled = false;
     const resolveFallback = (reason: unknown) => {
@@ -577,14 +1159,26 @@ export async function loadSyncQueueCount(): Promise<number> {
       const req = tx.objectStore(STORE_SYNC_QUEUE).getAll();
       req.onsuccess = () => {
         if (settled) return;
-        settled = true;
-        const ops = (Array.isArray(req.result) ? req.result : []) as SyncOperation[];
-        resolve(ops.filter((op) => op && op.status !== 'synced').length);
+        try {
+          const raw = Array.isArray(req.result) ? req.result : [];
+          const idbOps = raw.map(normalizeSyncOp).filter((op): op is SyncOperation => op !== null);
+          const mergedOps = hasRawFallbackEntry()
+            ? mergeSyncQueues(idbOps, readFallback().syncQueue)
+            : idbOps;
+          const count = mergedOps.filter((op) => op.status !== 'synced').length;
+          settled = true;
+          resolve(count);
+        } catch (err) {
+          resolveFallback(err);
+        }
       };
       req.onerror = () => resolveFallback(req.error);
       tx.onerror = () => resolveFallback(tx.error);
       tx.onabort = () => resolveFallback(tx.error ?? new Error('Transaction aborted'));
     } catch (err) {
+      if (activeDb === db) {
+        closeDatabaseConnection();
+      }
       resolveFallback(err);
     }
   });
@@ -602,44 +1196,104 @@ export async function exportAllLocalData(): Promise<string> {
   return JSON.stringify(payload, null, 2);
 }
 
-export async function importLocalData(jsonText: string): Promise<{
+async function loadAllExistingReadingsMap(): Promise<Map<string, ReadingRecord>> {
+  const fallbackReadings = readFallback().readings;
+  const db = await openDatabase();
+  if (!db) {
+    return new Map(fallbackReadings.map((r) => [r.id, r]));
+  }
+  await reconcileFallbackToIdb(db);
+  const idbSnap = await readIdbSnapshot(db);
+  const idbReadings = idbSnap ? idbSnap.readings : [];
+  const merged = mergeReadingLists(idbReadings, readFallback().readings);
+  return new Map(merged.map((r) => [r.id, r]));
+}
+
+export interface ImportLocalDataResult {
   readingsCount: number;
+  importedCount: number;
+  skippedCount: number;
+  failedCount: number;
   settings?: UserSettings;
-}> {
+}
+
+export async function importLocalData(jsonText: string): Promise<ImportLocalDataResult> {
   const parsed = JSON.parse(jsonText) as {
     app?: string;
-    readings?: ReadingRecord[];
-    settings?: Partial<UserSettings>;
+    readings?: unknown[];
+    settings?: unknown;
   };
 
-  if (!parsed || parsed.app !== 'ARCANA' || !Array.isArray(parsed.readings)) {
+  if (!parsed || typeof parsed !== 'object' || parsed.app !== 'ARCANA' || !Array.isArray(parsed.readings)) {
     throw new Error('Invalid ARCANA export format');
   }
 
-  const { migrated } = migrateLegacyReadings(parsed.readings);
-  let importedCount = 0;
+  const existingById = await loadAllExistingReadingsMap();
+  const pendingById = new Map<string, ReadingRecord>();
+  let skippedCount = 0;
+  let failedCount = 0;
 
-  for (const reading of migrated) {
-    if (isValidStoredReading(reading)) {
-      await upsertReading(
-        {
-          ...reading,
-          syncStatus: 'local-only',
-        },
-        false
-      );
-      importedCount += 1;
+  for (const rawItem of parsed.readings) {
+    if (!isValidImportReading(rawItem)) {
+      failedCount += 1;
+      continue;
     }
+
+    const { migrated } = migrateLegacyReadings([rawItem]);
+    const migratedItem = migrated[0];
+    if (!migratedItem || !isValidImportReading(migratedItem)) {
+      failedCount += 1;
+      continue;
+    }
+
+    const normalizedIncoming: ReadingRecord = {
+      ...migratedItem,
+      updatedAt: isValidReadingTimestamp(migratedItem.updatedAt)
+        ? migratedItem.updatedAt
+        : migratedItem.createdAt,
+      revision:
+        typeof migratedItem.revision === 'number' && Number.isFinite(migratedItem.revision)
+          ? migratedItem.revision
+          : 1,
+      syncStatus: 'local-only',
+    };
+
+    const currentBest = pendingById.get(normalizedIncoming.id) ?? existingById.get(normalizedIncoming.id);
+    if (currentBest) {
+      const winner = pickNewerReading(normalizedIncoming, currentBest);
+      if (winner === currentBest) {
+        skippedCount += 1;
+        continue;
+      }
+    }
+
+    pendingById.set(normalizedIncoming.id, normalizedIncoming);
   }
 
+  const readingsToWrite = Array.from(pendingById.values());
+  await upsertReadingsBatch(readingsToWrite);
+
   let nextSettings: UserSettings | undefined;
-  if (parsed.settings) {
+  if (
+    parsed.settings &&
+    typeof parsed.settings === 'object' &&
+    !Array.isArray(parsed.settings)
+  ) {
     const current = await loadSettings();
-    nextSettings = normalizeInterpretationSettings({ ...current, ...parsed.settings });
+    nextSettings = normalizeInterpretationSettings({
+      ...current,
+      ...(parsed.settings as Partial<UserSettings>),
+    });
     await saveSettings(nextSettings);
   }
 
-  return { readingsCount: importedCount, settings: nextSettings };
+  return {
+    readingsCount: readingsToWrite.length,
+    importedCount: readingsToWrite.length,
+    skippedCount,
+    failedCount,
+    settings: nextSettings,
+  };
 }
 
 export async function wipeAllLocalData(): Promise<void> {
@@ -669,6 +1323,7 @@ export async function wipeAllLocalData(): Promise<void> {
     const succeed = () => {
       if (settled) return;
       settled = true;
+      closeDatabaseConnection();
       if (fallbackError) {
         reject(
           new StorageError(
@@ -696,6 +1351,9 @@ export async function wipeAllLocalData(): Promise<void> {
       tx.onerror = () => fail(createIdbTransactionError('error', tx.error));
       tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
     } catch (err) {
+      if (activeDb === db) {
+        closeDatabaseConnection();
+      }
       fail(createIdbTransactionError('error', err));
     }
   });
