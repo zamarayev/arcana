@@ -186,6 +186,68 @@ export function extractInterpretationConfig(
   };
 }
 
+export type StorageErrorCode =
+  | 'quota_exceeded'
+  | 'fallback_write_failed'
+  | 'idb_transaction_failed'
+  | 'idb_transaction_aborted'
+  | 'idb_open_blocked'
+  | 'unavailable';
+
+export class StorageError extends Error {
+  readonly code: StorageErrorCode;
+  readonly cause?: unknown;
+
+  constructor(code: StorageErrorCode, message: string, cause?: unknown) {
+    super(message);
+    this.name = 'StorageError';
+    this.code = code;
+    this.cause = cause;
+  }
+}
+
+function isQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const record = err as { name?: unknown; code?: unknown };
+  return (
+    record.name === 'QuotaExceededError' ||
+    record.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    record.code === 22 ||
+    record.code === 1014
+  );
+}
+
+function isValidStoredReading(item: unknown): item is ReadingRecord {
+  if (!item || typeof item !== 'object') return false;
+  const rec = item as { id?: unknown; cards?: unknown };
+  return typeof rec.id === 'string' && rec.id.length > 0 && Array.isArray(rec.cards);
+}
+
+function createIdbTransactionError(
+  eventType: 'error' | 'abort',
+  txError: unknown
+): StorageError {
+  if (isQuotaError(txError)) {
+    return new StorageError(
+      'quota_exceeded',
+      'Local storage quota exceeded during IndexedDB transaction.',
+      txError
+    );
+  }
+  if (eventType === 'abort') {
+    return new StorageError(
+      'idb_transaction_aborted',
+      'IndexedDB transaction was aborted.',
+      txError
+    );
+  }
+  return new StorageError(
+    'idb_transaction_failed',
+    'IndexedDB transaction failed.',
+    txError
+  );
+}
+
 interface FallbackState {
   readings: ReadingRecord[];
   settings: UserSettings;
@@ -193,33 +255,63 @@ interface FallbackState {
 }
 
 function readFallback(): FallbackState {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
+  }
   try {
     const raw = window.localStorage.getItem(FALLBACK_STORAGE_KEY);
     if (!raw) return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
     const parsed = JSON.parse(raw) as Partial<FallbackState>;
+    if (!parsed || typeof parsed !== 'object') {
+      return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
+    }
     return {
-      readings: Array.isArray(parsed.readings) ? parsed.readings : [],
+      readings: Array.isArray(parsed.readings)
+        ? parsed.readings.filter(isValidStoredReading)
+        : [],
       settings: normalizeInterpretationSettings(parsed.settings),
       syncQueue: Array.isArray(parsed.syncQueue) ? parsed.syncQueue : [],
     };
-  } catch {
+  } catch (err) {
+    console.warn('[arcana/storage] Failed to parse fallback state from localStorage:', err);
     return { readings: [], settings: DEFAULT_SETTINGS, syncQueue: [] };
   }
 }
 
 function writeFallback(state: FallbackState): void {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    throw new StorageError('unavailable', 'localStorage fallback is unavailable in this environment.');
+  }
   try {
     window.localStorage.setItem(FALLBACK_STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors in restricted environments
+  } catch (err) {
+    if (isQuotaError(err)) {
+      throw new StorageError(
+        'quota_exceeded',
+        'Local storage quota exceeded while saving fallback state.',
+        err
+      );
+    }
+    throw new StorageError(
+      'fallback_write_failed',
+      'Failed to persist fallback state to localStorage.',
+      err
+    );
   }
 }
 
 function openDatabase(): Promise<IDBDatabase | null> {
-  if (typeof window === 'undefined' || !('indexedDB' in window)) {
+  if (typeof window === 'undefined' || !('indexedDB' in window) || !window.indexedDB) {
     return Promise.resolve(null);
   }
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (db: IDBDatabase | null) => {
+      if (settled) return;
+      settled = true;
+      resolve(db);
+    };
+
     try {
       const req = window.indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
@@ -234,27 +326,86 @@ function openDatabase(): Promise<IDBDatabase | null> {
           db.createObjectStore(STORE_SYNC_QUEUE, { keyPath: 'id' });
         }
       };
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
+      req.onblocked = () => {
+        console.warn(
+          '[arcana/storage] IndexedDB open blocked by another connection; using localStorage fallback.'
+        );
+        finish(null);
+      };
+      req.onsuccess = () => {
+        const db = req.result;
+        if (db && typeof db === 'object') {
+          db.onversionchange = () => {
+            try {
+              db.close();
+            } catch {
+              // ignore close error during version change
+            }
+          };
+        }
+        finish(db);
+      };
+      req.onerror = () => {
+        console.warn(
+          '[arcana/storage] IndexedDB open failed; using localStorage fallback:',
+          req.error
+        );
+        finish(null);
+      };
+    } catch (err) {
+      console.warn(
+        '[arcana/storage] IndexedDB open threw synchronously; using localStorage fallback:',
+        err
+      );
+      finish(null);
     }
   });
 }
 
+function loadSettingsFromFallback(): UserSettings {
+  return readFallback().settings;
+}
+
+function loadReadingsFromFallback(): ReadingRecord[] {
+  const raw = readFallback()
+    .readings.filter((r) => !r.deletedAt)
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+  return migrateLegacyReadings(raw).migrated;
+}
+
+function loadSyncQueueCountFromFallback(): number {
+  return readFallback().syncQueue.filter((op) => op.status !== 'synced').length;
+}
+
 export async function loadSettings(): Promise<UserSettings> {
   const db = await openDatabase();
-  if (!db) return readFallback().settings;
+  if (!db) return loadSettingsFromFallback();
 
   return new Promise((resolve) => {
-    const tx = db.transaction(STORE_SETTINGS, 'readonly');
-    const store = tx.objectStore(STORE_SETTINGS);
-    const req = store.get('user_settings');
-    req.onsuccess = () => {
-      const value = req.result?.value as Partial<UserSettings> | undefined;
-      resolve(normalizeInterpretationSettings(value));
+    let settled = false;
+    const resolveFallback = (reason: unknown) => {
+      if (settled) return;
+      settled = true;
+      console.warn('[arcana/storage] Failed to read settings from IndexedDB, using fallback:', reason);
+      resolve(loadSettingsFromFallback());
     };
-    req.onerror = () => resolve(readFallback().settings);
+
+    try {
+      const tx = db.transaction(STORE_SETTINGS, 'readonly');
+      const store = tx.objectStore(STORE_SETTINGS);
+      const req = store.get('user_settings');
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        const value = req.result?.value as Partial<UserSettings> | undefined;
+        resolve(normalizeInterpretationSettings(value));
+      };
+      req.onerror = () => resolveFallback(req.error);
+      tx.onerror = () => resolveFallback(tx.error);
+      tx.onabort = () => resolveFallback(tx.error ?? new Error('Transaction aborted'));
+    } catch (err) {
+      resolveFallback(err);
+    }
   });
 }
 
@@ -267,33 +418,66 @@ export async function saveSettings(settings: UserSettings): Promise<void> {
     return;
   }
 
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction(STORE_SETTINGS, 'readwrite');
-    tx.objectStore(STORE_SETTINGS).put({ key: 'user_settings', value: normalized });
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const succeed = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const fail = (err: StorageError) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    try {
+      const tx = db.transaction(STORE_SETTINGS, 'readwrite');
+      const req = tx.objectStore(STORE_SETTINGS).put({ key: 'user_settings', value: normalized });
+      req.onerror = () => fail(createIdbTransactionError('error', req.error ?? tx.error));
+      tx.oncomplete = succeed;
+      tx.onerror = () => fail(createIdbTransactionError('error', tx.error ?? req.error));
+      tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
+    } catch (err) {
+      fail(createIdbTransactionError('error', err));
+    }
   });
 }
 
 export async function loadReadings(): Promise<ReadingRecord[]> {
   const db = await openDatabase();
   if (!db) {
-    const raw = readFallback()
-      .readings.filter((r) => !r.deletedAt)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return migrateLegacyReadings(raw).migrated;
+    return loadReadingsFromFallback();
   }
 
   return new Promise((resolve) => {
-    const tx = db.transaction(STORE_READINGS, 'readonly');
-    const req = tx.objectStore(STORE_READINGS).getAll();
-    req.onsuccess = () => {
-      const list = (req.result as ReadingRecord[])
-        .filter((r) => !r.deletedAt)
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      resolve(migrateLegacyReadings(list).migrated);
+    let settled = false;
+    const resolveFallback = (reason: unknown) => {
+      if (settled) return;
+      settled = true;
+      console.warn('[arcana/storage] Failed to read readings from IndexedDB, using fallback:', reason);
+      resolve(loadReadingsFromFallback());
     };
-    req.onerror = () => resolve([]);
+
+    try {
+      const tx = db.transaction(STORE_READINGS, 'readonly');
+      const req = tx.objectStore(STORE_READINGS).getAll();
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        const rawList = Array.isArray(req.result) ? req.result : [];
+        const list = rawList
+          .filter(isValidStoredReading)
+          .filter((r) => !r.deletedAt)
+          .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+        resolve(migrateLegacyReadings(list).migrated);
+      };
+      req.onerror = () => resolveFallback(req.error);
+      tx.onerror = () => resolveFallback(tx.error);
+      tx.onabort = () => resolveFallback(tx.error ?? new Error('Transaction aborted'));
+    } catch (err) {
+      resolveFallback(err);
+    }
   });
 }
 
@@ -323,15 +507,36 @@ export async function upsertReading(
     return;
   }
 
-  await new Promise<void>((resolve) => {
-    const stores = syncOp ? [STORE_READINGS, STORE_SYNC_QUEUE] : [STORE_READINGS];
-    const tx = db.transaction(stores, 'readwrite');
-    tx.objectStore(STORE_READINGS).put(reading);
-    if (syncOp) {
-      tx.objectStore(STORE_SYNC_QUEUE).put(syncOp);
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const succeed = () => {
+      if (settled) return;
+      settled = true;
+      resolve();
+    };
+    const fail = (err: StorageError) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    try {
+      const stores = syncOp ? [STORE_READINGS, STORE_SYNC_QUEUE] : [STORE_READINGS];
+      const tx = db.transaction(stores, 'readwrite');
+      const readingReq = tx.objectStore(STORE_READINGS).put(reading);
+      readingReq.onerror = () =>
+        fail(createIdbTransactionError('error', readingReq.error ?? tx.error));
+      if (syncOp) {
+        const queueReq = tx.objectStore(STORE_SYNC_QUEUE).put(syncOp);
+        queueReq.onerror = () =>
+          fail(createIdbTransactionError('error', queueReq.error ?? tx.error));
+      }
+      tx.oncomplete = succeed;
+      tx.onerror = () => fail(createIdbTransactionError('error', tx.error));
+      tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
+    } catch (err) {
+      fail(createIdbTransactionError('error', err));
     }
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
   });
 }
 
@@ -352,17 +557,36 @@ export async function softDeleteReading(
 export async function loadSyncQueueCount(): Promise<number> {
   const db = await openDatabase();
   if (!db) {
-    return readFallback().syncQueue.filter((op) => op.status !== 'synced').length;
+    return loadSyncQueueCountFromFallback();
   }
 
   return new Promise((resolve) => {
-    const tx = db.transaction(STORE_SYNC_QUEUE, 'readonly');
-    const req = tx.objectStore(STORE_SYNC_QUEUE).getAll();
-    req.onsuccess = () => {
-      const ops = (req.result as SyncOperation[]) || [];
-      resolve(ops.filter((op) => op.status !== 'synced').length);
+    let settled = false;
+    const resolveFallback = (reason: unknown) => {
+      if (settled) return;
+      settled = true;
+      console.warn(
+        '[arcana/storage] Failed to read sync queue from IndexedDB, using fallback:',
+        reason
+      );
+      resolve(loadSyncQueueCountFromFallback());
     };
-    req.onerror = () => resolve(0);
+
+    try {
+      const tx = db.transaction(STORE_SYNC_QUEUE, 'readonly');
+      const req = tx.objectStore(STORE_SYNC_QUEUE).getAll();
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        const ops = (Array.isArray(req.result) ? req.result : []) as SyncOperation[];
+        resolve(ops.filter((op) => op && op.status !== 'synced').length);
+      };
+      req.onerror = () => resolveFallback(req.error);
+      tx.onerror = () => resolveFallback(tx.error);
+      tx.onabort = () => resolveFallback(tx.error ?? new Error('Transaction aborted'));
+    } catch (err) {
+      resolveFallback(err);
+    }
   });
 }
 
@@ -393,9 +617,10 @@ export async function importLocalData(jsonText: string): Promise<{
   }
 
   const { migrated } = migrateLegacyReadings(parsed.readings);
+  let importedCount = 0;
 
   for (const reading of migrated) {
-    if (reading && typeof reading.id === 'string' && Array.isArray(reading.cards)) {
+    if (isValidStoredReading(reading)) {
       await upsertReading(
         {
           ...reading,
@@ -403,6 +628,7 @@ export async function importLocalData(jsonText: string): Promise<{
         },
         false
       );
+      importedCount += 1;
     }
   }
 
@@ -413,26 +639,65 @@ export async function importLocalData(jsonText: string): Promise<{
     await saveSettings(nextSettings);
   }
 
-  return { readingsCount: migrated.length, settings: nextSettings };
+  return { readingsCount: importedCount, settings: nextSettings };
 }
 
 export async function wipeAllLocalData(): Promise<void> {
-  try {
-    window.localStorage.removeItem(FALLBACK_STORAGE_KEY);
-  } catch {
-    // ignore
+  let fallbackError: unknown = null;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(FALLBACK_STORAGE_KEY);
+    } catch (err) {
+      fallbackError = err;
+    }
   }
 
   const db = await openDatabase();
-  if (!db) return;
+  if (!db) {
+    if (fallbackError) {
+      throw new StorageError(
+        'fallback_write_failed',
+        'Failed to clear localStorage fallback state.',
+        fallbackError
+      );
+    }
+    return;
+  }
 
-  await new Promise<void>((resolve) => {
-    const tx = db.transaction([STORE_READINGS, STORE_SETTINGS, STORE_SYNC_QUEUE], 'readwrite');
-    tx.objectStore(STORE_READINGS).clear();
-    tx.objectStore(STORE_SETTINGS).clear();
-    tx.objectStore(STORE_SYNC_QUEUE).clear();
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => resolve();
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const succeed = () => {
+      if (settled) return;
+      settled = true;
+      if (fallbackError) {
+        reject(
+          new StorageError(
+            'fallback_write_failed',
+            'IndexedDB cleared, but clearing localStorage fallback failed.',
+            fallbackError
+          )
+        );
+        return;
+      }
+      resolve();
+    };
+    const fail = (err: StorageError) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+
+    try {
+      const tx = db.transaction([STORE_READINGS, STORE_SETTINGS, STORE_SYNC_QUEUE], 'readwrite');
+      tx.objectStore(STORE_READINGS).clear();
+      tx.objectStore(STORE_SETTINGS).clear();
+      tx.objectStore(STORE_SYNC_QUEUE).clear();
+      tx.oncomplete = succeed;
+      tx.onerror = () => fail(createIdbTransactionError('error', tx.error));
+      tx.onabort = () => fail(createIdbTransactionError('abort', tx.error));
+    } catch (err) {
+      fail(createIdbTransactionError('error', err));
+    }
   });
 }
 

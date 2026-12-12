@@ -1,3 +1,4 @@
+import rawSourcesRegistry from '../../public/assets/aistudio/sources_registry_a386a6da.json';
 import {
   CLAIM_SCHEMA,
   CORRESPONDENCE_SCHEMA,
@@ -20,7 +21,9 @@ import type {
   Correspondence,
   CourtRankProfile,
   Deck,
+  EditorialStatusV42,
   Interpretation,
+  InterpretationContextKey,
   KnowledgePackageManifest,
   NumerologyProfile,
   PsychologyProfile,
@@ -30,6 +33,7 @@ import type {
   SpreadCategoryV4,
   SpreadV4,
   SymbolElement,
+  SynthesisAstNode,
   SynthesisRule,
   TarotCardV4,
   Tradition,
@@ -53,6 +57,15 @@ export interface KnowledgePackageDataset {
   spreads: SpreadV4[];
   solarModel: SolarModel;
   synthesisRules: SynthesisRule[];
+}
+
+export interface SourcesRegistryEntry {
+  id: string;
+  url?: string;
+}
+
+export interface IntegrityValidationOptions {
+  registrySources?: ReadonlyArray<SourcesRegistryEntry>;
 }
 
 export interface IntegrityReport {
@@ -96,6 +109,21 @@ const ALL_13_CATEGORIES: SpreadCategoryV4[] = [
   'wellbeing',
 ];
 
+const VALID_INTERPRETATION_CONTEXT_KEYS = new Set<InterpretationContextKey>([
+  'general',
+  'love',
+  'career',
+  'finance',
+  'family',
+  'friendship',
+  'self_discovery',
+  'creativity',
+  'wellbeing',
+  'spirituality',
+  'choices',
+  'advice',
+]);
+
 function checkUniqueIds(
   items: Array<{ id: string }>,
   label: string,
@@ -118,6 +146,9 @@ function checkProvenanceSources(
   errors: string[]
 ): void {
   if (!provenance) return;
+  if (provenance.sourceRefs.length === 0) {
+    errors.push(`${entityLabel} provenance must define at least one sourceRef`);
+  }
   for (const sRef of provenance.sourceRefs) {
     if (!sourceIds.has(sRef)) {
       errors.push(`${entityLabel} provenance references nonexistent source "${sRef}"`);
@@ -125,8 +156,89 @@ function checkProvenanceSources(
   }
 }
 
+function checkNotRejectedActiveRecord(
+  entityLabel: string,
+  editorialStatus: EditorialStatusV42 | undefined,
+  provenance: RecordProvenanceV42 | undefined,
+  errors: string[]
+): void {
+  if (editorialStatus === 'rejected') {
+    errors.push(`${entityLabel} has editorialStatus="rejected" inside active dataset`);
+  }
+  if (provenance?.editorialStatus === 'rejected') {
+    errors.push(`${entityLabel} provenance has editorialStatus="rejected" inside active dataset`);
+  }
+}
+
+function collectAstCardRefs(node: SynthesisAstNode | undefined, out: string[]): void {
+  if (!node || typeof node !== 'object') return;
+  if (node.op === 'contains_card') {
+    if (typeof node.cardId === 'string') out.push(node.cardId);
+    return;
+  }
+  if (node.op === 'has_pair') {
+    if (typeof node.cardA === 'string') out.push(node.cardA);
+    if (typeof node.cardB === 'string') out.push(node.cardB);
+    return;
+  }
+  if ((node.op === 'and' || node.op === 'or') && Array.isArray(node.args)) {
+    for (const child of node.args) {
+      collectAstCardRefs(child, out);
+    }
+    return;
+  }
+  if (node.op === 'not' && node.arg) {
+    collectAstCardRefs(node.arg, out);
+  }
+}
+
+export function validateSourcesRegistryParity(
+  sources: ReadonlyArray<Source>,
+  registrySources: ReadonlyArray<SourcesRegistryEntry>
+): string[] {
+  const errors: string[] = [];
+  const datasetById = new Map<string, Source>();
+  const registryById = new Map<string, SourcesRegistryEntry>();
+
+  for (const src of sources) {
+    if (!datasetById.has(src.id)) {
+      datasetById.set(src.id, src);
+    }
+  }
+
+  for (const reg of registrySources) {
+    if (registryById.has(reg.id)) {
+      errors.push(`Duplicate source registry id: "${reg.id}"`);
+      continue;
+    }
+    registryById.set(reg.id, reg);
+  }
+
+  for (const [id, src] of datasetById.entries()) {
+    const reg = registryById.get(id);
+    if (!reg) {
+      errors.push(`Source "${id}" exists in SOURCES but is missing from sources_registry_a386a6da.json`);
+      continue;
+    }
+    if (reg.url && src.url !== reg.url) {
+      errors.push(
+        `Source "${id}" URL mismatch between SOURCES ("${String(src.url)}") and sources_registry ("${reg.url}")`
+      );
+    }
+  }
+
+  for (const id of registryById.keys()) {
+    if (!datasetById.has(id)) {
+      errors.push(`Source "${id}" exists in sources_registry_a386a6da.json but is missing from SOURCES`);
+    }
+  }
+
+  return errors;
+}
+
 export function validateKnowledgePackageIntegrity(
-  dataset: KnowledgePackageDataset
+  dataset: KnowledgePackageDataset,
+  options?: IntegrityValidationOptions
 ): IntegrityReport {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -178,6 +290,12 @@ export function validateKnowledgePackageIntegrity(
   checkUniqueIds(dataset.spreads, 'spread', errors);
   checkUniqueIds(dataset.synthesisRules, 'synthesisRule', errors);
 
+  // 2b. Unified Sources Registry parity
+  const registrySources =
+    options?.registrySources ??
+    (rawSourcesRegistry as { sources: SourcesRegistryEntry[] }).sources;
+  errors.push(...validateSourcesRegistryParity(dataset.sources, registrySources));
+
   // 3. Card taxonomy invariants
   let majorCards = 0;
   let minorNumberedCards = 0;
@@ -222,13 +340,19 @@ export function validateKnowledgePackageIntegrity(
     );
   }
 
-  // 4. Traditions & Sources & Claims cross-references
+  // 4. Traditions, Decks, Sources & Claims cross-references
   const traditionById = new Map(dataset.traditions.map((t) => [t.id, t]));
   for (const tr of dataset.traditions) {
     for (const sRef of tr.sourceRefs) {
       if (!sourceIds.has(sRef)) {
         errors.push(`Tradition "${tr.id}" references nonexistent source "${sRef}"`);
       }
+    }
+  }
+
+  for (const deck of dataset.decks) {
+    if (!traditionIds.has(deck.traditionId)) {
+      errors.push(`Deck "${deck.id}" references nonexistent tradition "${deck.traditionId}"`);
     }
   }
 
@@ -246,7 +370,7 @@ export function validateKnowledgePackageIntegrity(
     }
   }
 
-  // 5. Interpretations: valid cardId/traditionId/claimRefs + no reversed where supportsReversed=false
+  // 5. Interpretations: valid cardId/traditionId/claimRefs/contexts + contextProvenance alignment
   for (const interp of dataset.interpretations) {
     if (!cardIds.has(interp.cardId)) {
       errors.push(`Interpretation "${interp.id}" references nonexistent card "${interp.cardId}"`);
@@ -264,9 +388,38 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`Interpretation "${interp.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkNotRejectedActiveRecord(
+      `Interpretation "${interp.id}"`,
+      interp.editorialStatus,
+      interp.provenance,
+      errors
+    );
     checkProvenanceSources(interp.provenance, `Interpretation "${interp.id}"`, sourceIds, errors);
+
+    const contextsRecord = interp.contexts as Record<string, unknown>;
+    for (const ctxKey of Object.keys(contextsRecord)) {
+      if (!VALID_INTERPRETATION_CONTEXT_KEYS.has(ctxKey as InterpretationContextKey)) {
+        errors.push(`Interpretation "${interp.id}" defines invalid context key "${ctxKey}"`);
+      }
+    }
+
     if (interp.contextProvenance) {
       for (const [ctxKey, ctxProv] of Object.entries(interp.contextProvenance)) {
+        if (!VALID_INTERPRETATION_CONTEXT_KEYS.has(ctxKey as InterpretationContextKey)) {
+          errors.push(
+            `Interpretation "${interp.id}" contextProvenance defines invalid context key "${ctxKey}"`
+          );
+        }
+        if (!contextsRecord[ctxKey]) {
+          errors.push(
+            `Interpretation "${interp.id}" defines orphan contextProvenance["${ctxKey}"] without matching contexts entry`
+          );
+        }
+        if (ctxProv?.editorialStatus === 'rejected') {
+          errors.push(
+            `Interpretation "${interp.id}" contextProvenance["${ctxKey}"] has editorialStatus="rejected" in active dataset`
+          );
+        }
         checkProvenanceSources(
           ctxProv,
           `Interpretation "${interp.id}" context "${ctxKey}"`,
@@ -277,10 +430,15 @@ export function validateKnowledgePackageIntegrity(
     }
   }
 
-  // 6. SymbolElements: deck_specific requires valid deckId
+  // 6. SymbolElements: deck_specific requires valid deckId; optional traditionId must exist
   for (const sym of dataset.symbols) {
     if (!cardIds.has(sym.cardId)) {
       errors.push(`SymbolElement "${sym.id}" references nonexistent card "${sym.cardId}"`);
+    }
+    if (sym.traditionId !== undefined && !traditionIds.has(sym.traditionId)) {
+      errors.push(
+        `SymbolElement "${sym.id}" references nonexistent tradition "${sym.traditionId}"`
+      );
     }
     if (sym.scope === 'deck_specific') {
       if (!sym.deckId || !deckIds.has(sym.deckId)) {
@@ -294,10 +452,16 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`SymbolElement "${sym.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkNotRejectedActiveRecord(
+      `SymbolElement "${sym.id}"`,
+      sym.editorialStatus,
+      sym.provenance,
+      errors
+    );
     checkProvenanceSources(sym.provenance, `SymbolElement "${sym.id}"`, sourceIds, errors);
   }
 
-  // 7. PsychologyProfiles & Correspondences & Numerology compatibility
+  // 7. PsychologyProfiles, Correspondences, Numerology & CourtRank compatibility
   const cardsById = new Map(dataset.cards.map((c) => [c.id, c]));
 
   for (const psych of dataset.psychologyProfiles) {
@@ -312,6 +476,12 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`PsychologyProfile "${psych.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkNotRejectedActiveRecord(
+      `PsychologyProfile "${psych.id}"`,
+      psych.editorialStatus,
+      psych.provenance,
+      errors
+    );
     checkProvenanceSources(psych.provenance, `PsychologyProfile "${psych.id}"`, sourceIds, errors);
   }
 
@@ -328,6 +498,12 @@ export function validateKnowledgePackageIntegrity(
         errors.push(`Correspondence "${corr.id}" references nonexistent claim "${cRef}"`);
       }
     }
+    checkNotRejectedActiveRecord(
+      `Correspondence "${corr.id}"`,
+      corr.editorialStatus,
+      corr.provenance,
+      errors
+    );
     checkProvenanceSources(corr.provenance, `Correspondence "${corr.id}"`, sourceIds, errors);
     if (
       card &&
@@ -371,6 +547,14 @@ export function validateKnowledgePackageIntegrity(
     for (const cRef of numProf.claimRefs) {
       if (!claimIds.has(cRef)) {
         errors.push(`NumerologyProfile "${numProf.id}" references nonexistent claim "${cRef}"`);
+      }
+    }
+  }
+
+  for (const courtProf of dataset.courtRankProfiles) {
+    for (const cRef of courtProf.claimRefs) {
+      if (!claimIds.has(cRef)) {
+        errors.push(`CourtRankProfile "${courtProf.id}" references nonexistent claim "${cRef}"`);
       }
     }
   }
@@ -447,16 +631,59 @@ export function validateKnowledgePackageIntegrity(
     }
   }
 
-  // 9. SynthesisRule AST & Claim checks
+  // 9. SynthesisRule AST, applicability, card references & provenance checks
   for (const rule of dataset.synthesisRules) {
     const astCheck = validateAstNode(rule.condition);
     if (!astCheck.valid) {
       errors.push(`SynthesisRule "${rule.id}" invalid AST: ${astCheck.errors.join('; ')}`);
+    } else {
+      const referencedCards: string[] = [];
+      collectAstCardRefs(rule.condition, referencedCards);
+      for (const cId of referencedCards) {
+        if (!cardIds.has(cId)) {
+          errors.push(`SynthesisRule "${rule.id}" AST references nonexistent card "${cId}"`);
+        }
+      }
     }
+
+    if (rule.applicableTraditions !== 'all') {
+      if (!Array.isArray(rule.applicableTraditions) || rule.applicableTraditions.length === 0) {
+        errors.push(`SynthesisRule "${rule.id}" must specify non-empty applicableTraditions or "all"`);
+      } else {
+        for (const tid of rule.applicableTraditions) {
+          if (!traditionIds.has(tid)) {
+            errors.push(`SynthesisRule "${rule.id}" references nonexistent tradition "${tid}"`);
+          }
+        }
+      }
+    }
+
+    if (rule.applicableContexts !== 'all') {
+      if (!Array.isArray(rule.applicableContexts) || rule.applicableContexts.length === 0) {
+        errors.push(`SynthesisRule "${rule.id}" must specify non-empty applicableContexts or "all"`);
+      } else {
+        for (const ctx of rule.applicableContexts) {
+          if (!VALID_INTERPRETATION_CONTEXT_KEYS.has(ctx)) {
+            errors.push(`SynthesisRule "${rule.id}" references invalid context "${ctx}"`);
+          }
+        }
+      }
+    }
+
     for (const cRef of rule.claimRefs) {
       if (!claimIds.has(cRef)) {
         errors.push(`SynthesisRule "${rule.id}" references nonexistent claim "${cRef}"`);
       }
+    }
+
+    checkNotRejectedActiveRecord(
+      `SynthesisRule "${rule.id}"`,
+      rule.editorialStatus,
+      rule.provenance,
+      errors
+    );
+    if (rule.kind === 'curated_combination' && !rule.provenance) {
+      errors.push(`Curated SynthesisRule "${rule.id}" must define complete provenance`);
     }
     checkProvenanceSources(rule.provenance, `SynthesisRule "${rule.id}"`, sourceIds, errors);
   }

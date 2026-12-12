@@ -302,6 +302,9 @@ export function evaluateSynthesisRules(
 
   return rules
     .filter((rule) => {
+      if (rule.editorialStatus === 'rejected') {
+        return false;
+      }
       if (
         rule.applicableTraditions !== 'all' &&
         !rule.applicableTraditions.includes(ctx.traditionId)

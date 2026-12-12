@@ -88,6 +88,8 @@ export const UI_COPY = {
       resetFilters: 'Сбросить фильтры',
       soundOn: 'Выключить фоновую музыку',
       soundOff: 'Включить фоновую музыку',
+      storageQuotaError: 'Локальное хранилище переполнено. Экспортируйте резервную копию и освободите место.',
+      storageSaveError: 'Не удалось сохранить данные в локальном хранилище устройства.',
     },
     periods: {
       day: 'День',
@@ -463,6 +465,8 @@ export const UI_COPY = {
       resetFilters: 'Скинути фільтри',
       soundOn: 'Вимкнути фонову музику',
       soundOff: 'Увімкнути фонову музику',
+      storageQuotaError: 'Локальне сховище переповнене. Експортуйте резервну копію та звільніть місце.',
+      storageSaveError: 'Не вдалося зберегти дані в локальному сховищі пристрою.',
     },
     periods: {
       day: 'День',
@@ -838,6 +842,8 @@ export const UI_COPY = {
       resetFilters: 'Reset filters',
       soundOn: 'Mute ambient audio',
       soundOff: 'Enable ambient audio',
+      storageQuotaError: 'Local device storage is full. Export a JSON backup and clear space.',
+      storageSaveError: 'Failed to save changes to local device storage.',
     },
     periods: {
       day: 'Day',

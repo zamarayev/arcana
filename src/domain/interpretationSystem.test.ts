@@ -1672,13 +1672,13 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     consoleErrorSpy.mockRestore();
   });
 
-  it('4. ReadingSynthesisPanel renders localized v4.2 interactionType and provenance attribution in RU/EN', () => {
+  it('4. ReadingSynthesisPanel excludes Thoth-only combinations in RWS and renders RWS-compatible interactionType and provenance in RU/EN', () => {
     const rwsConfig: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'primary',
     };
-    const cards = [
+    const thothOnlyPair = [
       {
         positionId: 'pos-1',
         positionKey: 'choices',
@@ -1703,28 +1703,91 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       },
     ];
 
-    const ruHtml = renderToStaticMarkup(
+    const leakedCheckHtml = renderToStaticMarkup(
       React.createElement(ReadingSynthesisPanel, {
-        cards,
-        interpretationConfig: rwsConfig,
-        contextKey: 'choices',
-        locale: 'ru',
-      })
-    );
-    expect(ruHtml).toContain(UI_COPY.ru.spreads.interactionTypes.compensation);
-    expect(ruHtml).toContain('ARCANA Synthesis + Crowley Book of Thoth');
-
-    const enHtml = renderToStaticMarkup(
-      React.createElement(ReadingSynthesisPanel, {
-        cards,
+        cards: thothOnlyPair,
         interpretationConfig: rwsConfig,
         contextKey: 'choices',
         locale: 'en',
       })
     );
-    expect(enHtml).toContain(UI_COPY.en.spreads.interactionTypes.compensation);
-    expect(enHtml).toContain('ARCANA Synthesis + Crowley Book of Thoth');
+    expect(leakedCheckHtml).toContain(UI_COPY.en.spreads.noKeyCombinations);
+    expect(leakedCheckHtml).not.toContain('Crowley');
+    expect(leakedCheckHtml).not.toContain('Adjustment');
+
+    const rwsPair = [
+      {
+        ...thothOnlyPair[0],
+        cardId: 'major-02-high-priestess',
+        cardName: CARDS_BY_ID['major-02-high-priestess'].name,
+      },
+      {
+        ...thothOnlyPair[1],
+        cardId: 'major-05-hierophant',
+        cardName: CARDS_BY_ID['major-05-hierophant'].name,
+      },
+    ];
+
+    const ruHtml = renderToStaticMarkup(
+      React.createElement(ReadingSynthesisPanel, {
+        cards: rwsPair,
+        interpretationConfig: rwsConfig,
+        contextKey: 'choices',
+        locale: 'ru',
+      })
+    );
+    expect(ruHtml).toContain(UI_COPY.ru.spreads.interactionTypes.contradiction);
+    expect(ruHtml).toContain('ARCANA Curated Pair — Inner Gnosis vs Public Doctrine');
+    expect(ruHtml).not.toContain('Crowley');
+
+    const enHtml = renderToStaticMarkup(
+      React.createElement(ReadingSynthesisPanel, {
+        cards: rwsPair,
+        interpretationConfig: rwsConfig,
+        contextKey: 'choices',
+        locale: 'en',
+      })
+    );
+    expect(enHtml).toContain(UI_COPY.en.spreads.interactionTypes.contradiction);
+    expect(enHtml).toContain('ARCANA Curated Pair — Inner Gnosis vs Public Doctrine');
     expect(enHtml).not.toMatch(/[\u0400-\u04FF]/);
+
+    // Defense-in-depth: even if a legacy synthesisSnapshot carries a Thoth combo, ReadingSynthesisPanel filters it out under RWS
+    const baseSynth = synthesizeReading(thothOnlyPair, { traditionId: 'rws', contextKey: 'choices' })!;
+    const poisonedSynth = {
+      ...baseSynth,
+      keyCombinations: [
+        {
+          ruleId: 'combo-v42-01-fool-justice',
+          cards: ['major-00-fool', 'major-11-justice'] as [string, string],
+          cardNames: [CARDS_BY_ID['major-00-fool'].name, CARDS_BY_ID['major-11-justice'].name] as [
+            typeof CARDS_BY_ID['major-00-fool']['name'],
+            typeof CARDS_BY_ID['major-11-justice']['name'],
+          ],
+          positionOrders: [1, 2] as [number, number],
+          theme: { ru: 'Шут + Справедливость', uk: 'Блазень + Справедливість', en: 'Fool + Justice' },
+          meaning: { ru: 'Adjustment VIII', uk: 'Adjustment VIII', en: 'Adjustment VIII' },
+          provenance: {
+            sourceRefs: ['src-crowley-thoth-1944'],
+            origin: 'editorial_interpretation' as const,
+            confidence: 'high' as const,
+            editorialStatus: 'approved' as const,
+            pageOrSection: 'ARCANA Synthesis + Crowley Book of Thoth (0 + VIII axis)',
+          },
+        },
+      ],
+    };
+    const filteredHtml = renderToStaticMarkup(
+      React.createElement(ReadingSynthesisPanel, {
+        cards: thothOnlyPair,
+        synthesis: poisonedSynth,
+        interpretationConfig: rwsConfig,
+        contextKey: 'choices',
+        locale: 'en',
+      })
+    );
+    expect(filteredHtml).not.toContain('Crowley Book of Thoth');
+    expect(filteredHtml).toContain(UI_COPY.en.spreads.noKeyCombinations);
   });
 });
 

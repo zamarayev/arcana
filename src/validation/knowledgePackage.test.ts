@@ -28,6 +28,7 @@ import {
   KNOWLEDGE_PACKAGE_V4,
   MANIFEST_V4,
   SOLAR_MODEL_V4,
+  SOURCES,
   SOURCES_BY_ID,
   SPREADS_V4,
   SUPPLEMENT_V4_1_META,
@@ -48,6 +49,7 @@ import { validateAstNode } from '../engine/synthesis/astSynthesis';
 import { validateAgainstSchema } from './schemaValidator';
 import {
   validateKnowledgePackageIntegrity,
+  validateSourcesRegistryParity,
   type KnowledgePackageDataset,
 } from './integrityValidator';
 
@@ -500,9 +502,24 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
         'jungian_lens:reversed': 56,
       });
 
+      expect(rawSourcesRegistry.sources).toHaveLength(SOURCES.length);
+      expect(SOURCES).toHaveLength(20);
+      expect(
+        validateSourcesRegistryParity(SOURCES, rawSourcesRegistry.sources)
+      ).toEqual([]);
+
+      const regIds = new Set(rawSourcesRegistry.sources.map((s) => s.id));
+      for (const src of SOURCES) {
+        expect(regIds.has(src.id)).toBe(true);
+      }
+
       for (const regSrc of rawSourcesRegistry.sources) {
         expect(SOURCES_BY_ID[regSrc.id]).toBeDefined();
-        expect(SOURCES_BY_ID[regSrc.id].url).toBeTruthy();
+        if (regSrc.url) {
+          expect(SOURCES_BY_ID[regSrc.id].url).toBe(regSrc.url);
+        } else {
+          expect(SOURCES_BY_ID[regSrc.id].url).toBeUndefined();
+        }
       }
     });
 
@@ -679,7 +696,77 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.valid).toBe(false);
       expect(rep.errors.some((e) => e.includes('src-nonexistent-404'))).toBe(true);
     });
+
+    it('rejects curated_combination rule missing provenance', () => {
+      const ds = cloneDataset();
+      const rule = ds.synthesisRules.find((r) => r.kind === 'curated_combination')!;
+      delete rule.provenance;
+      const rep = validateKnowledgePackageIntegrity(ds);
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes(rule.id) && e.includes('provenance'))).toBe(true);
+    });
+
+    it('rejects SynthesisRule referencing nonexistent card in AST has_pair / contains_card', () => {
+      const ds = cloneDataset();
+      const rule = ds.synthesisRules.find((r) => r.condition.op === 'has_pair')!;
+      rule.condition = {
+        op: 'has_pair',
+        cardA: 'major_99_nonexistent',
+        cardB: 'major_01_magician',
+      };
+      const rep = validateKnowledgePackageIntegrity(ds);
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes('major_99_nonexistent'))).toBe(true);
+    });
+
+    it('rejects SynthesisRule with empty or nonexistent applicableTraditions / applicableContexts', () => {
+      const ds = cloneDataset();
+      const rule = ds.synthesisRules[0];
+      rule.applicableTraditions = [];
+      rule.applicableContexts = ['nonexistent_context' as typeof rule.applicableContexts extends infer _ ? never : never];
+      const rep = validateKnowledgePackageIntegrity(ds);
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes('applicableTraditions'))).toBe(true);
+      expect(rep.errors.some((e) => e.includes('nonexistent_context'))).toBe(true);
+    });
+
+    it('rejects orphan or rejected contextProvenance on Interpretation', () => {
+      const ds = cloneDataset();
+      const interp = ds.interpretations.find((i) => i.contexts.general && i.contextProvenance?.general)!;
+      interp.contextProvenance!.advice = {
+        ...interp.contextProvenance!.general!,
+        editorialStatus: 'rejected',
+      };
+      delete interp.contexts.advice;
+      const rep = validateKnowledgePackageIntegrity(ds);
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes('orphan contextProvenance["advice"]'))).toBe(true);
+      expect(rep.errors.some((e) => e.includes('editorialStatus="rejected"'))).toBe(true);
+    });
+
+    it('rejects Deck or SymbolElement with nonexistent traditionId', () => {
+      const ds = cloneDataset();
+      ds.decks[0].traditionId = 'unknown_tradition' as typeof ds.decks[0]['traditionId'];
+      ds.symbols[0].traditionId = 'unknown_symbol_tradition' as NonNullable<typeof ds.symbols[0]['traditionId']>;
+      const rep = validateKnowledgePackageIntegrity(ds);
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes('unknown_tradition'))).toBe(true);
+      expect(rep.errors.some((e) => e.includes('unknown_symbol_tradition'))).toBe(true);
+    });
+
+    it('rejects source registry parity mismatch or URL drift', () => {
+      const ds = cloneDataset();
+      const rep = validateKnowledgePackageIntegrity(ds, {
+        registrySources: rawSourcesRegistry.sources
+          .filter((s) => s.id !== 'src-arcana-editorial-v4')
+          .map((s) => (s.id === 'src-waite-1910' ? { ...s, url: 'https://example.org/drift' } : s)),
+      });
+      expect(rep.valid).toBe(false);
+      expect(rep.errors.some((e) => e.includes('src-arcana-editorial-v4'))).toBe(true);
+      expect(rep.errors.some((e) => e.includes('URL mismatch'))).toBe(true);
+    });
   });
 });
+
 
 

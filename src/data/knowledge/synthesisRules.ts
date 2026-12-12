@@ -348,7 +348,7 @@ const CURATED_COMBO_RULES: SynthesisRule[] = rawCombos.map((combo, index) => {
     kind: 'curated_combination',
     interactionType: index % 2 === 0 ? 'reinforcement' : 'complement',
     priority: 98,
-    applicableTraditions: 'all',
+    applicableTraditions: ['arcana_editorial', 'rws'],
     applicableContexts: 'all',
     condition: {
       op: 'has_pair',

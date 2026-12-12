@@ -10,6 +10,7 @@ import {
 } from './domain/swipe';
 import type { ReadingRecord, UserSettings } from './domain/types';
 import type { TraditionId } from './domain/types/knowledge';
+import { UI_COPY } from './i18n/translations';
 import {
   DEFAULT_SETTINGS,
   extractInterpretationConfig,
@@ -18,6 +19,7 @@ import {
   loadSyncQueueCount,
   saveSettings,
   softDeleteReading,
+  StorageError,
   upsertReading,
   wipeAllLocalData,
 } from './infrastructure/storage';
@@ -50,6 +52,7 @@ export function App() {
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
   const [loaded, setLoaded] = useState(false);
+  const [storageError, setStorageError] = useState<string | null>(null);
 
   const swipeAreaRef = useRef<HTMLElement | null>(null);
   const activeTabRef = useRef<MainTab>(activeTab);
@@ -64,17 +67,36 @@ export function App() {
     subRouteRef.current = subRoute;
   }, [subRoute]);
 
+  const reportStorageError = useCallback(
+    (err: unknown, locale: UserSettings['locale']) => {
+      console.warn('[arcana/app] Storage operation failed:', err);
+      const t = UI_COPY[locale];
+      if (err instanceof StorageError && err.code === 'quota_exceeded') {
+        setStorageError(t.common.storageQuotaError);
+      } else {
+        setStorageError(t.common.storageSaveError);
+      }
+    },
+    []
+  );
+
   const refreshData = useCallback(async () => {
-    const [loadedSettings, loadedReadings, queueCount] = await Promise.all([
-      loadSettings(),
-      loadReadings(),
-      loadSyncQueueCount(),
-    ]);
-    setSettings(loadedSettings);
-    setReadings(loadedReadings);
-    setPendingSyncCount(queueCount);
-    setLoaded(true);
-  }, []);
+    try {
+      const [loadedSettings, loadedReadings, queueCount] = await Promise.all([
+        loadSettings(),
+        loadReadings(),
+        loadSyncQueueCount(),
+      ]);
+      setSettings(loadedSettings);
+      setReadings(loadedReadings);
+      setPendingSyncCount(queueCount);
+      setStorageError(null);
+    } catch (err) {
+      reportStorageError(err, settings.locale);
+    } finally {
+      setLoaded(true);
+    }
+  }, [reportStorageError, settings.locale]);
 
   useEffect(() => {
     void refreshData();
@@ -95,23 +117,36 @@ export function App() {
     };
   }, []);
 
-  const handleUpdateSettings = useCallback(async (next: UserSettings) => {
-    setSettings(next);
-    await saveSettings(next);
-  }, []);
+  const handleUpdateSettings = useCallback(
+    async (next: UserSettings) => {
+      setSettings(next);
+      try {
+        await saveSettings(next);
+        setStorageError(null);
+      } catch (err) {
+        reportStorageError(err, next.locale);
+      }
+    },
+    [reportStorageError]
+  );
 
   const interpretationConfig = useMemo(
     () => extractInterpretationConfig(settings),
     [settings]
   );
 
-  const handlePersistSoundEnabled = useCallback((enabled: boolean) => {
-    setSettings((prev) => {
-      const next = { ...prev, soundEnabled: enabled };
-      void saveSettings(next);
-      return next;
-    });
-  }, []);
+  const handlePersistSoundEnabled = useCallback(
+    (enabled: boolean) => {
+      setSettings((prev) => {
+        const next = { ...prev, soundEnabled: enabled };
+        void saveSettings(next)
+          .then(() => setStorageError(null))
+          .catch((err) => reportStorageError(err, next.locale));
+        return next;
+      });
+    },
+    [reportStorageError]
+  );
 
   const { isSoundOn, toggleSound } = useAmbientAudio({
     soundEnabled: Boolean(settings.soundEnabled),
@@ -125,19 +160,34 @@ export function App() {
   };
 
   const handleSaveReading = async (reading: ReadingRecord) => {
-    await upsertReading(reading, settings.syncEnabled);
-    await refreshData();
+    try {
+      await upsertReading(reading, settings.syncEnabled);
+      setStorageError(null);
+      await refreshData();
+    } catch (err) {
+      reportStorageError(err, settings.locale);
+    }
   };
 
   const handleDeleteReading = async (reading: ReadingRecord) => {
-    await softDeleteReading(reading, settings.syncEnabled);
-    await refreshData();
+    try {
+      await softDeleteReading(reading, settings.syncEnabled);
+      setStorageError(null);
+      await refreshData();
+    } catch (err) {
+      reportStorageError(err, settings.locale);
+    }
   };
 
   const handleWipeAllData = async () => {
-    await wipeAllLocalData();
-    setSelectedHistoryReading(null);
-    await refreshData();
+    try {
+      await wipeAllLocalData();
+      setSelectedHistoryReading(null);
+      setStorageError(null);
+      await refreshData();
+    } catch (err) {
+      reportStorageError(err, settings.locale);
+    }
   };
 
   const selectMainTab = useCallback(
@@ -493,6 +543,21 @@ export function App() {
         className="relative z-10 w-full flex-1 overflow-x-clip touch-pan-y overscroll-x-none"
       >
         <div className="mx-auto max-w-6xl px-6 pt-7 pb-28 sm:px-10 sm:pt-9 md:px-12 md:pt-10 md:pb-16">
+          {storageError && (
+            <div
+              role="alert"
+              className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-[#B8A6A0]/50 bg-[#222438] px-4 py-3 text-sm text-[#F5F1F5]"
+            >
+              <span>{storageError}</span>
+              <button
+                type="button"
+                onClick={() => setStorageError(null)}
+                className="shrink-0 rounded-lg border border-[#77718D]/40 px-3 py-1 text-xs font-medium text-[#D2B982] hover:border-[#D2B982]"
+              >
+                {UI_COPY[settings.locale].common.close}
+              </button>
+            </div>
+          )}
           <div
             style={{
               transform: dragOffsetX !== 0 ? `translate3d(${dragOffsetX}px, 0, 0)` : undefined,

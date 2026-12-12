@@ -799,16 +799,24 @@ function formatComboTheme(rec: V42CombinationRecord): V42LocalizedText {
 }
 
 function buildComboAdvice(rec: V42CombinationRecord): V42LocalizedText {
-  const primaryTradition = rec.traditionIds[0] ?? 'arcana_editorial';
-  const trad = TRADITIONS_BY_ID[primaryTradition];
-  const tradRu = trad?.name.translations.ru?.text ?? primaryTradition;
-  const tradUk = trad?.name.translations.uk?.text ?? primaryTradition;
-  const tradEn = trad?.name.translations.en?.text ?? primaryTradition;
+  const validTraditions = rec.traditionIds.filter((tid) => Boolean(TRADITIONS_BY_ID[tid]));
+  const ids = validTraditions.length > 0 ? validTraditions : (['arcana_editorial'] as TraditionId[]);
+  const tradRu = ids.map((id) => TRADITIONS_BY_ID[id]?.name.translations.ru?.text ?? id).join(', ');
+  const tradUk = ids.map((id) => TRADITIONS_BY_ID[id]?.name.translations.uk?.text ?? id).join(', ');
+  const tradEn = ids.map((id) => TRADITIONS_BY_ID[id]?.name.translations.en?.text ?? id).join(', ');
+
+  if (ids.length === 1) {
+    return {
+      ru: `Считывайте эту связку как единый смысловой узел (традиция: ${tradRu}).`,
+      uk: `Зчитуйте цю зв’язку як єдиний смисловий вузол (традиція: ${tradUk}).`,
+      en: `Read this pair as an integrated focal point (tradition: ${tradEn}).`,
+    };
+  }
 
   return {
-    ru: `Считывайте эту связку как единый смысловой узел (основная традиция: ${tradRu}).`,
-    uk: `Зчитуйте цю зв’язку як єдиний смисловий вузол (основна традиція: ${tradUk}).`,
-    en: `Read this pair as an integrated focal point (primary tradition: ${tradEn}).`,
+    ru: `Считывайте эту связку как единый смысловой узел (применимые традиции: ${tradRu}).`,
+    uk: `Зчитуйте цю зв’язку як єдиний смисловий вузол (застосовні традиції: ${tradUk}).`,
+    en: `Read this pair as an integrated focal point (applicable traditions: ${tradEn}).`,
   };
 }
 
@@ -858,13 +866,16 @@ export function buildV42SynthesisRules(baseRules: SynthesisRule[]): SynthesisRul
     if (!CARDS_V4_BY_ID[rec.cardA] || !CARDS_V4_BY_ID[rec.cardB]) continue;
     existingIds.add(rec.id);
 
+    const validTraditions = rec.traditionIds.filter((tid) => Boolean(TRADITIONS_BY_ID[tid]));
+    if (validTraditions.length === 0) continue;
+
     const status = rec.provenance.editorialStatus;
     v42Curated.push({
       id: rec.id,
       kind: 'curated_combination',
       interactionType: rec.interactionType,
       priority: 96,
-      applicableTraditions: rec.traditionIds.length > 0 ? [...rec.traditionIds] : 'all',
+      applicableTraditions: [...validTraditions],
       applicableContexts: rec.contexts.length > 0 ? [...rec.contexts] : 'all',
       condition: {
         op: 'has_pair',

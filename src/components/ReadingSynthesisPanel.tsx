@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lucide-react';
 import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
+import { SYNTHESIS_RULES_V4 } from '../data/knowledge/synthesisRules';
+import { TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
 import { isSynthesisSupportedForTradition, synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
@@ -8,8 +10,10 @@ import type {
   Locale,
   ReadingSynthesis,
 } from '../domain/types';
-import type { InterpretationContextKey } from '../domain/types/knowledge';
+import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+
+const SYNTHESIS_RULES_BY_ID = new Map(SYNTHESIS_RULES_V4.map((rule) => [rule.id, rule]));
 
 interface ReadingSynthesisPanelProps {
   cards: DrawnCardRecord[];
@@ -30,6 +34,13 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   const [promptOpen, setPromptOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
+  const targetTradition: TraditionId | undefined = interpretationConfig
+    ? interpretationConfig.interpretationDisplayMode === 'additional_only' &&
+      interpretationConfig.standaloneTraditionId
+      ? interpretationConfig.standaloneTraditionId
+      : interpretationConfig.baseInterpretationSystem
+    : undefined;
+
   const isAdditionalOnlyUnsupported =
     interpretationConfig?.interpretationDisplayMode === 'additional_only' &&
     (!interpretationConfig.standaloneTraditionId ||
@@ -40,18 +51,27 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
       return undefined;
     }
     if (synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand) {
-      return synthesis;
+      if (!targetTradition) {
+        return synthesis;
+      }
+      const filteredCombos = synthesis.keyCombinations.filter((combo) => {
+        if (!combo.ruleId) return true;
+        const rule = SYNTHESIS_RULES_BY_ID.get(combo.ruleId);
+        if (!rule) return true;
+        return (
+          rule.applicableTraditions === 'all' ||
+          rule.applicableTraditions.includes(targetTradition)
+        );
+      });
+      return filteredCombos.length === synthesis.keyCombinations.length
+        ? synthesis
+        : { ...synthesis, keyCombinations: filteredCombos };
     }
-    if (interpretationConfig) {
-      const targetTradition =
-        interpretationConfig.interpretationDisplayMode === 'additional_only' &&
-        interpretationConfig.standaloneTraditionId
-          ? interpretationConfig.standaloneTraditionId
-          : interpretationConfig.baseInterpretationSystem;
+    if (targetTradition) {
       return synthesizeReading(cards, { traditionId: targetTradition, contextKey });
     }
     return synthesizeReading(cards, { contextKey });
-  }, [synthesis, cards, interpretationConfig, contextKey, isAdditionalOnlyUnsupported]);
+  }, [synthesis, cards, targetTradition, contextKey, isAdditionalOnlyUnsupported]);
 
   if (cards.length < 2) {
     return null;
@@ -138,7 +158,18 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
               const interactionLabel = combo.interactionType
                 ? t.spreads.interactionTypes[combo.interactionType]
                 : undefined;
-              const comboSourceTitle = (combo.provenance?.sourceRefs ?? [])
+              const preferredSourceIds = new Set(
+                targetTradition ? TRADITIONS_BY_ID[targetTradition]?.sourceRefs ?? [] : []
+              );
+              const comboSourceRefs = combo.provenance?.sourceRefs ?? [];
+              const prioritizedRefs =
+                preferredSourceIds.size > 0
+                  ? [
+                      ...comboSourceRefs.filter((sRef) => preferredSourceIds.has(sRef)),
+                      ...comboSourceRefs.filter((sRef) => !preferredSourceIds.has(sRef)),
+                    ]
+                  : comboSourceRefs;
+              const comboSourceTitle = prioritizedRefs
                 .map((sRef) => SOURCES_BY_ID[sRef]?.title)
                 .find(Boolean);
               const comboAttribution =

@@ -76,18 +76,28 @@ describe('tarot-library-arcana integration', () => {
     expect(legacyEnSynthesis?.keyCombinations[0].theme.en).toBe('Bold Start with Full Resources');
     expect(legacyEnSynthesis?.keyCombinations[0].provenance?.sourceRefs).toContain('src-arcana-library-v1');
 
-    const v42ComboSynthesis = synthesizeReading(
+    const leakedThothInRws = synthesizeReading(
       [
         { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
         { cardId: 'major-11-justice', orientation: 'upright', revealOrder: 2 },
       ],
       { traditionId: 'rws', contextKey: 'choices' }
     );
+    expect(leakedThothInRws?.keyCombinations).toHaveLength(0);
+
+    const v42ComboSynthesis = synthesizeReading(
+      [
+        { cardId: 'major-02-high-priestess', orientation: 'upright', revealOrder: 1 },
+        { cardId: 'major-05-hierophant', orientation: 'upright', revealOrder: 2 },
+      ],
+      { traditionId: 'rws', contextKey: 'choices' }
+    );
     expect(v42ComboSynthesis?.keyCombinations).toHaveLength(1);
     const combo = v42ComboSynthesis!.keyCombinations[0];
-    expect(combo.ruleId).toBe('combo-v42-01-fool-justice');
-    expect(combo.interactionType).toBe('compensation');
-    expect(combo.provenance?.sourceRefs).toContain('src-crowley-thoth-1944');
+    expect(combo.ruleId).toBe('combo-v42-03-priestess-hierophant');
+    expect(combo.interactionType).toBe('contradiction');
+    expect(combo.provenance?.sourceRefs).toContain('src-waite-1910');
+    expect(combo.provenance?.sourceRefs).not.toContain('src-crowley-thoth-1944');
     expect(combo.meaning.en?.length).toBeGreaterThan(20);
   });
 
@@ -117,4 +127,133 @@ describe('tarot-library-arcana integration', () => {
     expect(wholenessIds).toContain('rule-four-elements-wholeness');
   });
 });
+
+import { getCard } from '../adapters/knowledgeAdapter';
+import { SYNTHESIS_RULES_V4 } from '../data/knowledge/synthesisRules';
+import { evaluateSynthesisRules } from '../engine/synthesis/astSynthesis';
+
+function evalCuratedComboIds(
+  cardIds: [string, string],
+  traditionId: Parameters<typeof evaluateSynthesisRules>[1]['traditionId'],
+  contextKey: Parameters<typeof evaluateSynthesisRules>[1]['contextKey'] = 'general'
+) {
+  const items = cardIds.map((id, idx) => ({
+    card: getCard(id)!,
+    orientation: 'upright' as const,
+    revealOrder: idx + 1,
+  }));
+  return evaluateSynthesisRules(SYNTHESIS_RULES_V4, {
+    items,
+    traditionId,
+    contextKey,
+  }).filter((r) => r.kind === 'curated_combination');
+}
+
+describe('tradition & context isolation in card combinations', () => {
+  it('excludes Thoth-specific combinations from RWS while keeping them in Thoth', () => {
+    const thothPairs: Array<{ cards: [string, string]; ctx: Parameters<typeof evaluateSynthesisRules>[1]['contextKey']; expectedId: string }> = [
+      { cards: ['major-00-fool', 'major-11-justice'], ctx: 'choices', expectedId: 'combo-v42-01-fool-justice' },
+      { cards: ['major-06-lovers', 'major-14-temperance'], ctx: 'love', expectedId: 'combo-v42-06-lovers-temperance' },
+      { cards: ['wands-02-two', 'wands-03-three'], ctx: 'career', expectedId: 'combo-v42-41-twowands-threewands' },
+      { cards: ['wands-12-knight', 'cups-12-knight'], ctx: 'love', expectedId: 'combo-v42-45-knightwands-knightcups' },
+    ];
+
+    for (const pair of thothPairs) {
+      const rwsSynth = synthesizeReading(
+        pair.cards.map((cardId, i) => ({ cardId, orientation: 'upright', revealOrder: i + 1 })),
+        { traditionId: 'rws', contextKey: pair.ctx }
+      );
+      expect(rwsSynth?.keyCombinations.some((c) => c.ruleId === pair.expectedId)).toBe(false);
+      expect(
+        rwsSynth?.keyCombinations.some((c) => c.provenance?.sourceRefs.includes('src-crowley-thoth-1944'))
+      ).toBe(false);
+
+      const thothRules = evalCuratedComboIds(pair.cards, 'thoth', pair.ctx);
+      expect(thothRules.map((r) => r.id)).toContain(pair.expectedId);
+    }
+  });
+
+  it('excludes Etteilla-specific combination from RWS and Marseille while keeping it in Etteilla', () => {
+    const rwsRules = evalCuratedComboIds(['major-12-hanged-man', 'major-19-sun'], 'rws', 'choices');
+    const marseilleRules = evalCuratedComboIds(
+      ['major-12-hanged-man', 'major-19-sun'],
+      'marseille',
+      'choices'
+    );
+    const etteillaRules = evalCuratedComboIds(
+      ['major-12-hanged-man', 'major-19-sun'],
+      'etteilla',
+      'choices'
+    );
+
+    expect(rwsRules.map((r) => r.id)).not.toContain('combo-v42-59-hangedman-sun-etteilla');
+    expect(marseilleRules.map((r) => r.id)).not.toContain('combo-v42-59-hangedman-sun-etteilla');
+    expect(etteillaRules.map((r) => r.id)).toContain('combo-v42-59-hangedman-sun-etteilla');
+    const etteillaRule = etteillaRules.find((r) => r.id === 'combo-v42-59-hangedman-sun-etteilla')!;
+    expect(etteillaRule.explanation.translations.ru?.text).not.toMatch(/RWS|Марсел/i);
+    expect(etteillaRule.explanation.translations.en?.text).not.toMatch(/RWS|Marseille/i);
+  });
+
+  it('excludes Jungian-sourced combinations from historical RWS while allowing ARCANA Editorial & Jungian Lens', () => {
+    const jungPairs: Array<{ cards: [string, string]; ctx: Parameters<typeof evaluateSynthesisRules>[1]['contextKey']; id: string; editorialAllowed: boolean }> = [
+      { cards: ['major-04-emperor', 'major-08-strength'], ctx: 'career', id: 'combo-v42-04-emperor-strength', editorialAllowed: true },
+      { cards: ['major-05-hierophant', 'major-15-devil'], ctx: 'self_discovery', id: 'combo-v42-05-hierophant-devil', editorialAllowed: false },
+      { cards: ['major-09-hermit', 'major-15-devil'], ctx: 'self_discovery', id: 'combo-v42-08-hermit-devil', editorialAllowed: false },
+      { cards: ['cups-07-seven', 'major-18-moon'], ctx: 'self_discovery', id: 'combo-v42-49-sevencups-moon', editorialAllowed: false },
+    ];
+
+    for (const pair of jungPairs) {
+      const rwsSynth = synthesizeReading(
+        pair.cards.map((cardId, i) => ({ cardId, orientation: 'upright', revealOrder: i + 1 })),
+        { traditionId: 'rws', contextKey: pair.ctx }
+      );
+      expect(rwsSynth?.keyCombinations.some((c) => c.ruleId === pair.id)).toBe(false);
+      expect(
+        rwsSynth?.keyCombinations.some((c) => c.provenance?.sourceRefs.includes('src-jung-1959'))
+      ).toBe(false);
+
+      const jungRules = evalCuratedComboIds(pair.cards, 'jungian_lens', pair.ctx);
+      expect(jungRules.map((r) => r.id)).toContain(pair.id);
+
+      const editorialSynth = synthesizeReading(
+        pair.cards.map((cardId, i) => ({ cardId, orientation: 'upright', revealOrder: i + 1 })),
+        { traditionId: 'arcana_editorial', contextKey: pair.ctx }
+      );
+      expect(editorialSynth?.keyCombinations.some((c) => c.ruleId === pair.id)).toBe(pair.editorialAllowed);
+    }
+  });
+
+  it('filters rules by both tradition and context before returning results and keeps ARCANA legacy combos out of non-base traditions', () => {
+    // Context isolation: Fool + Justice in Thoth matches 'choices', not 'finance'
+    expect(evalCuratedComboIds(['major-00-fool', 'major-11-justice'], 'thoth', 'choices').map((r) => r.id)).toContain(
+      'combo-v42-01-fool-justice'
+    );
+    expect(evalCuratedComboIds(['major-00-fool', 'major-11-justice'], 'thoth', 'finance')).toHaveLength(0);
+
+    // Context isolation: Priestess + Hierophant in RWS matches 'choices', not 'finance'
+    expect(evalCuratedComboIds(['major-02-high-priestess', 'major-05-hierophant'], 'rws', 'choices').map((r) => r.id)).toContain(
+      'combo-v42-03-priestess-hierophant'
+    );
+    expect(evalCuratedComboIds(['major-02-high-priestess', 'major-05-hierophant'], 'rws', 'finance')).toHaveLength(0);
+
+    // French Occult Alpha-Omega isolated from Marseille, Thoth, RWS, ARCANA Editorial
+    expect(evalCuratedComboIds(['major-01-magician', 'major-21-world'], 'french_occult', 'general').map((r) => r.id)).toContain(
+      'combo-v42-60-magician-world-french'
+    );
+    for (const otherTrad of ['marseille', 'thoth', 'rws', 'arcana_editorial'] as const) {
+      expect(evalCuratedComboIds(['major-01-magician', 'major-21-world'], otherTrad, 'general')).toHaveLength(0);
+    }
+
+    // Legacy ARCANA combos (rule-combo-1: Fool + Magician) stay scoped to arcana_editorial & rws only
+    expect(evalCuratedComboIds(['major-00-fool', 'major-01-magician'], 'arcana_editorial', 'general').map((r) => r.id)).toContain(
+      'rule-combo-1'
+    );
+    for (const nonBase of ['thoth', 'etteilla', 'marseille', 'french_occult', 'golden_dawn', 'jungian_lens'] as const) {
+      expect(evalCuratedComboIds(['major-00-fool', 'major-01-magician'], nonBase, 'general').map((r) => r.id)).not.toContain(
+        'rule-combo-1'
+      );
+    }
+  });
+});
+
 
