@@ -40,8 +40,33 @@ describe('Solar calendar domain rules', () => {
   });
 
   it('selects previous year cycle when reference date is before this year birthday', () => {
-    const cycle = computeSolarCycle(10, 20, new Date(Date.UTC(2026, 1, 10)));
+    const cycle = computeSolarCycle(10, 20, new Date(2026, 1, 10, 12, 0, 0));
     expect(cycle.cycleStart).toBe('2025-10-20');
     expect(cycle.cycleEnd).toBe('2026-10-19');
   });
+
+  it('uses local calendar date rather than UTC date on early-morning and late-evening boundaries', () => {
+    // Birthday May 15:
+    // 1) Local 00:15 on May 15 must already start the 2026-05-15 cycle (even when UTC is still May 14 in UTC+ timezones)
+    const earlyBirthdayMorning = new Date(2026, 4, 15, 0, 15, 0);
+    const onBirthdayMorning = computeSolarCycle(5, 15, earlyBirthdayMorning);
+    expect(onBirthdayMorning.cycleStart).toBe('2026-05-15');
+    expect(onBirthdayMorning.cycleEnd).toBe('2027-05-14');
+
+    // 2) Local 23:45 on May 14 must stay on the 2025-05-15..2026-05-14 cycle (even when UTC is already May 15 in UTC- timezones)
+    const lateEveNight = new Date(2026, 4, 14, 23, 45, 0);
+    const onBirthdayEve = computeSolarCycle(5, 15, lateEveNight);
+    expect(onBirthdayEve.cycleStart).toBe('2025-05-15');
+    expect(onBirthdayEve.cycleEnd).toBe('2026-05-14');
+  });
+
+  it('preserves contiguous calendar dates across DST transitions and year boundaries', () => {
+    const janCycle = computeSolarCycle(1, 31, new Date(2026, 2, 8, 2, 30, 0));
+    expect(janCycle.cycleStart).toBe('2026-01-31');
+    expect(janCycle.cycleEnd).toBe('2027-01-30');
+    expect(janCycle.months[1].startDate).toBe('2026-02-28');
+    expect(janCycle.months[1].endDate).toBe('2026-03-30');
+    expect(janCycle.months[11].endDate).toBe('2027-01-30');
+  });
 });
+

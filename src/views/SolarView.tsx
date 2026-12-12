@@ -85,10 +85,12 @@ export const SolarView: React.FC<SolarViewProps> = ({
   const maxDayForMonth = daysInMonth(2024, birthMonth); // Allow 29 for Feb
   const effectiveDay = Math.min(birthDay, maxDayForMonth);
 
-  const solarCycle = useMemo(
-    () => computeSolarCycle(birthMonth, effectiveDay, new Date(), feb29Policy),
-    [birthMonth, effectiveDay, feb29Policy]
-  );
+  const now = new Date();
+  const localDayKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  const solarCycle = useMemo(() => {
+    const [y, m, d] = localDayKey.split('-').map(Number);
+    return computeSolarCycle(birthMonth, effectiveDay, new Date(y, m - 1, d), feb29Policy);
+  }, [birthMonth, effectiveDay, localDayKey, feb29Policy]);
 
   const allSolarPositions = useMemo(() => {
     const central = {

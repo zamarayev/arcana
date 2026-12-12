@@ -74,10 +74,8 @@ export function computeSolarCycle(
   referenceDate: Date = new Date(),
   feb29Policy: Feb29Policy = 'march-1'
 ): SolarCycle {
-  const refUtc = new Date(
-    Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate())
-  );
-  const refYear = refUtc.getUTCFullYear();
+  const refYear = referenceDate.getFullYear();
+  const refUtc = new Date(Date.UTC(refYear, referenceDate.getMonth(), referenceDate.getDate()));
   const thisYearBirthday = resolveBirthdayInYear(birthMonth, birthDay, refYear, feb29Policy);
 
   const cycleStartYear = refUtc >= thisYearBirthday ? refYear : refYear - 1;

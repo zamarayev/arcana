@@ -28,5 +28,10 @@ jobs:
       - name: Unit & integration tests
         run: npm test
 
+      - name: Timezone boundary tests (Pacific/Kiritimati & America/Los_Angeles)
+        run: |
+          TZ=Pacific/Kiritimati npm test
+          TZ=America/Los_Angeles npm test
+
       - name: Production build
         run: npm run build
