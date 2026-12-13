@@ -1,10 +1,36 @@
 # ARCANA Knowledge Package v4.2 — Final Audit Report
 
-- **Audit Status**: `COMPLETE` (`COMPLETED_LOCAL`, zero critical errors, zero warnings)
+- **Audit Status**: `COMPLETED_LOCAL` (`validateKnowledgePackageIntegrity`: 0 critical errors, zero warnings; ряд продуктовых и правовых вопросов остаётся в статусе `NEEDS_OWNER_DECISION`)
 - **Package Version**: `4.2.0`
-- **Baseline Reference Commit**: `58b5c8c817c9c9aac774104293978fa23d3ae93a`
-- **Audit Date**: `2026-12-11`
-- **VCS Delivery State**: All changes validated locally in workspace; ready for user's single combined GitHub commit & push.
+- **Baseline Reference Commit**: `5386902a9e70088fab196d6b7c580cfd89290a28` (`zamarayev/arcana`, `main`; `HEAD: NOT_VERIFIABLE` из-за отсутствия `.git` в контейнере; первичный срез v4.2 от `2026-12-11` ссылался на `58b5c8c817c9c9aac774104293978fa23d3ae93a`)
+- **Audit Date**: `2026-12-11` (обновлено `2026-12-13` по итогам `PHASE 0–9`)
+- **VCS Delivery State**: Изменения проверены локально в рабочем каталоге; публикация в GitHub выполняется владельцем после закрытия открытых вопросов.
+
+### Область проверки: проверено / локальные тесты / не проверено
+- **Проверено автоматически в проекте:**
+  - `validateKnowledgePackageIntegrity(KNOWLEDGE_PACKAGE_V4)`: `valid: true`, `errors: 0`, `warnings: 0` (формула `zero warnings` относится исключительно к этому структурно-ссылочному валидатору пакета знаний, а не ко всему проекту или сборке Vite).
+  - Сборка и типы: `npm run lint` (`tsc --noEmit` — 0 ошибок), `npm run build` / `vite build` (успешно, при ожидаемом предупреждении Vite `chunkSizeWarningLimit` для отложенных JSON-чанков v4.2), `npm ci --dry-run`.
+  - Статические инварианты: отсутствие runtime `fetch('/assets/aistudio/...')`, отсутствие `.license` и `<a href={...url}>` в `src/views/*.tsx` и `src/components/*.tsx`, отсутствие `example.org` и низкоконтрастных заглушек `#77718D` в UI-компонентах.
+- **Проверено через локальные тесты (`vitest run`):**
+  - Все **13 наборов тестов (153 теста)**, включая `fake-indexeddb`, деградацию/реконсиляцию `storage.ts`, аудит 60 комбинаций традиций, Соляр по локальному календарю (в том числе в часовых поясах `Pacific/Kiritimati` и `America/Los_Angeles`), `lazyWithRetry`, Workbox/PWA-манифест, WCAG-контраст и UI-рендеринг (`renderToStaticMarkup` / `renderToReadableStream`) на `RU/UK/EN`.
+- **Не проверено / требует внешнего или ручного решения:**
+  - Юридический статус лицензий текстов (`CC BY-SA 4.0`, `Public Domain`), прав на аудио (`reiki.mp3`, `app_music3.mp3`) и иллюстрации, а также достоверность внешних URL источников (см. `D-004` и блок ниже).
+  - Ручное тестирование в реальных мобильных браузерах / на физических устройствах iOS/Android и установка Service Worker в production-домене (проверены только конфигурация Workbox, сборка `dist/sw.js` и unit/SSR-тесты).
+  - Живой `git diff` / `git status` относительно удалённого репозитория (`HEAD: NOT_VERIFIABLE`, `.git` отсутствует в контейнере).
+
+### Открытые вопросы владельца (`NEEDS_OWNER_DECISION` — `D-004`, `D-005` и ledger)
+- **`D-004` (права и атрибуция):**
+  - Неподтверждённые строки `CC BY-SA 4.0` / `Public Domain` в 5 записях `SOURCES` / `sources_registry_a386a6da.json` и `src/data/tarotLibrary.ts` (в UI вывод `license` скрыт в `ProvenanceFooter.tsx` и `EncyclopediaView.tsx`).
+  - Неподтверждённые/поисковые URL в реестре источников (`archive.org/search` для Regardie и Jung, `https://gallica.bnf.fr/` для Etteilla; кликабельные `<a href={src.url}>` скрыты в `ProvenanceFooter.tsx` и `EncyclopediaView.tsx`).
+  - Права на аудио (`public/audio/reiki.mp3`, отключённый `app_music3.mp3`), сгенерированные изображения и `15` неиспользуемых `.jpg` скриншотов в `public/assets/aistudio/` (`6.85 MB`).
+- **`D-005` и пункты ledger (`docs/ARCANA_CORRECTION_PROGRESS.md`):**
+  - `ShopView.tsx` / `src/data/shop.ts`: сейчас некликабельная демо-витрина с бейджем «Демо» и подписью «Пример продавца» до передачи реальных URL продавцов.
+  - Два lockfile (`package-lock.json` для `npm ci` + исходный `bun.lock`).
+  - Правило Соляра для 29 февраля (`feb29Policy`: `'march-1'` vs `'feb-28'`).
+  - `21` запись `card_combinations_bbc30f8f.json` для дополнительных традиций при текущем ограничении синтеза `'arcana_editorial' | 'rws'`.
+  - Записи `10, 12, 13, 44, 53, 57` в `card_combinations_bbc30f8f.json` с универсальным текстом при узкой атрибуции одной традицией.
+  - Единые `confidence: "high"` и `editorialStatus: "approved"` у всех `60` записей `card_combinations_bbc30f8f.json`, включая `combo-v42-59-hangedman-sun-etteilla` и записи со ссылкой на `src-jung-1959`.
+  - Дублирующиеся/смешанные ключи источников Регарди, Юнга, Леви–Папюса, запись `src-marseille-converse` и расхождение таксономии `sourceType` между JSON-реестром и runtime (`#6–#8` в ledger).
 
 ---
 
@@ -94,8 +120,8 @@ ARCANA Knowledge Package v4.2 has been implemented and integrated additively acr
 
 ## 8. Post-Audit Hardening Addendum (`MASTER CORRECTION TASK v2`, `2026-12-13`)
 
-Subsequent engineering phases (`PHASE 0–8`, tracked in `docs/ARCANA_CORRECTION_PROGRESS.md`) refined runtime delivery and verification while keeping the `v4.2.0` dataset counts intact:
-- **Code Splitting & Async Knowledge Modules**: Replaced synchronous heavy knowledge imports with cached async chunk loaders (`src/data/knowledge/asyncCache.ts`) and `React.lazy` + `lazyWithRetry` for 7 secondary views, reducing the initial JS chunk from `~8.05 MB` to `~743 kB` (`~194 kB` gzip).
+Subsequent engineering phases (`PHASE 0–9`, tracked in `docs/ARCANA_CORRECTION_PROGRESS.md`) refined runtime delivery and verification while keeping the `v4.2.0` dataset counts intact:
+- **Code Splitting & Async Knowledge Modules**: Replaced synchronous heavy knowledge imports with cached async chunk loaders (`src/data/knowledge/asyncCache.ts`) and `React.lazy` + `lazyWithRetry` (`Map`-cached by retry generation outside render) for 7 secondary views, reducing the initial JS chunk from `~8.05 MB` to `~743 kB` (`~194 kB` gzip).
 - **WebP & Offline-First Workbox PWA**: Generated `83` WebP card/media copies (`-89.8%`, originals intact), bundled `@fontsource` fonts locally, generated PNG PWA icons (`192/512/maskable/apple-touch-icon`), replaced `public/sw.js` with `vite-plugin-pwa` Workbox precaching (`50` shell/JS/CSS/woff2 entries) + bounded `.webp` runtime caching, and pruned duplicate `.json`/`.md` copies from `dist/assets/aistudio/` (`dist/` `106.36 -> 27.37 MB`).
-- **Provenance & Legal Caution (`D-004`)**: Added `ProvenanceFooter.tsx` for per-context `confidence` & source disclosure while hiding unconfirmed `license` strings and unverified `<a href>` source links in UI pending owner confirmation.
-- **Expanded Verification**: `13/13` Vitest suites (`150` tests including `fake-indexeddb`, multi-timezone Solar boundaries, Workbox/PWA checks, honest non-clickable `ShopView`, and WCAG AA contrast checks) + GitHub Actions CI.
+- **Provenance & Legal Caution (`D-004`)**: Added `ProvenanceFooter.tsx` for per-context `confidence` & source disclosure while hiding unconfirmed `license` strings (`selectedCard.license`, `src.license`) and unverified `<a href={src.url}>` source links in both `ProvenanceFooter.tsx` and `EncyclopediaView.tsx` pending owner confirmation.
+- **Expanded Verification**: `13/13` Vitest suites (`153` tests including `fake-indexeddb`, multi-timezone Solar boundaries, Workbox/PWA checks, honest non-clickable `ShopView` with demo badges, `lazyWithRetry` SSR suspense resolution, UI `license`/link guards, and WCAG AA contrast checks) + GitHub Actions CI.

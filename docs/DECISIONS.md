@@ -49,14 +49,16 @@
   - Активный фоновый аудиотрек — `public/audio/reiki.mp3`; прежний `public/audio/app_music3.mp3` отключён в `vite.config.ts` (`DISABLED_AMBIENT_TRACK_FILES`), но остаётся на диске.
   - Иллюстрации карт, обложки и символика хранятся в оригиналах `src/assets/images/` (`89` `.jpg`, включая `6` неиспользуемых файлов) и оптимизированных копиях `src/assets/images-webp/` (`83` `.webp`), а также в `public/assets/aistudio/` находятся `15` неиспользуемых `.jpg` скриншотов/исходников.
   - В `src/data/tarotLibrary.ts`, `src/data/knowledge/sourcesAndClaims.ts`, `public/assets/aistudio/sources_registry_a386a6da.json` и нижней сноске `src/views/EncyclopediaView.tsx` содержатся неподтверждённые строки `'Public Domain ...'` и `'CC BY-SA 4.0 ...'`, а часть URL в реестре источников требует верификации (поисковые URL `archive.org/search` и общая страница `gallica.bnf.fr`).
-- **Решение:** Правовые формулировки и внешние медиа-лицензии **не утверждены и не изменялись задним числом**. В качестве защитной меры в `src/components/ProvenanceFooter.tsx` вывод `src.license` и кликабельные ссылки `<a href={src.url}>` скрыты в UI до подтверждения владельца (данные в `SOURCES` и JSON-реестре сохранены без изменений; возврат описан в `docs/ARCANA_CORRECTION_PROGRESS.md`, пункты #11–#12).
+- **Решение:** Правовые формулировки и внешние медиа-лицензии **не утверждены и не изменялись задним числом**. В качестве защитной меры вывод `license` и кликабельных ссылок `<a href={src.url}>` скрыт во всём UI (данные в `SOURCES`, `src/data/tarotLibrary.ts` и JSON-реестре сохранены без изменений; условия возврата описаны в `docs/ARCANA_CORRECTION_PROGRESS.md`):
+  - `src/components/ProvenanceFooter.tsx` — скрыты строки `src.license` и ссылки `<a href={src.url}>`, `src.title` выводится обычным текстом;
+  - `src/views/EncyclopediaView.tsx` — скрыт вывод `selectedCard.license` в подвале карточки (при этом `selectedCard.sourceAttribution` сохранён), а в раскрытом списке источников скрыты `{src.license}` и `<a href={src.url}>` (`src.title` выводится обычным текстом).
 - **Последствия:**
   - До закрытия `D-004` лицензии текстов (`CC BY-SA 4.0` vs закрытая формулировка vs иной выбор), статус `reiki.mp3` / `app_music3.mp3`, права на сгенерированные изображения и судьба `15` неиспользуемых `.jpg` в `public/assets/aistudio/` требуют явного решения владельца (`NEEDS_OWNER_DECISION`).
   - Публичный релиз (этап 5 дорожной карты) блокируется до закрытия проверки прав.
 
 ---
 
-## D-005 — Открытые продуктовые и инфраструктурные решения (`PHASE 3–7`)
+## D-005 — Открытые продуктовые и инфраструктурные решения (`PHASE 3–8`)
 
 - **Дата:** 2026-12-13
 - **Статус:** открыто (зафиксировано в `docs/ARCANA_CORRECTION_PROGRESS.md`)
@@ -65,3 +67,5 @@
   2. **Два lockfile (`package-lock.json` и `bun.lock`):** `package-lock.json` синхронизирован для воспроизводимого `npm ci` в CI; исходный `bun.lock` сохранён без удаления до решения владельца о едином менеджере пакетов.
   3. **Соляр 29 февраля (`feb29Policy`):** в `src/domain/solar.ts` и `SolarView.tsx` поддержан переключатель `'march-1'` (по умолчанию) / `'feb-28'`, требует финального утверждения продуктового правила владельцем.
   4. **Дополнительные традиции в синтезе раскладов:** `21` из `60` записей `card_combinations_bbc30f8f.json` относятся к дополнительным традициям (`thoth`, `golden_dawn`, `french_occult`, `jungian_lens`, `marseille`, `etteilla`) и не участвуют в синтезе расклада при текущем ограничении `'arcana_editorial' | 'rws'`.
+  5. **Записи `10, 12, 13, 44, 53, 57` в `card_combinations_bbc30f8f.json`:** имеют универсальный по смыслу текст при узкой атрибуции одной традицией (`combo-v42-10-wheel-justice`, `combo-v42-12-judgement-world`, `combo-v42-13-magician-acewands`, `combo-v42-44-sevenwands-ninewands`, `combo-v42-53-fivewands-justice`, `combo-v42-57-sixwands-sun`); требуется решение владельца, расширять ли `traditionIds` или оставить узкую атрибуцию по источнику.
+  6. **`confidence: "high"` и `editorialStatus: "approved"` у всех 60 записей `card_combinations_bbc30f8f.json`:** включая `combo-v42-59-hangedman-sun-etteilla` (при предупреждении о сверке с оригиналом в `src-etteilla-1783` и общем статусе `review` для традиции Etteilla) и записи со ссылкой на `src-jung-1959` (в реестре описан как психологическая оптика без прямых значений Таро); требуется решение владельца о понижении до `medium`/`review`.

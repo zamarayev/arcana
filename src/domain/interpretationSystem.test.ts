@@ -2169,4 +2169,55 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     }
     consoleErrorSpy.mockRestore();
   });
+
+  it('6. Guarantees src/views and src/components do not render license fields or <a href={...url}> source links (SSR + source guard)', async () => {
+    const viewAndComponentSources = import.meta.glob(
+      ['../views/*.tsx', '../components/*.tsx'],
+      { eager: true, query: '?raw', import: 'default' }
+    ) as Record<string, string>;
+
+    const scannedPaths = Object.keys(viewAndComponentSources);
+    expect(scannedPaths.length).toBeGreaterThanOrEqual(10);
+
+    for (const [filePath, source] of Object.entries(viewAndComponentSources)) {
+      expect(source, `${filePath} must not render .license`).not.toMatch(/\.\s*license\b/);
+      expect(
+        source,
+        `${filePath} must not render <a href={...url}> source links`
+      ).not.toMatch(/<a\b[^>]*href=\{[^}]*\.url\b/);
+    }
+
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const CARDS_BY_ID = await loadCardsById();
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const arcanaCfg = saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    });
+    await warmEncyclopediaCardDetail('major-00-fool', arcanaCfg);
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      await warmCardInterpretationBlocks({
+        locale: loc,
+        config: arcanaCfg,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+      });
+      const encHtml = renderToStaticMarkup(
+        React.createElement(EncyclopediaView, {
+          locale: loc,
+          onBack: () => {},
+          initialCardId: 'major-00-fool',
+        })
+      );
+      expect(encHtml).toContain('ARCANA');
+      expect(encHtml).not.toContain('Public Domain');
+      expect(encHtml).not.toContain('CC BY-SA 4.0');
+      expect(encHtml).not.toContain('<a ');
+      expect(encHtml).not.toMatch(/<a\b[^>]*href=/i);
+    }
+    consoleErrorSpy.mockRestore();
+  });
 });

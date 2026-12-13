@@ -17,15 +17,15 @@
 
 ## 2. Покрытие тестами (`npm test` / `vitest run`)
 
-Выполнены все **13 наборов тестов (150/150 тестов пройдены)**:
+Выполнены все **13 наборов тестов (153/153 тестов пройдены)**:
 
 - `src/validation/knowledgePackage.test.ts` — 35 тестов (схемы, целостность v4.2, двусторонний паритет 20 источников, 7 контрольных сценариев, 14 негативных тестов, миграция legacy-записей).
-- `src/domain/interpretationSystem.test.ts` — 44 теста (двухуровневая система трактований, изоляция RU/UK/EN, `ProvenanceFooter` со скрытыми `license`/ссылками).
+- `src/domain/interpretationSystem.test.ts` — 45 тестов (двухуровневая система трактований, изоляция RU/UK/EN, `ProvenanceFooter` и `EncyclopediaView` со скрытыми `license`/ссылками).
 - `src/infrastructure/storage.test.ts` — 15 тестов (IndexedDB на `fake-indexeddb`, fallback-реконсиляция, conflict-safe импорт, деградированная миграция).
 - `src/domain/synthesis.test.ts` — 11 тестов (аудит 60 комбинаций, изоляция традиций, AST).
+- `src/domain/lazyViews.test.ts` — 8 тестов (`React.lazy`, кэширование `lazyByGeneration` по `generation`, SSR `Suspense` smoke test, `lazyWithRetry`, RU/UK/EN fallback и перезагрузка).
 - `src/domain/solar.test.ts` — 7 тестов (границы 00:15/23:45, DST, 29 февраля; также прогон в `TZ=Pacific/Kiritimati` и `TZ=America/Los_Angeles`).
 - `src/domain/pwaAssets.test.ts` — 7 тестов (локальные шрифты, PNG-иконки, Workbox config, `vite-plugin-pwa` в `devDependencies`, очистка `arcana-shell-v3`).
-- `src/domain/lazyViews.test.ts` — 6 тестов (`React.lazy`, `lazyWithRetry`, RU/UK/EN fallback и перезагрузка).
 - `src/domain/swipe.test.ts` — 6 тестов; `src/data/knowledge/asyncCache.test.ts` — 5 тестов; `src/domain/phase7Ui.test.ts` — 5 тестов; `src/domain/backgrounds.test.ts` — 4 теста; `src/domain/historyDelete.test.ts` — 3 теста; `src/domain/pinchZoom.test.ts` — 2 теста.
 
 ## 3. Проверка сборки и типов

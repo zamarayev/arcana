@@ -1194,13 +1194,6 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     ? 'Традиція Rider–Waite–Smith · Бібліотека ARCANA v4.2.0'
                     : selectedCard.sourceAttribution}
               </p>
-              <p className="mt-0.5">
-                {locale === 'en' && selectedCard.license.includes('символика')
-                  ? 'Public Domain (symbolism) · CC BY-SA 4.0 (ARCANA texts)'
-                  : locale === 'uk' && selectedCard.license.includes('символика')
-                    ? 'Public Domain (символіка) · CC BY-SA 4.0 (тексти ARCANA)'
-                    : selectedCard.license}
-              </p>
             </div>
             {(provenance.claims.length > 0 || provenance.sources.length > 0) && (
               <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
@@ -1232,21 +1225,10 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                       {provenance.sources.map((src) => (
                         <p key={src.id} className="text-[#C9C5D0]">
                           • {src.author ? `${src.author} — ` : ''}
-                          {src.url ? (
-                            <a
-                              href={src.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[#D2B982] underline decoration-[#D2B982]/40 underline-offset-2 hover:text-[#F5F1F5]"
-                            >
-                              {src.title}
-                            </a>
-                          ) : (
-                            <span className="text-[#F5F1F5]">{src.title}</span>
-                          )}
+                          <span className="text-[#F5F1F5]">{src.title}</span>
                           {src.year ? ` (${src.year})` : ''}
                           {src.section ? ` · ${src.section}` : ''}
-                          {src.page ? ` · ${src.page}` : ''} · {src.license}
+                          {src.page ? ` · ${src.page}` : ''}
                         </p>
                       ))}
                     </div>
