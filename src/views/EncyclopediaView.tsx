@@ -15,8 +15,11 @@ import {
   getSymbolism,
   getTradition,
   resolveText,
+  type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
-import { ALL_CARDS } from '../data/cards';
+import { getCardsCatalogCache, getLoadedCardsCatalogIfCached } from '../data/cards';
+import { createKeyedAsyncCache } from '../data/knowledge/asyncCache';
+import type { ExpansionMajorEsotericEntry } from '../data/knowledge/expansionModule';
 import { localizeCorrespondenceTerm } from '../data/tarotLibrary';
 import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
 import type {
@@ -29,18 +32,25 @@ import type {
 import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
+  Claim,
   Correspondence,
+  CourtRankProfile,
   InterpretationContextKey,
   InterpretationDisplayMode,
+  NumerologyProfile,
+  PsychologyProfile,
   RecordProvenanceV42,
   Source,
+  SymbolElement,
   TraditionId,
 } from '../domain/types/knowledge';
 import { buildEditorialEnglishFallback } from '../domain/deck';
+import { useAsyncCachedResource, useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { ProvenanceFooter } from '../components/ProvenanceFooter';
 import { TarotCardArt } from '../components/TarotCardArt';
 import {
@@ -88,6 +98,207 @@ function resolveStrictLocaleText(
   return res.text;
 }
 
+export interface EncyclopediaCardDetailData {
+  focusedTraditionId?: TraditionId;
+  supportsReversed: boolean;
+  showEditorialLayers: boolean;
+  uprightRes?: ResolvedInterpretationResult;
+  reversedRes?: ResolvedInterpretationResult;
+  symbolismList: SymbolElement[];
+  psychology?: PsychologyProfile;
+  correspondences: Correspondence[];
+  numerologyList: NumerologyProfile[];
+  courtProfile?: CourtRankProfile;
+  majorEsoteric?: ExpansionMajorEsotericEntry;
+  provenance: {
+    claims: Claim[];
+    sources: Source[];
+  };
+}
+
+export function getEncyclopediaDetailCacheKey(
+  cardId: string,
+  config: InterpretationConfigSnapshot
+): string {
+  const isAdditionalOnly = config.interpretationDisplayMode === 'additional_only';
+  const focusedTraditionId = isAdditionalOnly
+    ? config.standaloneTraditionId ?? ''
+    : config.baseInterpretationSystem;
+  const additionalKey =
+    config.interpretationDisplayMode === 'comparison'
+      ? [...config.enabledAdditionalTraditions].sort().join(',')
+      : '';
+  return `${cardId}|${config.interpretationDisplayMode}|${focusedTraditionId}|${additionalKey}`;
+}
+
+export const encyclopediaDetailCache = createKeyedAsyncCache<
+  [{ cardId: string; config: InterpretationConfigSnapshot }],
+  EncyclopediaCardDetailData
+>(async ({ cardId, config }) => {
+  const isAdditionalOnly = config.interpretationDisplayMode === 'additional_only';
+  const focusedTraditionId: TraditionId | undefined = isAdditionalOnly
+    ? config.standaloneTraditionId
+    : config.baseInterpretationSystem;
+
+  const activeTraditionObj = focusedTraditionId ? getTradition(focusedTraditionId) : undefined;
+  const supportsReversed = activeTraditionObj ? activeTraditionObj.supportsReversed : false;
+  const activeDeckId = focusedTraditionId ? getDeckForTradition(focusedTraditionId) : undefined;
+
+  const psychologyTraditionId: TraditionId | undefined =
+    focusedTraditionId === 'arcana_editorial' || focusedTraditionId === 'jungian_lens'
+      ? focusedTraditionId
+      : undefined;
+
+  const corrTraditionsToLoad: TraditionId[] = [];
+  if (focusedTraditionId) corrTraditionsToLoad.push(focusedTraditionId);
+  if (config.interpretationDisplayMode === 'comparison') {
+    for (const addId of config.enabledAdditionalTraditions) {
+      if (!corrTraditionsToLoad.includes(addId)) corrTraditionsToLoad.push(addId);
+    }
+  }
+
+  const showEditorialLayers = focusedTraditionId === 'arcana_editorial';
+
+  const comparisonPromises =
+    config.interpretationDisplayMode === 'comparison'
+      ? config.enabledAdditionalTraditions.map(async (addId) => {
+          const deckId = getDeckForTradition(addId);
+          const up = await getInterpretation({
+            cardId,
+            traditionId: addId,
+            orientation: 'upright',
+            context: 'general',
+            deckId,
+          });
+          const rev = getTradition(addId)?.supportsReversed
+            ? await getInterpretation({
+                cardId,
+                traditionId: addId,
+                orientation: 'reversed',
+                context: 'general',
+                deckId,
+              })
+            : undefined;
+          return [up, rev] as const;
+        })
+      : [];
+
+  const [
+    uprightRes,
+    reversedRes,
+    symbolismList,
+    psychology,
+    corrGroups,
+    numerologyList,
+    courtProfile,
+    majorEsoteric,
+    comparisonPairs,
+  ] = await Promise.all([
+    focusedTraditionId
+      ? getInterpretation({
+          cardId,
+          traditionId: focusedTraditionId,
+          orientation: 'upright',
+          context: 'general',
+        })
+      : Promise.resolve(undefined),
+    focusedTraditionId
+      ? getInterpretation({
+          cardId,
+          traditionId: focusedTraditionId,
+          orientation: 'reversed',
+          context: 'general',
+        })
+      : Promise.resolve(undefined),
+    focusedTraditionId
+      ? getSymbolism(cardId, activeDeckId, {
+          traditionId: focusedTraditionId,
+          includeGeneral: focusedTraditionId === 'arcana_editorial',
+        })
+      : Promise.resolve<SymbolElement[]>([]),
+    psychologyTraditionId
+      ? getPsychologyProfile(cardId, psychologyTraditionId)
+      : Promise.resolve(undefined),
+    Promise.all(corrTraditionsToLoad.map((tid) => getCorrespondences(cardId, tid))),
+    showEditorialLayers ? getNumerologyProfilesForCard(cardId) : Promise.resolve<NumerologyProfile[]>([]),
+    showEditorialLayers ? getCourtRankProfile(cardId) : Promise.resolve(undefined),
+    showEditorialLayers ? getMajorEsotericLayer(cardId) : Promise.resolve(undefined),
+    Promise.all(comparisonPromises),
+  ]);
+
+  const correspondences = corrGroups.flat();
+
+  const claimRefIds = new Set<string>();
+  const recordSourceRefIds = new Set<string>();
+  const collectInterpProvenance = (interp: NonNullable<typeof uprightRes>['interpretation']) => {
+    if (!interp) return;
+    interp.claimRefs.forEach((c) => claimRefIds.add(c));
+    interp.provenance?.sourceRefs.forEach((s) => recordSourceRefIds.add(s));
+    if (interp.contextProvenance) {
+      Object.values(interp.contextProvenance).forEach((cp) => {
+        cp?.sourceRefs.forEach((s) => recordSourceRefIds.add(s));
+      });
+    }
+  };
+
+  collectInterpProvenance(uprightRes?.interpretation);
+  collectInterpProvenance(reversedRes?.interpretation);
+  for (const [addUp, addRev] of comparisonPairs) {
+    collectInterpProvenance(addUp.interpretation);
+    collectInterpProvenance(addRev?.interpretation);
+  }
+  symbolismList.forEach((s) => {
+    s.claimRefs.forEach((c) => claimRefIds.add(c));
+    s.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
+  });
+  psychology?.claimRefs.forEach((c) => claimRefIds.add(c));
+  psychology?.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
+  correspondences.forEach((corr) => {
+    corr.claimRefs.forEach((c) => claimRefIds.add(c));
+    corr.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
+  });
+  numerologyList.forEach((n) => n.claimRefs.forEach((c) => claimRefIds.add(c)));
+  courtProfile?.claimRefs.forEach((c) => claimRefIds.add(c));
+
+  const baseProvenance = getClaimsAndSources(Array.from(claimRefIds));
+  const seenSourceIds = new Set(baseProvenance.sources.map((s) => s.id));
+  const mergedSources: Source[] = [...baseProvenance.sources];
+  for (const srId of recordSourceRefIds) {
+    if (seenSourceIds.has(srId)) continue;
+    const src = SOURCES_BY_ID[srId];
+    if (src) {
+      seenSourceIds.add(srId);
+      mergedSources.push(src);
+    }
+  }
+
+  return {
+    focusedTraditionId,
+    supportsReversed,
+    showEditorialLayers,
+    uprightRes,
+    reversedRes,
+    symbolismList,
+    psychology,
+    correspondences,
+    numerologyList,
+    courtProfile,
+    majorEsoteric,
+    provenance: {
+      claims: baseProvenance.claims,
+      sources: mergedSources,
+    },
+  };
+});
+
+export async function warmEncyclopediaCardDetail(
+  cardId: string,
+  config: InterpretationConfigSnapshot = loadEncyclopediaReviewConfig()
+): Promise<EncyclopediaCardDetailData> {
+  const key = getEncyclopediaDetailCacheKey(cardId, config);
+  return encyclopediaDetailCache.load(key, { cardId, config });
+}
+
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
   onBack,
@@ -101,8 +312,14 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const [search, setSearch] = useState('');
   const [arcanaFilter, setArcanaFilter] = useState<'all' | ArcanaType>('all');
   const [suitFilter, setSuitFilter] = useState<'all' | TarotSuit>('all');
-  const [selectedCard, setSelectedCard] = useState<TarotCard | null>(() =>
-    initialCardId ? (ALL_CARDS.find((c) => c.id === initialCardId) ?? null) : null
+  const catalogState = useAsyncCachedResource(getCardsCatalogCache());
+  const [selectedCard, setSelectedCard] = useState<TarotCard | null>(() => {
+    if (!initialCardId) return null;
+    const cached = getLoadedCardsCatalogIfCached();
+    return cached?.cardsById[initialCardId] ?? cached?.allCards.find((c) => c.id === initialCardId) ?? null;
+  });
+  const appliedInitialCardIdRef = useRef<string | undefined>(
+    selectedCard && initialCardId ? initialCardId : undefined
   );
   const [sphereOrientation, setSphereOrientation] = useState<'upright' | 'reversed'>('upright');
   const [psychologyOpen, setPsychologyOpen] = useState(false);
@@ -115,6 +332,30 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const cardDetailScrollRef = useRef(0);
   const hadSelectedCardRef = useRef(false);
   const hadSettingsOpenRef = useRef(false);
+
+  const detailCacheKey =
+    selectedCard && !settingsOpen
+      ? getEncyclopediaDetailCacheKey(selectedCard.id, localConfig)
+      : null;
+  const detailState = useKeyedAsyncResource(encyclopediaDetailCache, detailCacheKey, [
+    { cardId: selectedCard?.id ?? '', config: localConfig },
+  ]);
+
+  useEffect(() => {
+    if (!initialCardId) {
+      appliedInitialCardIdRef.current = undefined;
+      return;
+    }
+    if (appliedInitialCardIdRef.current === initialCardId) return;
+    if (!catalogState.data) return;
+    const found =
+      catalogState.data.cardsById[initialCardId] ??
+      catalogState.data.allCards.find((c) => c.id === initialCardId);
+    appliedInitialCardIdRef.current = initialCardId;
+    if (found) {
+      setSelectedCard(found);
+    }
+  }, [initialCardId, catalogState.data]);
 
   const updateConfig = useCallback((next: InterpretationConfigSnapshot) => {
     const saved = saveEncyclopediaReviewConfig(next);
@@ -285,8 +526,9 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   }, [selectedCard, detailSwipe.containerRef]);
 
   const filteredCards = useMemo(() => {
+    const cards = catalogState.data?.allCards ?? [];
     const q = search.trim().toLowerCase();
-    return ALL_CARDS.filter((card) => {
+    return cards.filter((card) => {
       if (arcanaFilter !== 'all' && card.arcanaType !== arcanaFilter) return false;
       if (suitFilter !== 'all' && card.suit !== suitFilter) return false;
       if (!q) return true;
@@ -302,7 +544,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
         Boolean(card.astrology && pickLocalized(card.astrology, locale).toLowerCase().includes(q))
       );
     });
-  }, [search, arcanaFilter, suitFilter, locale]);
+  }, [catalogState.data, search, arcanaFilter, suitFilter, locale]);
 
   const t = UI_COPY[locale];
 
@@ -391,131 +633,21 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     const focusedTraditionId: TraditionId | undefined = isAdditionalOnly
       ? localConfig.standaloneTraditionId
       : localConfig.baseInterpretationSystem;
-
-    const uprightRes = focusedTraditionId
-      ? getInterpretation({
-          cardId: selectedCard.id,
-          traditionId: focusedTraditionId,
-          orientation: 'upright',
-          context: 'general',
-        })
-      : undefined;
-    const reversedRes = focusedTraditionId
-      ? getInterpretation({
-          cardId: selectedCard.id,
-          traditionId: focusedTraditionId,
-          orientation: 'reversed',
-          context: 'general',
-        })
-      : undefined;
-
     const activeTraditionObj = focusedTraditionId ? getTradition(focusedTraditionId) : undefined;
     const supportsReversed = activeTraditionObj ? activeTraditionObj.supportsReversed : false;
     const effectiveSphereOrientation = supportsReversed ? sphereOrientation : 'upright';
-
-    const activeDeckId = focusedTraditionId
-      ? getDeckForTradition(focusedTraditionId)
-      : undefined;
-
-    const symbolismList = focusedTraditionId
-      ? getSymbolism(selectedCard.id, activeDeckId, {
-          traditionId: focusedTraditionId,
-          includeGeneral: focusedTraditionId === 'arcana_editorial',
-        })
-      : [];
-
-    const psychologyTraditionId: TraditionId | undefined =
-      focusedTraditionId === 'arcana_editorial' || focusedTraditionId === 'jungian_lens'
-        ? focusedTraditionId
-        : undefined;
-    const psychology = psychologyTraditionId
-      ? getPsychologyProfile(selectedCard.id, psychologyTraditionId)
-      : undefined;
-
-    const corrTraditionsToLoad: TraditionId[] = [];
-    if (focusedTraditionId) corrTraditionsToLoad.push(focusedTraditionId);
-    if (localConfig.interpretationDisplayMode === 'comparison') {
-      for (const addId of localConfig.enabledAdditionalTraditions) {
-        if (!corrTraditionsToLoad.includes(addId)) corrTraditionsToLoad.push(addId);
-      }
-    }
-    const correspondences = corrTraditionsToLoad.flatMap((tid) =>
-      getCorrespondences(selectedCard.id, tid)
-    );
-
     const showEditorialLayers = focusedTraditionId === 'arcana_editorial';
-    const numerologyList = showEditorialLayers
-      ? getNumerologyProfilesForCard(selectedCard.id)
-      : [];
-    const courtProfile = showEditorialLayers ? getCourtRankProfile(selectedCard.id) : undefined;
-    const majorEsoteric = showEditorialLayers
-      ? getMajorEsotericLayer(selectedCard.id)
-      : undefined;
 
-    const claimRefIds = new Set<string>();
-    const recordSourceRefIds = new Set<string>();
-    const collectInterpProvenance = (interp: NonNullable<typeof uprightRes>['interpretation']) => {
-      if (!interp) return;
-      interp.claimRefs.forEach((c) => claimRefIds.add(c));
-      interp.provenance?.sourceRefs.forEach((s) => recordSourceRefIds.add(s));
-      if (interp.contextProvenance) {
-        Object.values(interp.contextProvenance).forEach((cp) => {
-          cp?.sourceRefs.forEach((s) => recordSourceRefIds.add(s));
-        });
-      }
-    };
-
-    collectInterpProvenance(uprightRes?.interpretation);
-    collectInterpProvenance(reversedRes?.interpretation);
-    if (localConfig.interpretationDisplayMode === 'comparison') {
-      for (const addId of localConfig.enabledAdditionalTraditions) {
-        const addUp = getInterpretation({
-          cardId: selectedCard.id,
-          traditionId: addId,
-          orientation: 'upright',
-          context: 'general',
-          deckId: getDeckForTradition(addId),
-        });
-        collectInterpProvenance(addUp.interpretation);
-        if (getTradition(addId)?.supportsReversed) {
-          const addRev = getInterpretation({
-            cardId: selectedCard.id,
-            traditionId: addId,
-            orientation: 'reversed',
-            context: 'general',
-            deckId: getDeckForTradition(addId),
-          });
-          collectInterpProvenance(addRev.interpretation);
-        }
-      }
-    }
-    symbolismList.forEach((s) => {
-      s.claimRefs.forEach((c) => claimRefIds.add(c));
-      s.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
-    });
-    psychology?.claimRefs.forEach((c) => claimRefIds.add(c));
-    psychology?.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
-    correspondences.forEach((corr) => {
-      corr.claimRefs.forEach((c) => claimRefIds.add(c));
-      corr.provenance?.sourceRefs.forEach((sr) => recordSourceRefIds.add(sr));
-    });
-    numerologyList.forEach((n) => n.claimRefs.forEach((c) => claimRefIds.add(c)));
-    courtProfile?.claimRefs.forEach((c) => claimRefIds.add(c));
-    const baseProvenance = getClaimsAndSources(Array.from(claimRefIds));
-    const seenSourceIds = new Set(baseProvenance.sources.map((s) => s.id));
-    const mergedSources: Source[] = [...baseProvenance.sources];
-    for (const srId of recordSourceRefIds) {
-      if (seenSourceIds.has(srId)) continue;
-      const src = SOURCES_BY_ID[srId];
-      if (src) {
-        seenSourceIds.add(srId);
-        mergedSources.push(src);
-      }
-    }
-    const provenance = {
-      claims: baseProvenance.claims,
-      sources: mergedSources,
-    };
+    const detailData = detailState.data;
+    const uprightRes = detailData?.uprightRes;
+    const reversedRes = detailData?.reversedRes;
+    const symbolismList = detailData?.symbolismList ?? [];
+    const psychology = detailData?.psychology;
+    const correspondences = detailData?.correspondences ?? [];
+    const numerologyList = detailData?.numerologyList ?? [];
+    const courtProfile = detailData?.courtProfile;
+    const majorEsoteric = detailData?.majorEsoteric;
+    const provenance = detailData?.provenance ?? { claims: [], sources: [] };
 
     const useNativeEditorial = focusedTraditionId === 'arcana_editorial' && locale !== 'en';
     const cardKeywords = selectedCard.keywords[locale] ?? selectedCard.keywords.ru;
@@ -659,6 +791,11 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               </div>
             )}
           </div>
+
+          {detailState.status === 'loading' && <KnowledgeLoadingNotice locale={locale} />}
+          {detailState.status === 'error' && (
+            <KnowledgeErrorNotice locale={locale} onRetry={detailState.retry} />
+          )}
 
           {/* Major Arcana Deep Esoteric Block */}
           {majorEsoteric && (
@@ -1218,7 +1355,11 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
         )}
       </div>
 
-      {filteredCards.length === 0 ? (
+      {catalogState.status === 'loading' ? (
+        <KnowledgeLoadingNotice locale={locale} />
+      ) : catalogState.status === 'error' ? (
+        <KnowledgeErrorNotice locale={locale} onRetry={catalogState.retry} />
+      ) : filteredCards.length === 0 ? (
         <div className="rounded-2xl border border-[#77718D]/20 bg-[#222438] p-8 text-center text-sm text-[#C9C5D0]">
           {t.common.noResults}
         </div>

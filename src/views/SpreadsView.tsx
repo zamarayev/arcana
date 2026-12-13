@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, Search, Sun } from 'lucide-react';
-import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
-import { SPREAD_CATALOG, SPREAD_CATEGORIES } from '../data/spreads';
+import { getCardsCatalogCache, loadAllCards } from '../data/cards';
+import { getSpreadCatalogCache, SPREAD_CATEGORIES } from '../data/spreads';
 import {
   buildCardInterpretationSnapshots,
   shuffleCards,
@@ -18,12 +18,14 @@ import type {
   SpreadContext,
   SpreadPeriod,
 } from '../domain/types';
-import { getSpread, resolveText } from '../adapters/knowledgeAdapter';
+import { resolveText } from '../adapters/knowledgeAdapter';
 import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
+import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface SpreadsViewProps {
@@ -75,11 +77,23 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   );
   const [question, setQuestion] = useState('');
 
+  const spreadCatalogState = useAsyncCachedResource(getSpreadCatalogCache());
+  const catalogSpreads = useMemo(
+    () => spreadCatalogState.data?.spreads ?? [],
+    [spreadCatalogState.data]
+  );
+
   // Interactive draw state
+  const catalogState = useAsyncCachedResource(
+    getCardsCatalogCache(),
+    stage === 'draw' || stage === 'result'
+  );
   const [deckPool, setDeckPool] = useState<ShuffledDrawItem[]>([]);
   const [drawnCards, setDrawnCards] = useState<DrawnCardRecord[]>([]);
   const [savedReading, setSavedReading] = useState<ReadingRecord | null>(null);
+  const [isStartingSession, setIsStartingSession] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [sessionError, setSessionError] = useState(false);
   const [note, setNote] = useState('');
   const [tagsInput, setTagsInput] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
@@ -95,7 +109,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
 
   const filteredSpreads = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return SPREAD_CATALOG.filter((spread) => {
+    return catalogSpreads.filter((spread) => {
       if (selectedCategory !== 'all' && !spread.categorySlugs.includes(selectedCategory)) {
         return false;
       }
@@ -111,7 +125,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         pickLocalized(spread.shortDescription, locale).toLowerCase().includes(q)
       );
     });
-  }, [search, selectedCategory, selectedPeriodFilter, locale]);
+  }, [catalogSpreads, search, selectedCategory, selectedPeriodFilter, locale]);
 
   const openSpreadDetail = (spread: Spread) => {
     const validOptions: (SpreadPeriod | SpreadContext)[] = [
@@ -147,81 +161,98 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     resetKey: stage,
   });
 
-  const beginDrawSession = () => {
-    if (!activeSpread) return;
+  const beginDrawSession = async () => {
+    if (!activeSpread || isStartingSession) return;
     clearCompletionTimer();
-    const pool = shuffleCards(ALL_CARDS, allowReversed && activeSpread.allowReversed);
-    setDeckPool(pool);
-    setDrawnCards([]);
-    setSavedReading(null);
-    setIsCompleting(false);
-    setNote('');
-    setTagsInput('');
-    setNoteSaved(false);
-    setStage('draw');
+    setIsStartingSession(true);
+    setSessionError(false);
+    try {
+      const allCards = await loadAllCards();
+      const pool = shuffleCards(allCards, allowReversed && activeSpread.allowReversed);
+      setDeckPool(pool);
+      setDrawnCards([]);
+      setSavedReading(null);
+      setIsCompleting(false);
+      setNote('');
+      setTagsInput('');
+      setNoteSaved(false);
+      setStage('draw');
+    } catch {
+      setSessionError(true);
+    } finally {
+      setIsStartingSession(false);
+    }
   };
 
   const finalizeReading = async (finalCards: DrawnCardRecord[], delayMs = 720) => {
     if (!activeSpread || isCompleting) return;
     clearCompletionTimer();
     setIsCompleting(true);
-    const now = new Date().toISOString();
-    const contextSlug = activeSpread.categorySlugs[0];
-    const mappedContext: InterpretationContextKey =
-      contextSlug === 'self'
-        ? 'self_discovery'
-        : contextSlug === 'love' ||
-            contextSlug === 'career' ||
-            contextSlug === 'finance' ||
-            contextSlug === 'family' ||
-            contextSlug === 'friendship' ||
-            contextSlug === 'creativity' ||
-            contextSlug === 'wellbeing' ||
-            contextSlug === 'spirituality' ||
-            contextSlug === 'choices'
-          ? contextSlug
-          : 'general';
+    setSessionError(false);
+    try {
+      const now = new Date().toISOString();
+      const contextSlug = activeSpread.categorySlugs[0];
+      const mappedContext: InterpretationContextKey =
+        contextSlug === 'self'
+          ? 'self_discovery'
+          : contextSlug === 'love' ||
+              contextSlug === 'career' ||
+              contextSlug === 'finance' ||
+              contextSlug === 'family' ||
+              contextSlug === 'friendship' ||
+              contextSlug === 'creativity' ||
+              contextSlug === 'wellbeing' ||
+              contextSlug === 'spirituality' ||
+              contextSlug === 'choices'
+            ? contextSlug
+            : 'general';
 
-    const activeTraditionForReading: TraditionId =
-      effectiveConfig.interpretationDisplayMode === 'additional_only'
-        ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
-        : effectiveConfig.baseInterpretationSystem;
+      const activeTraditionForReading: TraditionId =
+        effectiveConfig.interpretationDisplayMode === 'additional_only'
+          ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
+          : effectiveConfig.baseInterpretationSystem;
 
-    const record: ReadingRecord = {
-      id: crypto.randomUUID(),
-      kind: 'spread',
-      spreadId: activeSpread.id,
-      spreadVersion: activeSpread.version,
-      spreadName: activeSpread.name,
-      selectedPeriod: chosenPeriod,
-      traditionId: activeTraditionForReading,
-      interpretationConfig: effectiveConfig,
-      question: question.trim() || undefined,
-      cards: finalCards,
-      synthesisSnapshot:
+      const synthesisSnapshot =
         effectiveConfig.interpretationDisplayMode === 'additional_only'
           ? undefined
-          : synthesizeReading(finalCards, {
+          : await synthesizeReading(finalCards, {
               traditionId: effectiveConfig.baseInterpretationSystem,
               contextKey: mappedContext,
               spreadName: activeSpread.name,
               question: question.trim() || undefined,
-            }),
-      note: '',
-      tags: [...activeSpread.categorySlugs],
-      isFavorite: false,
-      createdAt: now,
-      updatedAt: now,
-      revision: 1,
-      syncStatus: syncEnabled ? 'pending' : 'local-only',
-    };
-    setSavedReading(record);
-    await onSaveReading(record);
-    completionTimerRef.current = window.setTimeout(() => {
-      completionTimerRef.current = null;
+            });
+
+      const record: ReadingRecord = {
+        id: crypto.randomUUID(),
+        kind: 'spread',
+        spreadId: activeSpread.id,
+        spreadVersion: activeSpread.version,
+        spreadName: activeSpread.name,
+        selectedPeriod: chosenPeriod,
+        traditionId: activeTraditionForReading,
+        interpretationConfig: effectiveConfig,
+        question: question.trim() || undefined,
+        cards: finalCards,
+        synthesisSnapshot,
+        note: '',
+        tags: [...activeSpread.categorySlugs],
+        isFavorite: false,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+        syncStatus: syncEnabled ? 'pending' : 'local-only',
+      };
+      setSavedReading(record);
+      await onSaveReading(record);
+      completionTimerRef.current = window.setTimeout(() => {
+        completionTimerRef.current = null;
+        setIsCompleting(false);
+        setStage('result');
+      }, delayMs);
+    } catch {
       setIsCompleting(false);
-      setStage('result');
-    }, delayMs);
+      setSessionError(true);
+    }
   };
 
   const handleDrawNextCard = async () => {
@@ -232,51 +263,17 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     const picked = deckPool[nextIdx];
     if (!picked) return;
 
-    const snapshots = buildCardInterpretationSnapshots(
-      picked.card,
-      picked.orientation,
-      effectiveConfig,
-      position.key,
-      activeSpread.categorySlugs
-    );
-
-    const entry: DrawnCardRecord = {
-      positionId: position.id,
-      positionKey: position.key,
-      positionName: position.name,
-      positionDescription: position.description,
-      cardId: picked.card.id,
-      cardName: picked.card.name,
-      orientation: picked.orientation,
-      revealOrder: nextIdx + 1,
-      interpretationSnapshot: snapshots.interpretationSnapshot,
-      interpretationSnapshots: snapshots.interpretationSnapshots,
-      interpretationStatuses: snapshots.interpretationStatuses,
-    };
-
-    const nextDrawn = [...drawnCards, entry];
-    setDrawnCards(nextDrawn);
-
-    if (nextDrawn.length === activeSpread.positions.length) {
-      await finalizeReading(nextDrawn);
-    }
-  };
-
-  const handleRevealAllRemaining = async () => {
-    if (!activeSpread || isCompleting) return;
-    const nextDrawn = [...drawnCards];
-    for (let idx = nextDrawn.length; idx < activeSpread.positions.length; idx += 1) {
-      const position = activeSpread.positions[idx];
-      const picked = deckPool[idx];
-      if (!picked) break;
-      const snapshots = buildCardInterpretationSnapshots(
+    setSessionError(false);
+    try {
+      const snapshots = await buildCardInterpretationSnapshots(
         picked.card,
         picked.orientation,
         effectiveConfig,
         position.key,
         activeSpread.categorySlugs
       );
-      nextDrawn.push({
+
+      const entry: DrawnCardRecord = {
         positionId: position.id,
         positionKey: position.key,
         positionName: position.name,
@@ -284,14 +281,58 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         cardId: picked.card.id,
         cardName: picked.card.name,
         orientation: picked.orientation,
-        revealOrder: idx + 1,
+        revealOrder: nextIdx + 1,
         interpretationSnapshot: snapshots.interpretationSnapshot,
         interpretationSnapshots: snapshots.interpretationSnapshots,
         interpretationStatuses: snapshots.interpretationStatuses,
-      });
+      };
+
+      const nextDrawn = [...drawnCards, entry];
+      setDrawnCards(nextDrawn);
+
+      if (nextDrawn.length === activeSpread.positions.length) {
+        await finalizeReading(nextDrawn);
+      }
+    } catch {
+      setSessionError(true);
     }
-    setDrawnCards(nextDrawn);
-    await finalizeReading(nextDrawn);
+  };
+
+  const handleRevealAllRemaining = async () => {
+    if (!activeSpread || isCompleting) return;
+    setSessionError(false);
+    try {
+      const nextDrawn = [...drawnCards];
+      for (let idx = nextDrawn.length; idx < activeSpread.positions.length; idx += 1) {
+        const position = activeSpread.positions[idx];
+        const picked = deckPool[idx];
+        if (!picked) break;
+        const snapshots = await buildCardInterpretationSnapshots(
+          picked.card,
+          picked.orientation,
+          effectiveConfig,
+          position.key,
+          activeSpread.categorySlugs
+        );
+        nextDrawn.push({
+          positionId: position.id,
+          positionKey: position.key,
+          positionName: position.name,
+          positionDescription: position.description,
+          cardId: picked.card.id,
+          cardName: picked.card.name,
+          orientation: picked.orientation,
+          revealOrder: idx + 1,
+          interpretationSnapshot: snapshots.interpretationSnapshot,
+          interpretationSnapshots: snapshots.interpretationSnapshots,
+          interpretationStatuses: snapshots.interpretationStatuses,
+        });
+      }
+      setDrawnCards(nextDrawn);
+      await finalizeReading(nextDrawn);
+    } catch {
+      setSessionError(true);
+    }
   };
 
   const handleSaveJournalDetails = async () => {
@@ -315,7 +356,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   };
 
   if (stage === 'detail' && activeSpread) {
-    const spreadV4 = getSpread(activeSpread.id);
+    const spreadV4 = spreadCatalogState.data?.v4ById[activeSpread.id];
     const supportedOptions: (SpreadPeriod | SpreadContext)[] = [
       ...activeSpread.supportedPeriods,
       ...activeSpread.supportedContexts,
@@ -472,10 +513,16 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             />
           </div>
 
+          {isStartingSession && <KnowledgeLoadingNotice locale={locale} compact />}
+          {sessionError && (
+            <KnowledgeErrorNotice locale={locale} compact onRetry={beginDrawSession} />
+          )}
+
           <button
             type="button"
+            disabled={isStartingSession}
             onClick={beginDrawSession}
-            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-base font-semibold text-[#171923] transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-base font-semibold text-[#171923] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {t.spreads.startReading}
           </button>
@@ -526,7 +573,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5">
             {activeSpread.positions.map((pos, idx) => {
               const drawn = drawnCards[idx];
-              const card = drawn ? CARDS_BY_ID[drawn.cardId] : undefined;
+              const card = drawn ? catalogState.data?.cardsById[drawn.cardId] : undefined;
               const isNext = idx === drawnCards.length;
 
               return (
@@ -547,11 +594,10 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                     />
                   ) : (
                     <TarotCardArt
-                      card={ALL_CARDS[0]}
                       locale={locale}
                       faceDown
                       size="sm"
-                      onClick={isNext ? handleDrawNextCard : undefined}
+                      onClick={isNext && !isCompleting ? handleDrawNextCard : undefined}
                     />
                   )}
                   <p className="mt-2.5 text-xs font-semibold text-[#F5F1F5] tabular-nums">
@@ -561,6 +607,15 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               );
             })}
           </div>
+
+          {sessionError && (
+            <KnowledgeErrorNotice
+              locale={locale}
+              compact
+              onRetry={() => setSessionError(false)}
+              className="mt-6"
+            />
+          )}
 
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -629,8 +684,14 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           </div>
 
           <div className="space-y-4">
+            {catalogState.status === 'error' && !catalogState.data && (
+              <KnowledgeErrorNotice locale={locale} compact onRetry={catalogState.retry} />
+            )}
+            {catalogState.status === 'loading' && !catalogState.data && (
+              <KnowledgeLoadingNotice locale={locale} compact />
+            )}
             {savedReading.cards.map((item) => {
-              const card = CARDS_BY_ID[item.cardId];
+              const card = catalogState.data?.cardsById[item.cardId];
               if (!card) return null;
               return (
                 <div
@@ -844,7 +905,11 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
       </div>
 
       {/* Spreads Grid */}
-      {filteredSpreads.length === 0 ? (
+      {spreadCatalogState.status === 'loading' ? (
+        <KnowledgeLoadingNotice locale={locale} />
+      ) : spreadCatalogState.status === 'error' ? (
+        <KnowledgeErrorNotice locale={locale} onRetry={spreadCatalogState.retry} />
+      ) : filteredSpreads.length === 0 ? (
         <div className="rounded-2xl border border-[#77718D]/20 bg-[#222438] p-8 text-center">
           <p className="text-sm text-[#C9C5D0]">{t.common.noResults}</p>
           <button

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, RotateCcw } from 'lucide-react';
-import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
+import { getCardsCatalogCache, loadAllCards } from '../data/cards';
 import { DAILY_READING_CONFIG } from '../data/spreads';
 import { buildCardInterpretationSnapshots, shuffleCards } from '../domain/deck';
 import type {
@@ -12,7 +12,9 @@ import type {
 import type { TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { TarotCardArt } from '../components/TarotCardArt';
+import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface DailyViewProps {
@@ -80,7 +82,10 @@ export const DailyView: React.FC<DailyViewProps> = ({
   const [localOverrides, setLocalOverrides] = useState<Partial<Record<DailyCategorySlug, ReadingRecord>>>({});
   const activeReading = localOverrides[selectedCategory] ?? currentStoredReading;
 
+  const catalogState = useAsyncCachedResource(getCardsCatalogCache());
   const [justDrawnId, setJustDrawnId] = useState<string | null>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [drawError, setDrawError] = useState(false);
   const [note, setNote] = useState(activeReading?.note ?? '');
   const [noteSaved, setNoteSaved] = useState(false);
 
@@ -99,72 +104,83 @@ export const DailyView: React.FC<DailyViewProps> = ({
   }, [localDate]);
 
   const handleDrawDaily = async () => {
-    const [drawn] = shuffleCards(ALL_CARDS, allowReversed && DAILY_READING_CONFIG.allowReversed);
-    const pos = DAILY_READING_CONFIG.positions[0];
-    const now = new Date().toISOString();
-    const categoryLabel = UI_COPY.ru.daily.categories[selectedCategory];
-    const categoryLabelUk = UI_COPY.uk.daily.categories[selectedCategory];
-    const categoryLabelEn = UI_COPY.en.daily.categories[selectedCategory];
+    if (isDrawing) return;
+    setIsDrawing(true);
+    setDrawError(false);
 
-    const activeTraditionId: TraditionId =
-      effectiveConfig.interpretationDisplayMode === 'additional_only' &&
-      effectiveConfig.standaloneTraditionId
-        ? effectiveConfig.standaloneTraditionId
-        : effectiveConfig.baseInterpretationSystem;
+    try {
+      const allCards = await loadAllCards();
+      const [drawn] = shuffleCards(allCards, allowReversed && DAILY_READING_CONFIG.allowReversed);
+      const pos = DAILY_READING_CONFIG.positions[0];
+      const now = new Date().toISOString();
+      const categoryLabel = UI_COPY.ru.daily.categories[selectedCategory];
+      const categoryLabelUk = UI_COPY.uk.daily.categories[selectedCategory];
+      const categoryLabelEn = UI_COPY.en.daily.categories[selectedCategory];
 
-    const snapshots = buildCardInterpretationSnapshots(
-      drawn.card,
-      drawn.orientation,
-      effectiveConfig,
-      selectedCategory
-    );
+      const activeTraditionId: TraditionId =
+        effectiveConfig.interpretationDisplayMode === 'additional_only' &&
+        effectiveConfig.standaloneTraditionId
+          ? effectiveConfig.standaloneTraditionId
+          : effectiveConfig.baseInterpretationSystem;
 
-    const record: ReadingRecord = {
-      id: crypto.randomUUID(),
-      kind: 'daily',
-      spreadId: DAILY_READING_CONFIG.id,
-      spreadVersion: DAILY_READING_CONFIG.version,
-      spreadName: {
-        ru: `${DAILY_READING_CONFIG.name.ru} — ${categoryLabel}`,
-        uk: `${DAILY_READING_CONFIG.name.uk} — ${categoryLabelUk}`,
-        en: `${DAILY_READING_CONFIG.name.en ?? 'Daily Card'} — ${categoryLabelEn}`,
-      },
-      dailyCategory: selectedCategory,
-      localDate: resolvedLocalDate,
-      traditionId: activeTraditionId,
-      interpretationConfig: effectiveConfig,
-      cards: [
-        {
-          positionId: pos.id,
-          positionKey: selectedCategory,
-          positionName: {
-            ru: categoryLabel,
-            uk: categoryLabelUk,
-            en: categoryLabelEn,
-          },
-          positionDescription: pos.description,
-          cardId: drawn.card.id,
-          cardName: drawn.card.name,
-          orientation: drawn.orientation,
-          revealOrder: 1,
-          interpretationSnapshot: snapshots.interpretationSnapshot,
-          interpretationSnapshots: snapshots.interpretationSnapshots,
-          interpretationStatuses: snapshots.interpretationStatuses,
+      const snapshots = await buildCardInterpretationSnapshots(
+        drawn.card,
+        drawn.orientation,
+        effectiveConfig,
+        selectedCategory
+      );
+
+      const record: ReadingRecord = {
+        id: crypto.randomUUID(),
+        kind: 'daily',
+        spreadId: DAILY_READING_CONFIG.id,
+        spreadVersion: DAILY_READING_CONFIG.version,
+        spreadName: {
+          ru: `${DAILY_READING_CONFIG.name.ru} — ${categoryLabel}`,
+          uk: `${DAILY_READING_CONFIG.name.uk} — ${categoryLabelUk}`,
+          en: `${DAILY_READING_CONFIG.name.en ?? 'Daily Card'} — ${categoryLabelEn}`,
         },
-      ],
-      note: '',
-      tags: ['daily', selectedCategory],
-      isFavorite: false,
-      createdAt: now,
-      updatedAt: now,
-      revision: 1,
-      syncStatus: syncEnabled ? 'pending' : 'local-only',
-    };
-    setJustDrawnId(record.id);
-    setLocalOverrides((prev) => ({ ...prev, [selectedCategory]: record }));
-    setNote('');
-    setNoteSaved(false);
-    await onSaveReading(record);
+        dailyCategory: selectedCategory,
+        localDate: resolvedLocalDate,
+        traditionId: activeTraditionId,
+        interpretationConfig: effectiveConfig,
+        cards: [
+          {
+            positionId: pos.id,
+            positionKey: selectedCategory,
+            positionName: {
+              ru: categoryLabel,
+              uk: categoryLabelUk,
+              en: categoryLabelEn,
+            },
+            positionDescription: pos.description,
+            cardId: drawn.card.id,
+            cardName: drawn.card.name,
+            orientation: drawn.orientation,
+            revealOrder: 1,
+            interpretationSnapshot: snapshots.interpretationSnapshot,
+            interpretationSnapshots: snapshots.interpretationSnapshots,
+            interpretationStatuses: snapshots.interpretationStatuses,
+          },
+        ],
+        note: '',
+        tags: ['daily', selectedCategory],
+        isFavorite: false,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+        syncStatus: syncEnabled ? 'pending' : 'local-only',
+      };
+      setJustDrawnId(record.id);
+      setLocalOverrides((prev) => ({ ...prev, [selectedCategory]: record }));
+      setNote('');
+      setNoteSaved(false);
+      await onSaveReading(record);
+    } catch {
+      setDrawError(true);
+    } finally {
+      setIsDrawing(false);
+    }
   };
 
   const handleSaveNote = async () => {
@@ -196,7 +212,9 @@ export const DailyView: React.FC<DailyViewProps> = ({
   };
 
   const drawnCardRecord = activeReading?.cards[0];
-  const card = drawnCardRecord ? CARDS_BY_ID[drawnCardRecord.cardId] : undefined;
+  const card = drawnCardRecord
+    ? catalogState.data?.cardsById[drawnCardRecord.cardId]
+    : undefined;
 
   return (
     <div
@@ -274,19 +292,42 @@ export const DailyView: React.FC<DailyViewProps> = ({
           )}
         </div>
 
-        {!activeReading || !card || !drawnCardRecord ? (
+        {!activeReading || !drawnCardRecord ? (
           <div className="animate-view-up mt-6 flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/20 bg-[#171923]/60 p-8 text-center">
-            <TarotCardArt card={ALL_CARDS[0]} locale={locale} faceDown size="lg" onClick={handleDrawDaily} />
+            <TarotCardArt
+              locale={locale}
+              faceDown
+              size="lg"
+              onClick={isDrawing ? undefined : handleDrawDaily}
+            />
             <p className="max-w-md text-sm text-[#C9C5D0]">
               {pickLocalized(DAILY_READING_CONFIG.instruction, locale)}
             </p>
+            {isDrawing && <KnowledgeLoadingNotice locale={locale} compact className="w-full max-w-md" />}
+            {drawError && (
+              <KnowledgeErrorNotice
+                locale={locale}
+                compact
+                onRetry={handleDrawDaily}
+                className="w-full max-w-md text-left"
+              />
+            )}
             <button
               type="button"
+              disabled={isDrawing}
               onClick={handleDrawDaily}
-              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90 disabled:opacity-60"
             >
               {t.daily.drawButton} · {t.daily.categories[selectedCategory]}
             </button>
+          </div>
+        ) : !card ? (
+          <div className="mt-6">
+            {catalogState.status === 'error' ? (
+              <KnowledgeErrorNotice locale={locale} onRetry={catalogState.retry} />
+            ) : (
+              <KnowledgeLoadingNotice locale={locale} />
+            )}
           </div>
         ) : (
           <div key={activeReading.id} className="animate-view-up mt-6 space-y-6">
@@ -369,13 +410,17 @@ export const DailyView: React.FC<DailyViewProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={isDrawing}
                   onClick={handleDrawDaily}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#77718D]/35 bg-[#222438] px-4 py-2 text-xs font-medium text-[#C9C5D0] hover:text-[#F5F1F5]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#77718D]/35 bg-[#222438] px-4 py-2 text-xs font-medium text-[#C9C5D0] hover:text-[#F5F1F5] disabled:opacity-60"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>{t.daily.newPractice}</span>
                 </button>
               </div>
+              {drawError && (
+                <KnowledgeErrorNotice locale={locale} compact onRetry={handleDrawDaily} />
+              )}
             </div>
           </div>
         )}

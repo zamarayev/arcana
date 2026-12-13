@@ -1,10 +1,10 @@
 import { getCard, getInterpretation, resolveText } from '../adapters/knowledgeAdapter';
-import { CARDS_BY_ID } from '../data/cards';
-import { EXPANSION_ANALYSIS_RULES } from '../data/knowledge/expansionModule';
-import { SYNTHESIS_RULES_V4 } from '../data/knowledge/synthesisRules';
+import { loadCardsById } from '../data/cards';
+import { loadExpansionModule } from '../data/knowledge/expansionModule';
+import { loadSynthesisRulesV4 } from '../data/knowledge/synthesisRules';
 import {
   ELEMENT_LABELS,
-  SYNTHESIS_RULES,
+  loadTarotLibrary,
 } from '../data/tarotLibrary';
 import { evaluateSynthesisRules, type SynthesisEvalItem } from '../engine/synthesis/astSynthesis';
 import { buildEditorialEnglishFallback } from './deck';
@@ -75,19 +75,26 @@ export function isSynthesisSupportedForTradition(traditionId: TraditionId): bool
   return traditionId === 'arcana_editorial' || traditionId === 'rws';
 }
 
-export function synthesizeReading(
+export async function synthesizeReading(
   drawnCards: SynthesisInputItem[],
   options: SynthesizeReadingOptions = {}
-): ReadingSynthesis | undefined {
+): Promise<ReadingSynthesis | undefined> {
   const traditionId: TraditionId = options.traditionId ?? 'arcana_editorial';
-  if (!isSynthesisSupportedForTradition(traditionId)) {
+  if (!isSynthesisSupportedForTradition(traditionId) || drawnCards.length < 2) {
     return undefined;
   }
+
+  const [cardsById, library, expansion, synthesisRulesV4] = await Promise.all([
+    loadCardsById(),
+    loadTarotLibrary(),
+    loadExpansionModule(),
+    loadSynthesisRulesV4(),
+  ]);
 
   const ordered: ResolvedDrawItem[] = [...drawnCards]
     .sort((a, b) => a.revealOrder - b.revealOrder)
     .map((item): ResolvedDrawItem | null => {
-      const card = CARDS_BY_ID[item.cardId];
+      const card = cardsById[item.cardId];
       if (!card) return null;
       return {
         card,
@@ -103,11 +110,12 @@ export function synthesizeReading(
   }
 
   const contextKey: InterpretationContextKey = options.contextKey ?? 'general';
+  const resolvedCardsV4 = await Promise.all(ordered.map((item) => getCard(item.card.id)));
 
   // Build AST evaluation items once for both curated combinations and dynamic AST rules
   const astItems: SynthesisEvalItem[] = ordered
-    .map((item) => {
-      const cardV4 = getCard(item.card.id);
+    .map((item, idx) => {
+      const cardV4 = resolvedCardsV4[idx];
       if (!cardV4) return null;
       return {
         card: cardV4,
@@ -117,7 +125,7 @@ export function synthesizeReading(
     })
     .filter((entry): entry is SynthesisEvalItem => entry !== null);
 
-  const matchedAstRules = evaluateSynthesisRules(SYNTHESIS_RULES_V4, {
+  const matchedAstRules = evaluateSynthesisRules(synthesisRulesV4, {
     items: astItems,
     traditionId,
     contextKey,
@@ -127,12 +135,12 @@ export function synthesizeReading(
   const keyCombinations: MatchedCardCombination[] = [];
   const seenCombos = new Set<string>();
   const itemByV4Id = new Map<string, ResolvedDrawItem>();
-  for (const item of ordered) {
-    const cardV4 = getCard(item.card.id);
+  ordered.forEach((item, idx) => {
+    const cardV4 = resolvedCardsV4[idx];
     if (cardV4 && !itemByV4Id.has(cardV4.id)) {
       itemByV4Id.set(cardV4.id, item);
     }
-  }
+  });
 
   for (const rule of matchedAstRules) {
     if (rule.kind !== 'curated_combination' || rule.condition.op !== 'has_pair') continue;
@@ -184,7 +192,7 @@ export function synthesizeReading(
         ? 'major + minor'
         : 'minor + minor';
 
-  const matchedArcanaRule = SYNTHESIS_RULES.arcana_interactions.find(
+  const matchedArcanaRule = library.synthesisRules.arcana_interactions.find(
     (entry) => entry.pair === arcanaKind
   );
 
@@ -206,13 +214,14 @@ export function synthesizeReading(
       : { ru: '', uk: '', en: '' },
   };
 
+  const expansionAnalysisRules = expansion.analysisRules;
   const ratioIndex = majorCount === 0 ? 0 : majorCount <= 2 ? 1 : 2;
   const ratioBandCode: '0' | '1-2' | '3+' = majorCount === 0 ? '0' : majorCount <= 2 ? '1-2' : '3+';
   const majorArcanaRatioBand: ReadingSynthesis['majorArcanaRatioBand'] = {
     band: ratioBandCode,
     explanation: {
-      ru: EXPANSION_ANALYSIS_RULES.majorArcanaRatio.ru[ratioIndex] ?? '',
-      uk: EXPANSION_ANALYSIS_RULES.majorArcanaRatio.uk[ratioIndex] ?? '',
+      ru: expansionAnalysisRules.majorArcanaRatio.ru[ratioIndex] ?? '',
+      uk: expansionAnalysisRules.majorArcanaRatio.uk[ratioIndex] ?? '',
       en:
         ratioBandCode === '0'
           ? '0 Major Arcana: everyday situation where personal choice and small steps decide the outcome.'
@@ -290,8 +299,8 @@ export function synthesizeReading(
   }
   if (dignityNotes.length === 0 && dominantElement) {
     dignityNotes.push({
-      ru: EXPANSION_ANALYSIS_RULES.elementalDignities.ru[0] ?? '',
-      uk: EXPANSION_ANALYSIS_RULES.elementalDignities.uk[0] ?? '',
+      ru: expansionAnalysisRules.elementalDignities.ru[0] ?? '',
+      uk: expansionAnalysisRules.elementalDignities.uk[0] ?? '',
       en: 'Evaluate the leading suit/element across positions to gauge pace, emotion, analysis, or tangible grounding.',
     });
   }
@@ -310,8 +319,8 @@ export function synthesizeReading(
       .map((el) => el.charAt(0).toUpperCase() + el.slice(1))
       .join(', ');
     dignityNotes.push({
-      ru: `${EXPANSION_ANALYSIS_RULES.elementalDignities.ru[1] ?? ''} Отсутствует: ${missNamesRu}.`.trim(),
-      uk: `${EXPANSION_ANALYSIS_RULES.elementalDignities.uk[1] ?? ''} Відсутня: ${missNamesUk}.`.trim(),
+      ru: `${expansionAnalysisRules.elementalDignities.ru[1] ?? ''} Отсутствует: ${missNamesRu}.`.trim(),
+      uk: `${expansionAnalysisRules.elementalDignities.uk[1] ?? ''} Відсутня: ${missNamesUk}.`.trim(),
       en: `Missing element blind-spot: ${missNamesEn}.`,
     });
   }
@@ -323,7 +332,7 @@ export function synthesizeReading(
     if (elA === elB) return;
     const pairKey = [elA, elB].sort().join('+');
     if (seenElementPairs.has(pairKey)) return;
-    const rule = SYNTHESIS_RULES.element_interactions.find(
+    const rule = library.synthesisRules.element_interactions.find(
       (entry) =>
         (entry.elements[0] === elA && entry.elements[1] === elB) ||
         (entry.elements[0] === elB && entry.elements[1] === elA)
@@ -364,9 +373,9 @@ export function synthesizeReading(
     const first = ordered[i];
     const second = ordered[i + 1];
     const pairKey =
-      `${first.orientation} + ${second.orientation}` as keyof typeof SYNTHESIS_RULES.orientation_interactions;
+      `${first.orientation} + ${second.orientation}` as keyof typeof library.synthesisRules.orientation_interactions;
     if (seenOrientations.has(pairKey)) continue;
-    const ruleText = SYNTHESIS_RULES.orientation_interactions[pairKey];
+    const ruleText = library.synthesisRules.orientation_interactions[pairKey];
     if (!ruleText) continue;
     seenOrientations.add(pairKey);
     orientationInteractions.push({
@@ -435,7 +444,7 @@ export function synthesizeReading(
 
   const aiSynthesisPrompt: LocalizedText = {
     ru: [
-      EXPANSION_ANALYSIS_RULES.aiSynthesisPromptTemplate.ru,
+      expansionAnalysisRules.aiSynthesisPromptTemplate.ru,
       `Расклад: ${options.spreadName?.ru ?? 'Расклад'} | Традиция: ${traditionId}`,
       options.question?.trim() ? `Вопрос: ${options.question.trim()}` : '',
       `Стихии: ${elemCountsSummaryRu}`,
@@ -445,7 +454,7 @@ export function synthesizeReading(
       .filter(Boolean)
       .join('\n\n'),
     uk: [
-      EXPANSION_ANALYSIS_RULES.aiSynthesisPromptTemplate.uk,
+      expansionAnalysisRules.aiSynthesisPromptTemplate.uk,
       `Розклад: ${options.spreadName?.uk ?? 'Розклад'} | Традиція: ${traditionId}`,
       options.question?.trim() ? `Запитання: ${options.question.trim()}` : '',
       `Стихії: ${elemCountsSummaryUk}`,
@@ -468,19 +477,22 @@ export function synthesizeReading(
 
   // 7. Build cohesive trilingual summary
   const lastCard = ordered[ordered.length - 1];
-  const lastInterp = getInterpretation({
-    cardId: lastCard.card.id,
-    traditionId,
-    orientation: lastCard.orientation,
-    context: 'advice',
-  });
+  const rawDetailEn =
+    lastCard.orientation === 'upright'
+      ? lastCard.card.uprightDetails.advice.en
+      : lastCard.card.reversedDetails.warning.en;
+  const lastInterp = rawDetailEn
+    ? undefined
+    : await getInterpretation({
+        cardId: lastCard.card.id,
+        traditionId,
+        orientation: lastCard.orientation,
+        context: 'advice',
+      });
+
   const resolveClosingEn = (): string => {
-    const rawDetailEn =
-      lastCard.orientation === 'upright'
-        ? lastCard.card.uprightDetails.advice.en
-        : lastCard.card.reversedDetails.warning.en;
     if (rawDetailEn) return rawDetailEn;
-    const interpNode = lastInterp.interpretation;
+    const interpNode = lastInterp?.interpretation;
     if (interpNode) {
       const candidates = [
         lastCard.orientation === 'upright' ? interpNode.advice : interpNode.warning,

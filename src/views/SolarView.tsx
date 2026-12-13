@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check } from 'lucide-react';
-import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
+import { getCardsCatalogCache, loadAllCards } from '../data/cards';
 import { SOLAR_METHOD_CONFIG } from '../data/spreads';
 import {
   buildCardInterpretationSnapshots,
@@ -20,9 +20,11 @@ import type {
 import type { TraditionId } from '../domain/types/knowledge';
 import { getMonthsList, pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { MEDIA_ASSETS } from '../data/media';
+import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface SolarViewProps {
@@ -64,11 +66,17 @@ export const SolarView: React.FC<SolarViewProps> = ({
   const [imgError, setImgError] = useState(false);
 
   const [stage, setStage] = useState<'setup' | 'draw' | 'result'>('setup');
+  const catalogState = useAsyncCachedResource(
+    getCardsCatalogCache(),
+    stage === 'draw' || stage === 'result'
+  );
   const [deckPool, setDeckPool] = useState<ShuffledDrawItem[]>([]);
   const [drawnCards, setDrawnCards] = useState<DrawnCardRecord[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [justDrawnPositionId, setJustDrawnPositionId] = useState<string | null>(null);
+  const [isStartingSolar, setIsStartingSolar] = useState(false);
   const [isCompleting, setIsCompleting] = useState(false);
+  const [solarError, setSolarError] = useState(false);
   const [savedRecord, setSavedRecord] = useState<ReadingRecord | null>(null);
   const [note, setNote] = useState('');
   const [noteSaved, setNoteSaved] = useState(false);
@@ -133,72 +141,90 @@ export const SolarView: React.FC<SolarViewProps> = ({
   });
 
   const handleStartSolar = async () => {
+    if (isStartingSolar) return;
     clearCompletionTimer();
-    await onUpdateSettings({
-      ...settings,
-      birthMonth,
-      birthDay: effectiveDay,
-      feb29Policy,
-    });
-    const pool = shuffleCards(
-      ALL_CARDS,
-      settings.allowReversedCards && SOLAR_METHOD_CONFIG.allowReversed
-    );
-    setDeckPool(pool);
-    setDrawnCards([]);
-    setSelectedIndex(0);
-    setJustDrawnPositionId(null);
-    setIsCompleting(false);
-    setSavedRecord(null);
-    setNote('');
-    setNoteSaved(false);
-    setStage('draw');
+    setIsStartingSolar(true);
+    setSolarError(false);
+    try {
+      await onUpdateSettings({
+        ...settings,
+        birthMonth,
+        birthDay: effectiveDay,
+        feb29Policy,
+      });
+      const allCards = await loadAllCards();
+      const pool = shuffleCards(
+        allCards,
+        settings.allowReversedCards && SOLAR_METHOD_CONFIG.allowReversed
+      );
+      setDeckPool(pool);
+      setDrawnCards([]);
+      setSelectedIndex(0);
+      setJustDrawnPositionId(null);
+      setIsCompleting(false);
+      setSavedRecord(null);
+      setNote('');
+      setNoteSaved(false);
+      setStage('draw');
+    } catch {
+      setSolarError(true);
+    } finally {
+      setIsStartingSolar(false);
+    }
   };
 
   const finalizeSolar = async (cardsList: DrawnCardRecord[], delayMs = 720) => {
     if (isCompleting) return;
     clearCompletionTimer();
     setIsCompleting(true);
-    const now = new Date().toISOString();
-    const activeTraditionForReading: TraditionId =
-      effectiveConfig.interpretationDisplayMode === 'additional_only'
-        ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
-        : effectiveConfig.baseInterpretationSystem;
+    setSolarError(false);
+    try {
+      const now = new Date().toISOString();
+      const activeTraditionForReading: TraditionId =
+        effectiveConfig.interpretationDisplayMode === 'additional_only'
+          ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
+          : effectiveConfig.baseInterpretationSystem;
 
-    const record: ReadingRecord = {
-      id: crypto.randomUUID(),
-      kind: 'solar',
-      spreadId: SOLAR_METHOD_CONFIG.id,
-      spreadVersion: SOLAR_METHOD_CONFIG.version,
-      spreadName: SOLAR_METHOD_CONFIG.name,
-      selectedPeriod: 'solar',
-      traditionId: activeTraditionForReading,
-      interpretationConfig: effectiveConfig,
-      cards: cardsList,
-      synthesisSnapshot:
+      const synthesisSnapshot =
         effectiveConfig.interpretationDisplayMode === 'additional_only'
           ? undefined
-          : synthesizeReading(cardsList, {
+          : await synthesizeReading(cardsList, {
               traditionId: effectiveConfig.baseInterpretationSystem,
               contextKey: 'general',
               spreadName: SOLAR_METHOD_CONFIG.name,
-            }),
-      note: '',
-      tags: ['solar'],
-      isFavorite: false,
-      solarCycle,
-      createdAt: now,
-      updatedAt: now,
-      revision: 1,
-      syncStatus: settings.syncEnabled ? 'pending' : 'local-only',
-    };
-    setSavedRecord(record);
-    await onSaveReading(record);
-    completionTimerRef.current = window.setTimeout(() => {
-      completionTimerRef.current = null;
+            });
+
+      const record: ReadingRecord = {
+        id: crypto.randomUUID(),
+        kind: 'solar',
+        spreadId: SOLAR_METHOD_CONFIG.id,
+        spreadVersion: SOLAR_METHOD_CONFIG.version,
+        spreadName: SOLAR_METHOD_CONFIG.name,
+        selectedPeriod: 'solar',
+        traditionId: activeTraditionForReading,
+        interpretationConfig: effectiveConfig,
+        cards: cardsList,
+        synthesisSnapshot,
+        note: '',
+        tags: ['solar'],
+        isFavorite: false,
+        solarCycle,
+        createdAt: now,
+        updatedAt: now,
+        revision: 1,
+        syncStatus: settings.syncEnabled ? 'pending' : 'local-only',
+      };
+      setSavedRecord(record);
+      await onSaveReading(record);
+      completionTimerRef.current = window.setTimeout(() => {
+        completionTimerRef.current = null;
+        setIsCompleting(false);
+        setStage('result');
+      }, delayMs);
+    } catch {
       setIsCompleting(false);
-      setStage('result');
-    }, delayMs);
+      setSolarError(true);
+    }
   };
 
   const drawNextSolarCard = async () => {
@@ -209,51 +235,16 @@ export const SolarView: React.FC<SolarViewProps> = ({
     const picked = deckPool[idx];
     if (!picked) return;
 
-    const snapshots = buildCardInterpretationSnapshots(
-      picked.card,
-      picked.orientation,
-      effectiveConfig,
-      position.key
-    );
-
-    const entry: DrawnCardRecord = {
-      positionId: position.id,
-      positionKey: position.key,
-      positionName: position.name,
-      positionDescription: position.description,
-      cardId: picked.card.id,
-      cardName: picked.card.name,
-      orientation: picked.orientation,
-      revealOrder: idx + 1,
-      interpretationSnapshot: snapshots.interpretationSnapshot,
-      interpretationSnapshots: snapshots.interpretationSnapshots,
-      interpretationStatuses: snapshots.interpretationStatuses,
-      dateRangeLabel,
-    };
-
-    const next = [...drawnCards, entry];
-    setJustDrawnPositionId(entry.positionId);
-    setDrawnCards(next);
-    setSelectedIndex(idx);
-    if (next.length === allSolarPositions.length) {
-      await finalizeSolar(next);
-    }
-  };
-
-  const revealRemainingSolar = async () => {
-    if (isCompleting) return;
-    const next = [...drawnCards];
-    for (let idx = next.length; idx < allSolarPositions.length; idx += 1) {
-      const { position, dateRangeLabel } = allSolarPositions[idx];
-      const picked = deckPool[idx];
-      if (!picked) break;
-      const snapshots = buildCardInterpretationSnapshots(
+    setSolarError(false);
+    try {
+      const snapshots = await buildCardInterpretationSnapshots(
         picked.card,
         picked.orientation,
         effectiveConfig,
         position.key
       );
-      next.push({
+
+      const entry: DrawnCardRecord = {
         positionId: position.id,
         positionKey: position.key,
         positionName: position.name,
@@ -266,12 +257,57 @@ export const SolarView: React.FC<SolarViewProps> = ({
         interpretationSnapshots: snapshots.interpretationSnapshots,
         interpretationStatuses: snapshots.interpretationStatuses,
         dateRangeLabel,
-      });
+      };
+
+      const next = [...drawnCards, entry];
+      setJustDrawnPositionId(entry.positionId);
+      setDrawnCards(next);
+      setSelectedIndex(idx);
+      if (next.length === allSolarPositions.length) {
+        await finalizeSolar(next);
+      }
+    } catch {
+      setSolarError(true);
     }
-    setJustDrawnPositionId(next[0]?.positionId ?? null);
-    setDrawnCards(next);
-    setSelectedIndex(0);
-    await finalizeSolar(next);
+  };
+
+  const revealRemainingSolar = async () => {
+    if (isCompleting) return;
+    setSolarError(false);
+    try {
+      const next = [...drawnCards];
+      for (let idx = next.length; idx < allSolarPositions.length; idx += 1) {
+        const { position, dateRangeLabel } = allSolarPositions[idx];
+        const picked = deckPool[idx];
+        if (!picked) break;
+        const snapshots = await buildCardInterpretationSnapshots(
+          picked.card,
+          picked.orientation,
+          effectiveConfig,
+          position.key
+        );
+        next.push({
+          positionId: position.id,
+          positionKey: position.key,
+          positionName: position.name,
+          positionDescription: position.description,
+          cardId: picked.card.id,
+          cardName: picked.card.name,
+          orientation: picked.orientation,
+          revealOrder: idx + 1,
+          interpretationSnapshot: snapshots.interpretationSnapshot,
+          interpretationSnapshots: snapshots.interpretationSnapshots,
+          interpretationStatuses: snapshots.interpretationStatuses,
+          dateRangeLabel,
+        });
+      }
+      setJustDrawnPositionId(next[0]?.positionId ?? null);
+      setDrawnCards(next);
+      setSelectedIndex(0);
+      await finalizeSolar(next);
+    } catch {
+      setSolarError(true);
+    }
   };
 
   const handleSaveSolarNote = async () => {
@@ -290,7 +326,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
   };
 
   const activeDrawn = drawnCards[selectedIndex];
-  const activeCard = activeDrawn ? CARDS_BY_ID[activeDrawn.cardId] : undefined;
+  const activeCard = activeDrawn ? catalogState.data?.cardsById[activeDrawn.cardId] : undefined;
 
   return (
     <div
@@ -438,10 +474,16 @@ export const SolarView: React.FC<SolarViewProps> = ({
             </div>
           </div>
 
+          {isStartingSolar && <KnowledgeLoadingNotice locale={locale} compact />}
+          {solarError && (
+            <KnowledgeErrorNotice locale={locale} compact onRetry={handleStartSolar} />
+          )}
+
           <button
             type="button"
+            disabled={isStartingSolar}
             onClick={handleStartSolar}
-            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-base font-semibold text-[#171923] transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#D2B982] px-6 py-3 text-base font-semibold text-[#171923] transition-opacity hover:opacity-90 disabled:opacity-60"
           >
             {t.solar.startSolar}
           </button>
@@ -520,60 +562,75 @@ export const SolarView: React.FC<SolarViewProps> = ({
             })}
           </div>
 
+          {solarError && (
+            <KnowledgeErrorNotice
+              locale={locale}
+              compact
+              onRetry={() => setSolarError(false)}
+            />
+          )}
+
           {/* Focused card detail */}
-          {activeDrawn && activeCard ? (
-            <div
-              key={activeDrawn.positionId}
-              className="animate-view-up flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/25 bg-[#171923]/70 p-6 sm:flex-row sm:items-start"
-            >
-              <TarotCardArt
+          {activeDrawn ? (
+            !activeCard ? (
+              catalogState.status === 'error' ? (
+                <KnowledgeErrorNotice locale={locale} onRetry={catalogState.retry} />
+              ) : (
+                <KnowledgeLoadingNotice locale={locale} />
+              )
+            ) : (
+              <div
                 key={activeDrawn.positionId}
-                card={activeCard}
-                locale={locale}
-                orientation={activeDrawn.orientation}
-                revealOnMount={justDrawnPositionId === activeDrawn.positionId}
-                size="md"
-                className="shrink-0"
-              />
-              <div className="min-w-0 flex-1 space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-[#C9C5D0] tabular-nums">
-                  <span>{pickLocalized(activeDrawn.positionName, locale)}</span>
-                  {activeDrawn.dateRangeLabel && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{activeDrawn.dateRangeLabel}</span>
-                    </>
-                  )}
-                  <span aria-hidden="true">·</span>
-                  <span className="text-[#D2B982]">
-                    {activeDrawn.orientation === 'upright' ? t.common.upright : t.common.reversed}
-                  </span>
-                </div>
-                <h2 className="font-display text-2xl font-semibold text-[#F5F1F5]">
-                  {pickLocalized(activeCard.name, locale)}
-                </h2>
-                <p className="text-xs text-[#AAA5B8]">
-                  {pickLocalized(activeDrawn.positionDescription, locale)}
-                </p>
-                <CardInterpretationBlocks
-                  locale={locale}
-                  config={savedRecord?.interpretationConfig ?? effectiveConfig}
-                  orientation={activeDrawn.orientation}
+                className="animate-view-up flex flex-col items-center gap-6 rounded-2xl border border-[#77718D]/25 bg-[#171923]/70 p-6 sm:flex-row sm:items-start"
+              >
+                <TarotCardArt
+                  key={activeDrawn.positionId}
                   card={activeCard}
-                  cardId={activeDrawn.cardId}
-                  savedRecord={activeDrawn}
-                  isHistoricalSnapshot={Boolean(activeDrawn.interpretationSnapshots)}
+                  locale={locale}
+                  orientation={activeDrawn.orientation}
+                  revealOnMount={justDrawnPositionId === activeDrawn.positionId}
+                  size="md"
+                  className="shrink-0"
                 />
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#C9C5D0] tabular-nums">
+                    <span>{pickLocalized(activeDrawn.positionName, locale)}</span>
+                    {activeDrawn.dateRangeLabel && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span>{activeDrawn.dateRangeLabel}</span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span className="text-[#D2B982]">
+                      {activeDrawn.orientation === 'upright' ? t.common.upright : t.common.reversed}
+                    </span>
+                  </div>
+                  <h2 className="font-display text-2xl font-semibold text-[#F5F1F5]">
+                    {pickLocalized(activeCard.name, locale)}
+                  </h2>
+                  <p className="text-xs text-[#AAA5B8]">
+                    {pickLocalized(activeDrawn.positionDescription, locale)}
+                  </p>
+                  <CardInterpretationBlocks
+                    locale={locale}
+                    config={savedRecord?.interpretationConfig ?? effectiveConfig}
+                    orientation={activeDrawn.orientation}
+                    card={activeCard}
+                    cardId={activeDrawn.cardId}
+                    savedRecord={activeDrawn}
+                    isHistoricalSnapshot={Boolean(activeDrawn.interpretationSnapshots)}
+                  />
+                </div>
               </div>
-            </div>
+            )
           ) : (
             <div className="flex justify-center py-6">
               <TarotCardArt
-                card={ALL_CARDS[0]}
                 locale={locale}
                 faceDown
                 size="md"
-                onClick={drawNextSolarCard}
+                onClick={isCompleting ? undefined : drawNextSolarCard}
               />
             </div>
           )}

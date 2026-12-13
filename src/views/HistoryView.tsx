@@ -1,14 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Download, Search, Trash2 } from 'lucide-react';
 import { getTradition, resolveText } from '../adapters/knowledgeAdapter';
-import { CARDS_BY_ID } from '../data/cards';
+import { getCardsCatalogCache } from '../data/cards';
 import type { Locale, ReadingRecord } from '../domain/types';
 import type { TraditionId } from '../domain/types/knowledge';
 import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { KnowledgeErrorNotice } from '../components/KnowledgeStateNotice';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { Modal } from '../components/Modal';
+import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 
 interface HistoryViewProps {
@@ -40,6 +42,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
   const [savedToast, setSavedToast] = useState(false);
   const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<ReadingRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const catalogState = useAsyncCachedResource(getCardsCatalogCache(), Boolean(selectedReading));
 
   const handleBackToList = useCallback(() => {
     setConfirmDeleteTarget(null);
@@ -294,8 +297,11 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </div>
 
           <div className="space-y-4">
+            {catalogState.status === 'error' && (
+              <KnowledgeErrorNotice locale={locale} compact onRetry={catalogState.retry} />
+            )}
             {selectedReading.cards.map((item) => {
-              const card = CARDS_BY_ID[item.cardId];
+              const card = catalogState.data?.cardsById[item.cardId];
               return (
                 <div
                   key={`${item.positionId}-${item.revealOrder}`}

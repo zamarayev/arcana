@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   getDeckForTradition,
@@ -8,12 +8,14 @@ import {
   resolveText,
   type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
-import { ProvenanceFooter } from './ProvenanceFooter';
+import { loadCardsById } from '../data/cards';
+import { createKeyedAsyncCache } from '../data/knowledge/asyncCache';
 import { localizeCorrespondenceTerm } from '../data/tarotLibrary';
 import {
   buildEditorialEnglishFallback,
   buildHonestUnavailableText,
   getCardInterpretationEntry,
+  type CardInterpretationEntry,
 } from '../domain/deck';
 import type {
   CardOrientation,
@@ -33,7 +35,10 @@ import type {
   Tradition,
   TraditionId,
 } from '../domain/types/knowledge';
+import { useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
+import { ProvenanceFooter } from './ProvenanceFooter';
 
 interface CardInterpretationBlocksProps {
   locale: Locale;
@@ -45,6 +50,151 @@ interface CardInterpretationBlocksProps {
   spreadCategories?: SpreadCategorySlug[];
   savedRecord?: DrawnCardRecord;
   isHistoricalSnapshot?: boolean;
+}
+
+export interface LoadedCardBlockPayload {
+  resultsByTradition: Partial<Record<TraditionId, ResolvedInterpretationResult>>;
+  editorialEnEntry?: CardInterpretationEntry;
+  resolvedCard?: TarotCard;
+}
+
+export const cardInterpretationBlocksCache = createKeyedAsyncCache<
+  [
+    {
+      cardId: string;
+      orientation: CardOrientation;
+      contextKey: InterpretationContextKey;
+      traditionIds: TraditionId[];
+      card?: TarotCard;
+      needsEditorialEn: boolean;
+    },
+  ],
+  LoadedCardBlockPayload
+>(async ({ cardId, orientation, contextKey, traditionIds, card, needsEditorialEn }) => {
+  const [resolvedCard, resolvedList] = await Promise.all([
+    card ? Promise.resolve(card) : loadCardsById().then((byId) => byId[cardId]),
+    Promise.all(
+      traditionIds.map((traditionId) =>
+        getInterpretation({
+          cardId,
+          traditionId,
+          orientation,
+          context: contextKey,
+          deckId: getDeckForTradition(traditionId),
+        }).then((res) => [traditionId, res] as const)
+      )
+    ),
+  ]);
+
+  const resultsByTradition = Object.fromEntries(resolvedList) as Partial<
+    Record<TraditionId, ResolvedInterpretationResult>
+  >;
+
+  let editorialEnEntry: CardInterpretationEntry | undefined;
+  if (needsEditorialEn && resolvedCard && traditionIds.includes('arcana_editorial')) {
+    editorialEnEntry = await getCardInterpretationEntry(
+      resolvedCard,
+      orientation,
+      contextKey,
+      undefined,
+      'arcana_editorial'
+    );
+  }
+
+  return {
+    resultsByTradition,
+    editorialEnEntry,
+    resolvedCard,
+  };
+});
+
+function resolveTargetTraditions(params: {
+  config: InterpretationConfigSnapshot;
+  savedRecord?: DrawnCardRecord;
+  isHistoricalSnapshot: boolean;
+}): TraditionId[] {
+  const { config, savedRecord, isHistoricalSnapshot } = params;
+  if (isHistoricalSnapshot && savedRecord?.interpretationSnapshots) {
+    return [];
+  }
+
+  let candidateIds: TraditionId[];
+  if (config.interpretationDisplayMode === 'additional_only') {
+    const standaloneId = config.standaloneTraditionId;
+    if (!standaloneId || getTradition(standaloneId)?.role !== 'additional') {
+      return [];
+    }
+    candidateIds = [standaloneId];
+  } else if (config.interpretationDisplayMode === 'comparison') {
+    candidateIds = [config.baseInterpretationSystem, ...config.enabledAdditionalTraditions];
+  } else {
+    candidateIds = [config.baseInterpretationSystem];
+  }
+
+  const deduped = Array.from(new Set(candidateIds));
+  if (savedRecord && !savedRecord.interpretationSnapshots) {
+    return deduped.filter((id) => id !== config.baseInterpretationSystem);
+  }
+  return deduped;
+}
+
+export function getCardInterpretationBlockCacheKey(params: {
+  cardId: string;
+  orientation: CardOrientation;
+  contextKey?: InterpretationContextKey;
+  traditionIds: TraditionId[];
+  needsEditorialEn: boolean;
+}): string | null {
+  if (params.traditionIds.length === 0) return null;
+  const ctx = params.contextKey ?? 'general';
+  return `${params.cardId}::${params.orientation}::${ctx}::${params.traditionIds.join(',')}::${
+    params.needsEditorialEn ? 'en' : 'l'
+  }`;
+}
+
+export async function warmCardInterpretationBlocks(params: {
+  locale: Locale;
+  config?: InterpretationConfigSnapshot;
+  orientation: CardOrientation;
+  card?: TarotCard;
+  cardId: string;
+  contextKey?: InterpretationContextKey;
+  savedRecord?: DrawnCardRecord;
+  isHistoricalSnapshot?: boolean;
+}): Promise<void> {
+  const effectiveConfig: InterpretationConfigSnapshot = params.config ?? {
+    baseInterpretationSystem: 'arcana_editorial',
+    enabledAdditionalTraditions: [],
+    interpretationDisplayMode: 'primary',
+    standaloneTraditionId: undefined,
+  };
+  const isHistoricalSnapshot = Boolean(params.isHistoricalSnapshot);
+  if (isHistoricalSnapshot && params.savedRecord && !params.savedRecord.interpretationSnapshots && !params.config) {
+    return;
+  }
+  const traditionIds = resolveTargetTraditions({
+    config: effectiveConfig,
+    savedRecord: params.savedRecord,
+    isHistoricalSnapshot,
+  });
+  const needsEditorialEn =
+    params.locale === 'en' && traditionIds.includes('arcana_editorial');
+  const cacheKey = getCardInterpretationBlockCacheKey({
+    cardId: params.cardId,
+    orientation: params.orientation,
+    contextKey: params.contextKey,
+    traditionIds,
+    needsEditorialEn,
+  });
+  if (!cacheKey) return;
+  await cardInterpretationBlocksCache.load(cacheKey, {
+    cardId: params.cardId,
+    orientation: params.orientation,
+    contextKey: params.contextKey ?? 'general',
+    traditionIds,
+    card: params.card,
+    needsEditorialEn,
+  });
 }
 
 function getStatusBadgeStyle(status: InterpretationCompleteness): string {
@@ -133,8 +283,56 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
 
   const [expandedAdditional, setExpandedAdditional] = useState<Record<string, boolean>>({});
 
+  const effectiveConfig: InterpretationConfigSnapshot = useMemo(
+    () =>
+      config ?? {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: [],
+        interpretationDisplayMode: 'primary',
+        standaloneTraditionId: undefined,
+      },
+    [config]
+  );
+
+  const isLegacyBareSnapshot =
+    isHistoricalSnapshot && savedRecord && !savedRecord.interpretationSnapshots && !config;
+
+  const traditionIds = useMemo(
+    () =>
+      isLegacyBareSnapshot
+        ? []
+        : resolveTargetTraditions({
+            config: effectiveConfig,
+            savedRecord,
+            isHistoricalSnapshot,
+          }),
+    [effectiveConfig, isHistoricalSnapshot, isLegacyBareSnapshot, savedRecord]
+  );
+
+  const needsEditorialEn = locale === 'en' && traditionIds.includes('arcana_editorial');
+  const cacheKey = isLegacyBareSnapshot
+    ? null
+    : getCardInterpretationBlockCacheKey({
+        cardId,
+        orientation,
+        contextKey,
+        traditionIds,
+        needsEditorialEn,
+      });
+
+  const blockState = useKeyedAsyncResource(cardInterpretationBlocksCache, cacheKey, [
+    {
+      cardId,
+      orientation,
+      contextKey,
+      traditionIds,
+      card,
+      needsEditorialEn,
+    },
+  ]);
+
   // Legacy reading compatibility (pre-snapshot records)
-  if (isHistoricalSnapshot && savedRecord && !savedRecord.interpretationSnapshots && !config) {
+  if (isLegacyBareSnapshot && savedRecord) {
     return (
       <div className="space-y-2">
         <p className="text-[11px] text-[#AAA5B8]">{copy.legacySnapshotNote}</p>
@@ -145,12 +343,16 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
     );
   }
 
-  const effectiveConfig: InterpretationConfigSnapshot = config ?? {
-    baseInterpretationSystem: 'arcana_editorial',
-    enabledAdditionalTraditions: [],
-    interpretationDisplayMode: 'primary',
-    standaloneTraditionId: undefined,
-  };
+  if (cacheKey && blockState.status === 'loading') {
+    return <KnowledgeLoadingNotice locale={locale} compact />;
+  }
+
+  if (cacheKey && blockState.status === 'error') {
+    return <KnowledgeErrorNotice locale={locale} onRetry={blockState.retry} compact />;
+  }
+
+  const payload = blockState.data;
+  const resolvedCard = card ?? payload?.resolvedCard;
 
   const resolveEntry = (traditionId: TraditionId): ResolvedDisplayEntry => {
     const tradition = getTradition(traditionId);
@@ -198,13 +400,15 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       };
     }
 
-    const res = getInterpretation({
-      cardId,
-      traditionId,
-      orientation,
-      context: contextKey,
-      deckId: getDeckForTradition(traditionId),
-    });
+    const res = payload?.resultsByTradition[traditionId];
+    if (!res) {
+      return {
+        traditionId,
+        tradition,
+        status: 'missing',
+        meaningText: pickLocalized(buildHonestUnavailableText(traditionId, 'missing'), locale),
+      };
+    }
 
     const resolvedProvenance = getInterpretationProvenance(res.interpretation, contextKey);
     const resolvedEditorialStatus = res.interpretation?.editorialStatus;
@@ -214,20 +418,16 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
         ? resolveStrictLocaleString(res.interpretation.contexts[contextKey], locale)
         : '';
 
-    if (traditionId === 'arcana_editorial' && card) {
+    if (traditionId === 'arcana_editorial' && resolvedCard) {
       if (locale === 'en') {
-        const entry = getCardInterpretationEntry(
-          card,
-          orientation,
-          contextKey,
-          undefined,
-          'arcana_editorial'
-        );
+        const enMeaning =
+          payload?.editorialEnEntry?.text.en ??
+          buildEditorialEnglishFallback(resolvedCard, orientation);
         return {
           traditionId,
           tradition: res.tradition,
           status: res.status,
-          meaningText: entry.text.en ?? buildEditorialEnglishFallback(card, orientation),
+          meaningText: enMeaning,
           contextText: strictContextText || undefined,
           provenance: resolvedProvenance,
           editorialStatus: resolvedEditorialStatus,
@@ -236,14 +436,14 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       }
       const meaning =
         orientation === 'upright'
-          ? card.uprightDetails.general[locale]
-          : card.reversedDetails.general[locale];
+          ? resolvedCard.uprightDetails.general[locale]
+          : resolvedCard.reversedDetails.general[locale];
       const auxLabel =
         orientation === 'upright' ? t.encyclopedia.advice : t.encyclopedia.warning;
       const auxText =
         orientation === 'upright'
-          ? card.uprightDetails.advice[locale]
-          : card.reversedDetails.warning[locale];
+          ? resolvedCard.uprightDetails.advice[locale]
+          : resolvedCard.reversedDetails.warning[locale];
       return {
         traditionId,
         tradition: res.tradition,
@@ -276,8 +476,8 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       const meaningRes = resolveText(res.interpretation.meaning, locale);
       const meaningText =
         locale === 'en' && (meaningRes.isFallback || meaningRes.localeUsed !== 'en')
-          ? card
-            ? buildEditorialEnglishFallback(card, orientation)
+          ? resolvedCard
+            ? buildEditorialEnglishFallback(resolvedCard, orientation)
             : ''
           : meaningRes.text;
       const auxLabel =

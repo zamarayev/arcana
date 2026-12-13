@@ -20,19 +20,17 @@ import {
   resolveText,
 } from '../adapters/knowledgeAdapter';
 import {
-  BASE_INTERPRETATIONS_V4,
-  CARDS_V4,
-  CARDS_V4_BY_ID,
-  EXPANSION_ANALYSIS_RULES,
-  EXPANSION_SPREADS,
-  KNOWLEDGE_PACKAGE_V4,
+  loadBaseInterpretationsV4,
+  loadCardsV4Array,
+  loadCardsV4ById,
+  loadExpansionModule,
+  loadKnowledgePackageV4,
+  loadSpreadsV4,
+  loadSupplementV41,
   MANIFEST_V4,
   SOLAR_MODEL_V4,
   SOURCES,
   SOURCES_BY_ID,
-  SPREADS_V4,
-  SUPPLEMENT_V4_1_META,
-  SUPPLEMENT_V4_1_RECORDS,
   TRADITIONS,
   TRADITIONS_BY_ID,
   migrateLegacyReadings,
@@ -53,13 +51,18 @@ import {
   type KnowledgePackageDataset,
 } from './integrityValidator';
 
-function cloneDataset(): KnowledgePackageDataset {
-  return structuredClone(KNOWLEDGE_PACKAGE_V4);
+async function cloneDataset(): Promise<KnowledgePackageDataset> {
+  return structuredClone(await loadKnowledgePackageV4());
 }
 
 describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => {
-  it('passes JSON Schema & integrity validation with zero errors on live dataset', () => {
-    const report = validateKnowledgePackageIntegrity(KNOWLEDGE_PACKAGE_V4);
+  it('passes JSON Schema & integrity validation with zero errors on live dataset', async () => {
+    const [pkg, expansion, spreadsV4] = await Promise.all([
+      loadKnowledgePackageV4(),
+      loadExpansionModule(),
+      loadSpreadsV4(),
+    ]);
+    const report = validateKnowledgePackageIntegrity(pkg);
     expect(report.errors).toEqual([]);
     expect(report.valid).toBe(true);
 
@@ -70,35 +73,38 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
     expect(report.summary.traditions).toBe(8);
     expect(report.summary.spreads).toBeGreaterThanOrEqual(30);
     expect(report.summary.categoriesCovered).toBe(13);
-    expect(SPREADS_V4.length).toBeGreaterThanOrEqual(30);
+    expect(spreadsV4.length).toBeGreaterThanOrEqual(30);
     expect(SOLAR_MODEL_V4.cardCount).toBe(13);
     expect(SOLAR_MODEL_V4.positions).toHaveLength(13);
-    expect(EXPANSION_SPREADS).toHaveLength(7);
-    expect(EXPANSION_ANALYSIS_RULES.elementalDignities.ru).toHaveLength(2);
+    expect(expansion.spreads).toHaveLength(7);
+    expect(expansion.analysisRules.elementalDignities.ru).toHaveLength(2);
   });
 
   describe('7 Control Scenarios', () => {
-    it('Scenario 1: Fool and Magician across traditions (never fabricates reversed when supportsReversed=false)', () => {
-      const foolRws = getInterpretation({
-        cardId: 'major_00_fool',
-        traditionId: 'rws',
-        orientation: 'upright',
-      });
-      const magusThoth = getInterpretation({
-        cardId: 'major_01_magician',
-        traditionId: 'thoth',
-        orientation: 'upright',
-      });
-      const magusThothRev = getInterpretation({
-        cardId: 'major_01_magician',
-        traditionId: 'thoth',
-        orientation: 'reversed',
-      });
-      const foolGdRev = getInterpretation({
-        cardId: 'major_00_fool',
-        traditionId: 'golden_dawn',
-        orientation: 'reversed',
-      });
+    it('Scenario 1: Fool and Magician across traditions (never fabricates reversed when supportsReversed=false)', async () => {
+      const [foolRws, magusThoth, magusThothRev, foolGdRev, pkg] = await Promise.all([
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'rws',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'major_01_magician',
+          traditionId: 'thoth',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'major_01_magician',
+          traditionId: 'thoth',
+          orientation: 'reversed',
+        }),
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'golden_dawn',
+          orientation: 'reversed',
+        }),
+        loadKnowledgePackageV4(),
+      ]);
 
       expect(foolRws.interpretation).toBeDefined();
       expect(magusThoth.interpretation).toBeDefined();
@@ -112,18 +118,26 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       const nonReversalIds = new Set(
         TRADITIONS.filter((t) => !t.supportsReversed).map((t) => t.id)
       );
-      const invalidStored = KNOWLEDGE_PACKAGE_V4.interpretations.filter(
+      const invalidStored = pkg.interpretations.filter(
         (i) => i.orientation === 'reversed' && nonReversalIds.has(i.traditionId)
       );
       expect(invalidStored).toHaveLength(0);
     });
 
-    it('Scenario 2: Three of Swords and Queen of Cups with psychology, symbolism, court matrix, and decan', () => {
-      const threeSwordsPsych = getPsychologyProfile('minor_swords_03_three');
-      const threeSwordsSymbols = getSymbolism('minor_swords_03_three');
-      const threeSwordsCorr = getCorrespondences('minor_swords_03_three');
-      const queenCupsMatrix = getCourtRankProfile('minor_cups_13_queen');
-      const queenCupsPsych = getPsychologyProfile('minor_cups_13_queen');
+    it('Scenario 2: Three of Swords and Queen of Cups with psychology, symbolism, court matrix, and decan', async () => {
+      const [
+        threeSwordsPsych,
+        threeSwordsSymbols,
+        threeSwordsCorr,
+        queenCupsMatrix,
+        queenCupsPsych,
+      ] = await Promise.all([
+        getPsychologyProfile('minor_swords_03_three'),
+        getSymbolism('minor_swords_03_three'),
+        getCorrespondences('minor_swords_03_three'),
+        getCourtRankProfile('minor_cups_13_queen'),
+        getPsychologyProfile('minor_cups_13_queen'),
+      ]);
 
       expect(threeSwordsPsych).toBeDefined();
       expect(threeSwordsSymbols.length).toBeGreaterThan(0);
@@ -135,13 +149,24 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(queenCupsPsych).toBeDefined();
     });
 
-    it('Scenario 3: Kabbalistic correspondences distinguish Golden Dawn vs Thoth vs French Occult', () => {
-      const strengthGd = getCorrespondences('major_08_strength', 'golden_dawn');
-      const justiceGd = getCorrespondences('major_11_justice', 'golden_dawn');
-      const emperorGd = getCorrespondences('major_04_emperor', 'golden_dawn');
-      const emperorThoth = getCorrespondences('major_04_emperor', 'thoth');
-      const starThoth = getCorrespondences('major_17_star', 'thoth');
-      const foolFrench = getCorrespondences('major_00_fool', 'french_occult');
+    it('Scenario 3: Kabbalistic correspondences distinguish Golden Dawn vs Thoth vs French Occult', async () => {
+      const [
+        strengthGd,
+        justiceGd,
+        emperorGd,
+        emperorThoth,
+        starThoth,
+        foolFrench,
+        majorEsoteric,
+      ] = await Promise.all([
+        getCorrespondences('major_08_strength', 'golden_dawn'),
+        getCorrespondences('major_11_justice', 'golden_dawn'),
+        getCorrespondences('major_04_emperor', 'golden_dawn'),
+        getCorrespondences('major_04_emperor', 'thoth'),
+        getCorrespondences('major_17_star', 'thoth'),
+        getCorrespondences('major_00_fool', 'french_occult'),
+        getMajorEsotericLayer('major_01_magician'),
+      ]);
 
       const strengthHebrew = strengthGd.find((c) => c.kind === 'hebrew_letter');
       const justiceHebrew = justiceGd.find((c) => c.kind === 'hebrew_letter');
@@ -159,12 +184,11 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
         foolFrenchHebrew?.kind === 'hebrew_letter' && foolFrenchHebrew.letterName.startsWith('Shin')
       ).toBe(true);
 
-      const majorEsoteric = getMajorEsotericLayer('major_01_magician');
       expect(majorEsoteric?.hebrewLetter).toContain('Beth');
     });
 
-    it('Scenario 4: Symbolism across decks keeps deck_specific bound to deckId and separates observation vs interpretation', () => {
-      const magicianSymbols = getSymbolism('major_01_magician');
+    it('Scenario 4: Symbolism across decks keeps deck_specific bound to deckId and separates observation vs interpretation', async () => {
+      const magicianSymbols = await getSymbolism('major_01_magician');
       expect(magicianSymbols.length).toBeGreaterThan(0);
       for (const sym of magicianSymbols) {
         if (sym.scope === 'deck_specific') {
@@ -176,11 +200,13 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       }
     });
 
-    it('Scenario 5: Numerology profiles cover numbered Minor (1-10) and Major reduction', () => {
-      const aceNum = getNumerologyProfilesForCard('minor_wands_01_ace');
-      const tenNum = getNumerologyProfilesForCard('minor_pentacles_10_ten');
-      const hermitNum = getNumerologyProfilesForCard('major_09_hermit');
-      const sunNum = getNumerologyProfilesForCard('major_19_sun');
+    it('Scenario 5: Numerology profiles cover numbered Minor (1-10) and Major reduction', async () => {
+      const [aceNum, tenNum, hermitNum, sunNum] = await Promise.all([
+        getNumerologyProfilesForCard('minor_wands_01_ace'),
+        getNumerologyProfilesForCard('minor_pentacles_10_ten'),
+        getNumerologyProfilesForCard('major_09_hermit'),
+        getNumerologyProfilesForCard('major_19_sun'),
+      ]);
 
       expect(aceNum).toHaveLength(1);
       expect(aceNum[0].numberValue).toBe(1);
@@ -189,8 +215,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(sunNum[0].reduction?.reducedTo).toBe(1);
     });
 
-    it('Scenario 6: Spread with linked positions validates relationships and drawingOrder', () => {
-      const celtic = getSpread('spread-celtic-cross');
+    it('Scenario 6: Spread with linked positions validates relationships and drawingOrder', async () => {
+      const celtic = await getSpread('spread-celtic-cross');
       expect(celtic).toBeDefined();
       expect(celtic?.cardCount).toBe(10);
       expect(celtic?.positions).toHaveLength(10);
@@ -201,13 +227,14 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
         expect(posIds.has(rel.toPositionId)).toBe(true);
       }
 
-      const claimsRes = getClaimsAndSources(KNOWLEDGE_PACKAGE_V4.claims.map((c) => c.id));
+      const pkg = await loadKnowledgePackageV4();
+      const claimsRes = getClaimsAndSources(pkg.claims.map((c) => c.id));
       expect(claimsRes.claims.length).toBeGreaterThan(0);
       expect(claimsRes.sources.length).toBeGreaterThan(0);
     });
 
-    it('Scenario 7: 3-card synthesis with mixed orientations integrates elements, ratio, AST, and prompt payload', () => {
-      const synthesis = synthesizeReading(
+    it('Scenario 7: 3-card synthesis with mixed orientations integrates elements, ratio, AST, and prompt payload', async () => {
+      const synthesis = await synthesizeReading(
         [
           { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
           { cardId: 'major-01-magician', orientation: 'reversed', revealOrder: 2 },
@@ -233,46 +260,46 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
   });
 
   describe('14 Negative Validation Tests', () => {
-    it('1. Rejects Major Arcana card that defines suit', () => {
-      const ds = cloneDataset();
+    it('1. Rejects Major Arcana card that defines suit', async () => {
+      const ds = await cloneDataset();
       (ds.cards[0] as unknown as Record<string, unknown>).suit = 'wands';
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
     });
 
-    it('2. Rejects Minor Arcana card missing suit or rank', () => {
-      const ds = cloneDataset();
+    it('2. Rejects Minor Arcana card missing suit or rank', async () => {
+      const ds = await cloneDataset();
       const minorIdx = ds.cards.findIndex((c) => c.arcanaType === 'minor');
       delete (ds.cards[minorIdx] as unknown as Record<string, unknown>).rank;
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
     });
 
-    it('3. Rejects invalid card number (Major 25 or Minor 15)', () => {
-      const ds = cloneDataset();
+    it('3. Rejects invalid card number (Major 25 or Minor 15)', async () => {
+      const ds = await cloneDataset();
       ds.cards[0].number = 25;
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
     });
 
-    it('4. Rejects duplicate card ID', () => {
-      const ds = cloneDataset();
+    it('4. Rejects duplicate card ID', async () => {
+      const ds = await cloneDataset();
       ds.cards[1].id = ds.cards[0].id;
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
       expect(rep.errors.some((e) => e.includes('Duplicate card id'))).toBe(true);
     });
 
-    it('5. Rejects nonexistent sourceRefs, claimRefs, traditionId, or cardId', () => {
-      const ds = cloneDataset();
+    it('5. Rejects nonexistent sourceRefs, claimRefs, traditionId, or cardId', async () => {
+      const ds = await cloneDataset();
       ds.interpretations[0].claimRefs.push('claim_missing_404');
       ds.interpretations[0].traditionId = 'nonexistent_trad' as typeof ds.interpretations[0]['traditionId'];
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
     });
 
-    it('6. Rejects deck_specific symbol without valid deckId', () => {
-      const ds = cloneDataset();
+    it('6. Rejects deck_specific symbol without valid deckId', async () => {
+      const ds = await cloneDataset();
       const sym = ds.symbols.find((s) => s.scope === 'deck_specific');
       if (sym) {
         (sym as unknown as { deckId?: string }).deckId = undefined;
@@ -281,9 +308,9 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.valid).toBe(false);
     });
 
-    it('7. Rejects incompatible Correspondence (e.g., hebrew_letter attached to Minor Arcana)', () => {
-      const ds = cloneDataset();
-      const minor = CARDS_V4.find((c) => c.arcanaType === 'minor')!;
+    it('7. Rejects incompatible Correspondence (e.g., hebrew_letter attached to Minor Arcana)', async () => {
+      const [ds, cardsV4] = await Promise.all([cloneDataset(), loadCardsV4Array()]);
+      const minor = cardsV4.find((c) => c.arcanaType === 'minor')!;
       const badCorr: Correspondence = {
         id: 'corr_bad_hebrew_on_minor',
         cardId: minor.id,
@@ -298,8 +325,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.valid).toBe(false);
     });
 
-    it('8. Rejects incompatible NumerologyProfile (nonexistent card ref or invalid numberValue)', () => {
-      const ds = cloneDataset();
+    it('8. Rejects incompatible NumerologyProfile (nonexistent card ref or invalid numberValue)', async () => {
+      const ds = await cloneDataset();
       const badNum: NumerologyProfile = {
         id: 'num_bad_card_ref',
         targetType: 'card',
@@ -314,16 +341,16 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.valid).toBe(false);
     });
 
-    it('9. Rejects nonexistent position ID in SpreadV4.relationships', () => {
-      const ds = cloneDataset();
+    it('9. Rejects nonexistent position ID in SpreadV4.relationships', async () => {
+      const ds = await cloneDataset();
       const spreadWithRel = ds.spreads.find((s) => s.relationships.length > 0)!;
       spreadWithRel.relationships[0].toPositionId = 'pos_does_not_exist';
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
     });
 
-    it('10. Rejects duplicate drawingOrder in SpreadV4', () => {
-      const ds = cloneDataset();
+    it('10. Rejects duplicate drawingOrder in SpreadV4', async () => {
+      const ds = await cloneDataset();
       const multi = ds.spreads.find((s) => s.drawingOrder.length >= 2)!;
       multi.drawingOrder[1] = multi.drawingOrder[0];
       const rep = validateKnowledgePackageIntegrity(ds);
@@ -359,16 +386,16 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(check.errors.some((e) => e.includes('exceeds max allowed depth'))).toBe(true);
     });
 
-    it('13. Rejects invalid Claim (missing sourceRefs or invalid confidence)', () => {
-      const ds = cloneDataset();
+    it('13. Rejects invalid Claim (missing sourceRefs or invalid confidence)', async () => {
+      const ds = await cloneDataset();
       ds.claims[0].sourceRefs = [];
       (ds.claims[0] as unknown as { confidence: string }).confidence = 'certain_magic';
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
     });
 
-    it('14. Rejects SolarModel with cardCount !== 13 or positions.length !== 13', () => {
-      const ds = cloneDataset();
+    it('14. Rejects SolarModel with cardCount !== 13 or positions.length !== 13', async () => {
+      const ds = await cloneDataset();
       ds.solarModel.positions.pop();
       const rep = validateKnowledgePackageIntegrity(ds);
       expect(rep.valid).toBe(false);
@@ -376,7 +403,7 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
   });
 
   describe('Legacy Data Migration', () => {
-    it('preserves snapshots, notes, and tags while resolving legacy IDs and logging unmapped IDs', () => {
+    it('preserves snapshots, notes, and tags while resolving legacy IDs and logging unmapped IDs', async () => {
       const legacyReading: ReadingRecord = {
         id: 'legacy-read-1',
         kind: 'spread',
@@ -427,15 +454,15 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
         syncStatus: 'local-only',
       };
 
-      const { migrated, issues } = migrateLegacyReadings([legacyReading]);
+      const { migrated, issues } = await migrateLegacyReadings([legacyReading]);
       expect(migrated).toHaveLength(1);
       expect(migrated[0].note).toBe('Важная заметка пользователя');
       expect(migrated[0].tags).toEqual(['карьера', 'проверка']);
       expect(migrated[0].cards[0].cardId).toBe('major-00-fool');
-      expect(resolveCardId(migrated[0].cards[0].cardId)).toBe('major_00_fool');
+      expect(await resolveCardId(migrated[0].cards[0].cardId)).toBe('major_00_fool');
       expect(migrated[0].cards[0].interpretationSnapshot.ru).toBe('Снимок трактовки 1');
       expect(migrated[0].cards[1].cardId).toBe('pentacles-14-king');
-      expect(resolveCardId(migrated[0].cards[1].cardId)).toBe('minor_pentacles_14_king');
+      expect(await resolveCardId(migrated[0].cards[1].cardId)).toBe('minor_pentacles_14_king');
       expect(migrated[0].cards[2].cardId).toBe('custom-unmapped-card');
 
       expect(issues.some((i) => i.legacyId === 'custom-unmapped-card' && i.severity === 'warning')).toBe(
@@ -445,17 +472,24 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
   });
 
   describe('ARCANA Knowledge Expansion v4.1 — Schema, Provenance & Coverage', () => {
-    it('validates all 490 supplement records against v4.1 JSON Schema, canonical cardIds, sourceRefs, and locale hygiene', () => {
+    it('validates all 490 supplement records against v4.1 JSON Schema, canonical cardIds, sourceRefs, and locale hygiene', async () => {
+      const [supplementData, baseInterpretations, cardsV4ById, pkg] = await Promise.all([
+        loadSupplementV41(),
+        loadBaseInterpretationsV4(),
+        loadCardsV4ById(),
+        loadKnowledgePackageV4(),
+      ]);
+
       expect(MANIFEST_V4.packageVersion).toBe('4.2.0');
       expect(MANIFEST_V4.modules.some((m) => m.id === 'supplement_v4_1' && m.recordCount === 490)).toBe(
         true
       );
-      expect(SUPPLEMENT_V4_1_META.totalRecords).toBe(490);
-      expect(SUPPLEMENT_V4_1_RECORDS).toHaveLength(490);
+      expect(supplementData.meta.totalRecords).toBe(490);
+      expect(supplementData.records).toHaveLength(490);
 
       const supplementSchema = rawSupplementSchema as unknown as JsonSchemaNode;
       const baseKeys = new Set(
-        BASE_INTERPRETATIONS_V4.map((i) => `${i.cardId}::${i.traditionId}::${i.orientation}`)
+        baseInterpretations.map((i) => `${i.cardId}::${i.traditionId}::${i.orientation}`)
       );
       const seenSupplementKeys = new Set<string>();
       const countsByKey: Record<string, number> = {};
@@ -465,7 +499,7 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
         expect(schemaCheck.errors).toEqual([]);
         expect(schemaCheck.valid).toBe(true);
 
-        expect(CARDS_V4_BY_ID[record.cardId as keyof typeof CARDS_V4_BY_ID]).toBeDefined();
+        expect(cardsV4ById[record.cardId as keyof typeof cardsV4ById]).toBeDefined();
         const trad = TRADITIONS_BY_ID[record.traditionId as keyof typeof TRADITIONS_BY_ID];
         expect(trad).toBeDefined();
 
@@ -550,7 +584,7 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
 
         const groundedTraditions = Array.from(
           new Set([
-            ...KNOWLEDGE_PACKAGE_V4.claims
+            ...pkg.claims
               .filter((c) => c.sourceRefs.includes(id))
               .map((c) => c.traditionId),
             ...TRADITIONS.filter((t) => t.sourceRefs.includes(id)).map((t) => t.id),
@@ -560,64 +594,76 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       }
     });
 
-    it('reaches exact v4.1 tradition coverage, Book T court correspondences, and honest Etteilla/Marseille/Jungian limits', () => {
+    it('reaches exact v4.1 tradition coverage, Book T court correspondences, and honest Etteilla/Marseille/Jungian limits', async () => {
       // Golden Dawn reaches 78/78 full including Book T Court elemental attributions
-      const gdCov = getTraditionCoverage('golden_dawn');
+      const [
+        gdCov,
+        gdKingWandsCorr,
+        gdKingWandsInterp,
+        etteillaFoolRev,
+        etteillaEmpress,
+        foFool,
+        foMagician,
+        foMinor,
+        jungCov,
+      ] = await Promise.all([
+        getTraditionCoverage('golden_dawn'),
+        getCorrespondences('minor_wands_14_king', 'golden_dawn'),
+        getInterpretation({
+          cardId: 'minor_wands_14_king',
+          traditionId: 'golden_dawn',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'etteilla',
+          orientation: 'reversed',
+        }),
+        getInterpretation({
+          cardId: 'major_03_empress',
+          traditionId: 'etteilla',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'french_occult',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'major_01_magician',
+          traditionId: 'french_occult',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'minor_cups_02_two',
+          traditionId: 'french_occult',
+          orientation: 'upright',
+        }),
+        getTraditionCoverage('jungian_lens'),
+      ]);
+
       expect(gdCov.fullCount).toBe(78);
       expect(gdCov.partialCount).toBe(0);
       expect(gdCov.missingCount).toBe(0);
       expect(gdCov.reversedFullCount).toBe(0);
 
-      const gdKingWandsCorr = getCorrespondences('minor_wands_14_king', 'golden_dawn');
       expect(gdKingWandsCorr.some((c) => c.kind === 'elemental')).toBe(true);
-      const gdKingWandsInterp = getInterpretation({
-        cardId: 'minor_wands_14_king',
-        traditionId: 'golden_dawn',
-        orientation: 'upright',
-      });
       expect(gdKingWandsInterp.status).toBe('full');
 
       // Etteilla preserves confirmed #78 + 15 Majors in review status and leaves Creation slots missing
-      const etteillaFoolRev = getInterpretation({
-        cardId: 'major_00_fool',
-        traditionId: 'etteilla',
-        orientation: 'reversed',
-      });
       expect(etteillaFoolRev.status).toBe('full');
-      const etteillaEmpress = getInterpretation({
-        cardId: 'major_03_empress',
-        traditionId: 'etteilla',
-        orientation: 'upright',
-      });
       expect(etteillaEmpress.status).toBe('missing');
 
       // French Occult covers 22 Majors (preserving v4.0 Fool and adding 21 v4.1 Majors separating Lévi & Papus), leaving Minors missing
-      const foFool = getInterpretation({
-        cardId: 'major_00_fool',
-        traditionId: 'french_occult',
-        orientation: 'upright',
-      });
       expect(foFool.status).toBe('full');
       expect(resolveText(foFool.interpretation?.meaning, 'en').text).toContain('Papus');
 
-      const foMagician = getInterpretation({
-        cardId: 'major_01_magician',
-        traditionId: 'french_occult',
-        orientation: 'upright',
-      });
       expect(foMagician.status).toBe('full');
       expect(resolveText(foMagician.interpretation?.meaning, 'en').text).toContain('Lévi');
       expect(resolveText(foMagician.interpretation?.meaning, 'en').text).toContain('Papus');
-      expect(
-        getInterpretation({
-          cardId: 'minor_cups_02_two',
-          traditionId: 'french_occult',
-          orientation: 'upright',
-        }).status
-      ).toBe('missing');
+      expect(foMinor.status).toBe('missing');
 
       // Jungian Lens covers all 78 cards upright & reversed strictly as partial reflective lens
-      const jungCov = getTraditionCoverage('jungian_lens');
       expect(jungCov.fullCount).toBe(0);
       expect(jungCov.partialCount).toBe(78);
       expect(jungCov.reversedFullCount).toBe(0);
@@ -626,14 +672,15 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
   });
 
   describe('ARCANA Knowledge Package v4.2 — Encyclopedia Depth, Provenance & Adapter Coverage', () => {
-    it('integrates exact v4.2 record counts across interpretations, symbolism, psychology, correspondences, and synthesis rules', () => {
-      expect(KNOWLEDGE_PACKAGE_V4.interpretations).toHaveLength(700);
-      expect(KNOWLEDGE_PACKAGE_V4.symbols).toHaveLength(416);
-      expect(KNOWLEDGE_PACKAGE_V4.psychologyProfiles).toHaveLength(156);
-      expect(KNOWLEDGE_PACKAGE_V4.correspondences).toHaveLength(501);
-      expect(KNOWLEDGE_PACKAGE_V4.synthesisRules).toHaveLength(94);
+    it('integrates exact v4.2 record counts across interpretations, symbolism, psychology, correspondences, and synthesis rules', async () => {
+      const pkg = await loadKnowledgePackageV4();
+      expect(pkg.interpretations).toHaveLength(700);
+      expect(pkg.symbols).toHaveLength(416);
+      expect(pkg.psychologyProfiles).toHaveLength(156);
+      expect(pkg.correspondences).toHaveLength(501);
+      expect(pkg.synthesisRules).toHaveLength(94);
 
-      const contextProvenanceTotal = KNOWLEDGE_PACKAGE_V4.interpretations.reduce(
+      const contextProvenanceTotal = pkg.interpretations.reduce(
         (sum, interp) => sum + Object.keys(interp.contextProvenance ?? {}).length,
         0
       );
@@ -656,11 +703,26 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       );
     });
 
-    it('preserves per-record provenance and contextProvenance granularity without flattening origins', () => {
+    it('preserves per-record provenance and contextProvenance granularity without flattening origins', async () => {
+      const [supplementData, pkg, rwsFool, arcanaFool] = await Promise.all([
+        loadSupplementV41(),
+        loadKnowledgePackageV4(),
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'rws',
+          orientation: 'upright',
+        }),
+        getInterpretation({
+          cardId: 'major_00_fool',
+          traditionId: 'arcana_editorial',
+          orientation: 'upright',
+        }),
+      ]);
+
       const supplementKeys = new Set(
-        SUPPLEMENT_V4_1_RECORDS.map((r) => `${r.cardId}::${r.traditionId}::${r.orientation}`)
+        supplementData.records.map((r) => `${r.cardId}::${r.traditionId}::${r.orientation}`)
       );
-      const supplementInterps = KNOWLEDGE_PACKAGE_V4.interpretations.filter((i) =>
+      const supplementInterps = pkg.interpretations.filter((i) =>
         supplementKeys.has(`${i.cardId}::${i.traditionId}::${i.orientation}`)
       );
       expect(supplementInterps).toHaveLength(490);
@@ -675,11 +737,6 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
 
       // RWS Fool upright preserves primary_source/approved for general context (Waite 1910)
       // while differentiating love/career/finance/self_discovery as editorial_interpretation/review
-      const rwsFool = getInterpretation({
-        cardId: 'major_00_fool',
-        traditionId: 'rws',
-        orientation: 'upright',
-      });
       const rwsGeneralProv = getInterpretationProvenance(rwsFool.interpretation, 'general');
       const rwsCareerProv = getInterpretationProvenance(rwsFool.interpretation, 'career');
       expect(rwsGeneralProv?.origin).toBe('primary_source');
@@ -687,43 +744,40 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rwsCareerProv?.origin).toBe('editorial_interpretation');
       expect(rwsCareerProv?.editorialStatus).toBe('review');
 
-      const arcanaContexts = getAvailableContexts(
-        getInterpretation({
-          cardId: 'major_00_fool',
-          traditionId: 'arcana_editorial',
-          orientation: 'upright',
-        }).interpretation
-      );
+      const arcanaContexts = getAvailableContexts(arcanaFool.interpretation);
       expect(arcanaContexts).toHaveLength(12);
     });
 
-    it('exposes accurate v4.2 deck mapping and deep coverage stats via knowledgeAdapter', () => {
+    it('exposes accurate v4.2 deck mapping and deep coverage stats via knowledgeAdapter', async () => {
       expect(getDeckForTradition('arcana_editorial')).toBe('deck_arcana_rws');
       expect(getDeckForTradition('rws')).toBe('deck_rws_1909');
       expect(getDeckForTradition('marseille')).toBe('deck_marseille_conver');
       expect(getDeckForTradition('thoth')).toBe('deck_thoth_harris');
       expect(getDeckForTradition('golden_dawn')).toBeUndefined();
 
-      const thothCov = getTraditionCoverage('thoth');
+      const [thothCov, jungCov, frenchCov, marseilleCov] = await Promise.all([
+        getTraditionCoverage('thoth'),
+        getTraditionCoverage('jungian_lens'),
+        getTraditionCoverage('french_occult'),
+        getTraditionCoverage('marseille'),
+      ]);
+
       expect(thothCov.correspondenceCount).toBe(162);
       expect(thothCov.thematicContextCount).toBe(312);
       expect(thothCov.symbolismCount).toBeGreaterThan(0);
 
-      const jungCov = getTraditionCoverage('jungian_lens');
       expect(jungCov.psychologyCount).toBe(78);
       expect(jungCov.thematicContextCount).toBe(624);
 
-      const frenchCov = getTraditionCoverage('french_occult');
       expect(frenchCov.correspondenceCount).toBe(57);
       expect(frenchCov.thematicContextCount).toBe(88);
 
-      const marseilleCov = getTraditionCoverage('marseille');
       expect(marseilleCov.correspondenceCount).toBe(0);
       expect(marseilleCov.thematicContextCount).toBe(88);
     });
 
-    it('rejects records whose provenance.sourceRefs reference nonexistent sources', () => {
-      const ds = cloneDataset();
+    it('rejects records whose provenance.sourceRefs reference nonexistent sources', async () => {
+      const ds = await cloneDataset();
       const target = ds.interpretations.find((i) => i.provenance)!;
       target.provenance = {
         ...target.provenance!,
@@ -734,8 +788,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('src-nonexistent-404'))).toBe(true);
     });
 
-    it('rejects curated_combination rule missing provenance', () => {
-      const ds = cloneDataset();
+    it('rejects curated_combination rule missing provenance', async () => {
+      const ds = await cloneDataset();
       const rule = ds.synthesisRules.find((r) => r.kind === 'curated_combination')!;
       delete rule.provenance;
       const rep = validateKnowledgePackageIntegrity(ds);
@@ -743,8 +797,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes(rule.id) && e.includes('provenance'))).toBe(true);
     });
 
-    it('rejects SynthesisRule referencing nonexistent card in AST has_pair / contains_card', () => {
-      const ds = cloneDataset();
+    it('rejects SynthesisRule referencing nonexistent card in AST has_pair / contains_card', async () => {
+      const ds = await cloneDataset();
       const rule = ds.synthesisRules.find((r) => r.condition.op === 'has_pair')!;
       rule.condition = {
         op: 'has_pair',
@@ -756,8 +810,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('major_99_nonexistent'))).toBe(true);
     });
 
-    it('rejects SynthesisRule with empty or nonexistent applicableTraditions / applicableContexts', () => {
-      const ds = cloneDataset();
+    it('rejects SynthesisRule with empty or nonexistent applicableTraditions / applicableContexts', async () => {
+      const ds = await cloneDataset();
       const rule = ds.synthesisRules[0];
       rule.applicableTraditions = [];
       rule.applicableContexts = ['nonexistent_context' as typeof rule.applicableContexts extends infer _ ? never : never];
@@ -767,8 +821,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('nonexistent_context'))).toBe(true);
     });
 
-    it('rejects orphan or rejected contextProvenance on Interpretation', () => {
-      const ds = cloneDataset();
+    it('rejects orphan or rejected contextProvenance on Interpretation', async () => {
+      const ds = await cloneDataset();
       const interp = ds.interpretations.find((i) => i.contexts.general && i.contextProvenance?.general)!;
       interp.contextProvenance!.advice = {
         ...interp.contextProvenance!.general!,
@@ -781,8 +835,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('editorialStatus="rejected"'))).toBe(true);
     });
 
-    it('rejects Deck or SymbolElement with nonexistent traditionId', () => {
-      const ds = cloneDataset();
+    it('rejects Deck or SymbolElement with nonexistent traditionId', async () => {
+      const ds = await cloneDataset();
       ds.decks[0].traditionId = 'unknown_tradition' as typeof ds.decks[0]['traditionId'];
       ds.symbols[0].traditionId = 'unknown_symbol_tradition' as NonNullable<typeof ds.symbols[0]['traditionId']>;
       const rep = validateKnowledgePackageIntegrity(ds);
@@ -791,8 +845,8 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('unknown_symbol_tradition'))).toBe(true);
     });
 
-    it('rejects source registry parity mismatch or bidirectional URL drift', () => {
-      const ds = cloneDataset();
+    it('rejects source registry parity mismatch or bidirectional URL drift', async () => {
+      const ds = await cloneDataset();
       const rep = validateKnowledgePackageIntegrity(ds, {
         registrySources: rawSourcesRegistry.sources
           .filter((s) => s.id !== 'src-arcana-editorial-v4')

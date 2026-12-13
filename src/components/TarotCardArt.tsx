@@ -6,7 +6,7 @@ import { MajorArcanaArt } from './tarotIllustrations/MajorArcanaArt';
 import { MinorArcanaArt } from './tarotIllustrations/MinorArcanaArt';
 
 interface TarotCardArtProps {
-  card: TarotCard;
+  card?: TarotCard;
   locale: Locale;
   orientation?: CardOrientation;
   faceDown?: boolean;
@@ -114,7 +114,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
       cancelAnimationFrame(outerFrame);
       cancelAnimationFrame(innerFrame);
     };
-  }, [revealOnMount, faceDown, card.id]);
+  }, [revealOnMount, faceDown, card?.id]);
 
   useEffect(() => {
     return () => {
@@ -244,7 +244,7 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
       el.removeEventListener('gesturestart', onGesturePrevent);
       el.removeEventListener('gesturechange', onGesturePrevent);
     };
-  }, [canPinchZoom, card.id]);
+  }, [canPinchZoom, card?.id]);
 
   const triggerGoldShine = () => {
     if (disableGoldWave) return;
@@ -288,11 +288,11 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
   const Wrapper = onClick ? 'button' : 'div';
   const showBack = faceDown || mountShowingBack;
 
-  const topLabel = getTopLabel(card, locale);
-  const titleText = card.name[locale] ?? card.name.ru;
-  const artKey = CARD_ART_MAP[card.id] ? card.id : card.legacyId ?? card.id;
-  const customArtworkUrl = CARD_ART_MAP[artKey];
-  const customScaleClass = CARD_ART_SCALE[artKey] ?? 'scale-[1.09]';
+  const topLabel = card ? getTopLabel(card, locale) : '';
+  const titleText = card ? (card.name[locale] ?? card.name.ru) : '';
+  const artKey = card ? (CARD_ART_MAP[card.id] ? card.id : card.legacyId ?? card.id) : 'card-back';
+  const customArtworkUrl = card ? CARD_ART_MAP[artKey] : undefined;
+  const customScaleClass = card ? (CARD_ART_SCALE[artKey] ?? 'scale-[1.09]') : 'scale-[1.09]';
   const isCompact = size === 'sm';
   const isFluid = size === 'fluid';
   const isXl = size === 'xl';
@@ -444,11 +444,13 @@ export const TarotCardArt: React.FC<TarotCardArtProps> = ({
                       </linearGradient>
                     </defs>
 
-                    {card.arcanaType === 'major' ? (
-                      <MajorArcanaArt number={card.number} />
-                    ) : (
-                      <MinorArcanaArt suit={card.suit ?? 'wands'} number={card.number} />
-                    )}
+                    {card ? (
+                      card.arcanaType === 'major' ? (
+                        <MajorArcanaArt number={card.number} />
+                      ) : (
+                        <MinorArcanaArt suit={card.suit ?? 'wands'} number={card.number} />
+                      )
+                    ) : null}
                   </svg>
                 )}
               </div>

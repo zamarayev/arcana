@@ -1,12 +1,12 @@
-import rawLibrary from '../../public/assets/aistudio/tarot-library-arcana_dfde446d.json';
 import type {
   LocalizedText,
   TarotCard,
   TarotElement,
   TarotSuit,
 } from '../domain/types';
+import { createAsyncCache } from './knowledge/asyncCache';
 
-interface RawCardEntry {
+export interface RawLibraryCard {
   id: string;
   number: number;
   arcana: 'major' | 'minor';
@@ -60,7 +60,7 @@ export interface RawSynthesisRules {
   >;
 }
 
-interface RawLibraryShape {
+export interface RawLibraryShape {
   meta: {
     project: string;
     tradition: string;
@@ -79,12 +79,18 @@ interface RawLibraryShape {
       sphere: string;
     }
   >;
-  cards: RawCardEntry[];
+  cards: RawLibraryCard[];
   keyCombinations: RawKeyCombination[];
   synthesisRules: RawSynthesisRules;
 }
 
-const library = rawLibrary as RawLibraryShape;
+export interface LoadedTarotLibrary {
+  meta: RawLibraryShape['meta'];
+  suits: RawLibraryShape['suits'];
+  cards: TarotCard[];
+  keyCombinations: RawKeyCombination[];
+  synthesisRules: RawSynthesisRules;
+}
 
 export const ELEMENT_LABELS: Record<TarotElement, LocalizedText> = {
   Огонь: { ru: 'Огонь', uk: 'Вогонь', en: 'Fire' },
@@ -202,11 +208,6 @@ const RANK_TO_NUMBER: Record<string, number> = {
   King: 14,
 };
 
-function buildSourceLabel(): string {
-  return `Традиция ${library.meta.tradition} · Библиотека ${library.meta.project} v${library.meta.version}`;
-}
-
-const SOURCE_ATTRIBUTION = buildSourceLabel();
 const LICENSE_LABEL = 'Public Domain (символика) · CC BY-SA 4.0 (тексты ARCANA)';
 
 const ELEMENT_CODE_LABELS: Record<string, LocalizedText> = {
@@ -298,7 +299,7 @@ function localizeAstrology(raw: string | null): LocalizedText | undefined {
   };
 }
 
-function toTarotCard(entry: RawCardEntry): TarotCard {
+function toTarotCard(entry: RawLibraryCard, sourceAttribution: string): TarotCard {
   const isMajor = entry.arcana === 'major';
   const legacyId = isMajor
     ? `major-${entry.number}`
@@ -348,13 +349,32 @@ function toTarotCard(entry: RawCardEntry): TarotCard {
       finance: entry.upright.finance,
       self: entry.upright.advice,
     },
-    sourceAttribution: SOURCE_ATTRIBUTION,
+    sourceAttribution,
     license: LICENSE_LABEL,
   };
 }
 
-export const LIBRARY_META = library.meta;
-export const LIBRARY_SUITS = library.suits;
-export const LIBRARY_CARDS: TarotCard[] = library.cards.map(toTarotCard);
-export const KEY_COMBINATIONS: RawKeyCombination[] = library.keyCombinations;
-export const SYNTHESIS_RULES: RawSynthesisRules = library.synthesisRules;
+const rawLibraryCache = createAsyncCache<RawLibraryShape>(async () => {
+  const mod = await import('../../public/assets/aistudio/tarot-library-arcana_dfde446d.json');
+  return (mod.default ?? mod) as unknown as RawLibraryShape;
+});
+
+const loadedLibraryCache = createAsyncCache<LoadedTarotLibrary>(async () => {
+  const library = await rawLibraryCache.load();
+  const sourceAttribution = `Традиция ${library.meta.tradition} · Библиотека ${library.meta.project} v${library.meta.version}`;
+  return {
+    meta: library.meta,
+    suits: library.suits,
+    cards: library.cards.map((entry) => toTarotCard(entry, sourceAttribution)),
+    keyCombinations: library.keyCombinations,
+    synthesisRules: library.synthesisRules,
+  };
+});
+
+export function loadRawTarotLibrary(): Promise<RawLibraryShape> {
+  return rawLibraryCache.load();
+}
+
+export function loadTarotLibrary(): Promise<LoadedTarotLibrary> {
+  return loadedLibraryCache.load();
+}

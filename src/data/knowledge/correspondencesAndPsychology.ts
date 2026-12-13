@@ -1,4 +1,3 @@
-import rawLibrary from '../../../public/assets/aistudio/tarot-library-arcana_dfde446d.json';
 import type {
   CardIdV4,
   Correspondence,
@@ -8,12 +7,10 @@ import type {
   PsychologyProfile,
   SymbolElement,
 } from '../../domain/types/knowledge';
-import { CARDS_V4 } from './cardsV4';
-import {
-  EXPANSION_COURT_MATRIX,
-  EXPANSION_NUMEROLOGY,
-  MAJOR_ESOTERIC_BY_JSON_ID,
-} from './expansionModule';
+import { loadRawTarotLibrary } from '../tarotLibrary';
+import { createAsyncCache } from './asyncCache';
+import { loadCardsV4Array } from './cardsV4';
+import { loadExpansionModule } from './expansionModule';
 import { makeLocalizedV4 } from './localization';
 import {
   buildV42Correspondences,
@@ -28,10 +25,6 @@ interface RawCardSymbolSource {
   upright: { general: { ru: string; uk: string }; advice: { ru: string; uk: string } };
   reversed: { general: { ru: string; uk: string }; warning: { ru: string; uk: string } };
 }
-
-const rawById: Record<string, RawCardSymbolSource> = Object.fromEntries(
-  (rawLibrary as { cards: RawCardSymbolSource[] }).cards.map((c) => [c.id, c])
-);
 
 const SEPHIROTH_NAMES: Record<number, string> = {
   1: 'Kether',
@@ -85,219 +78,6 @@ const DECAN_TABLE: Record<string, { sign: string; decanIndex: 1 | 2 | 3; rulerPl
   pentacles_9: { sign: 'Virgo', decanIndex: 2, rulerPlanet: 'Venus', degreeRange: '10°–20°' },
   pentacles_10: { sign: 'Virgo', decanIndex: 3, rulerPlanet: 'Mercury', degreeRange: '20°–30°' },
 };
-
-// Build typed Correspondences preserving historical Golden Dawn vs Thoth vs French Occult differences
-const BASE_CORRESPONDENCES: Correspondence[] = [];
-
-for (const card of CARDS_V4) {
-  // Base elemental correspondence (editorial & Golden Dawn share classical 4 elements)
-  BASE_CORRESPONDENCES.push({
-    id: `corr-elem-${card.id}`,
-    cardId: card.id,
-    traditionId: 'arcana_editorial',
-    kind: 'elemental',
-    element: card.element,
-    claimRefs: ['claim-editorial-core'],
-  });
-
-  if (card.arcanaType === 'major') {
-    const esoteric = MAJOR_ESOTERIC_BY_JSON_ID[card.slug];
-    if (esoteric) {
-      // Hebrew Letter
-      const letterMatch = esoteric.hebrewLetter.match(/^([A-Za-z]+)\s*\((.+)\)$/);
-      const letterName = letterMatch?.[1] ?? esoteric.hebrewLetter;
-      const hebrewChar = letterMatch?.[2] ?? esoteric.hebrewLetter;
-
-      // Path on Tree of Life
-      const pathMatch = esoteric.treeOfLifePath.match(/^([A-Za-z]+)\s*[—-]\s*([A-Za-z]+)\s*\((\d+)/);
-      const fromSephirah = pathMatch?.[1] ?? 'Kether';
-      const toSephirah = pathMatch?.[2] ?? 'Malkuth';
-      const pathNumber = Number(pathMatch?.[3] ?? 11 + card.number);
-
-      // Golden Dawn tradition correspondence
-      // Note Strength/Justice and Emperor/Star distinction:
-      // In Golden Dawn: Strength=Teth(19), Justice=Lamed(22), Emperor=Heh(15), Star=Tzaddi(28).
-      BASE_CORRESPONDENCES.push({
-        id: `corr-gd-hebrew-${card.id}`,
-        cardId: card.id,
-        traditionId: 'golden_dawn',
-        kind: 'hebrew_letter',
-        letterName,
-        hebrewChar,
-        notes:
-          card.number === 4
-            ? makeLocalizedV4({
-                ru: 'В Golden Dawn Император связан с буквой Heh (Овен); в Таро Тота Кроули переставил её с Tzaddi.',
-                uk: 'У Golden Dawn Імператор пов’язаний із літерою Heh (Овен); у Таро Тота Кроулі переставив її з Tzaddi.',
-                en: 'Golden Dawn assigns Heh (Aries) to The Emperor; Crowley Thoth swaps Heh with Tzaddi.',
-              })
-            : card.number === 17
-              ? makeLocalizedV4({
-                  ru: 'В Golden Dawn Звезда связана с буквой Tzaddi (Водолей); в Таро Тота — Heh.',
-                  uk: 'У Golden Dawn Зірка пов’язана з літерою Tzaddi (Водолій); у Таро Тота — Heh.',
-                  en: 'Golden Dawn assigns Tzaddi (Aquarius) to The Star; Thoth assigns Heh.',
-                })
-              : undefined,
-        claimRefs: ['claim-gd-correspondences'],
-      });
-
-      BASE_CORRESPONDENCES.push({
-        id: `corr-gd-path-${card.id}`,
-        cardId: card.id,
-        traditionId: 'golden_dawn',
-        kind: 'tree_of_life_path',
-        pathNumber,
-        fromSephirah,
-        toSephirah,
-        label: esoteric.treeOfLifePath,
-        claimRefs: ['claim-gd-correspondences'],
-      });
-
-      // Thoth explicit Tzaddi / Heh swap + Strength (Lust XI) / Justice (Adjustment VIII) note
-      if (card.number === 4) {
-        BASE_CORRESPONDENCES.push({
-          id: `corr-thoth-hebrew-${card.id}`,
-          cardId: card.id,
-          traditionId: 'thoth',
-          kind: 'hebrew_letter',
-          letterName: 'Tzaddi',
-          hebrewChar: 'צ',
-          notes: makeLocalizedV4({
-            ru: 'Перестановка Кроули в «Книге Тота» (Tzaddi = Император / Овен вместо Heh в Golden Dawn).',
-            uk: 'Перестановка Кроулі у «Книзі Тота» (Tzaddi = Імператор / Овен замість Heh у Golden Dawn).',
-            en: 'Crowley Thoth swap: Tzaddi assigned to The Emperor / Aries instead of Golden Dawn Heh.',
-          }),
-          claimRefs: ['claim-thoth-tzaddi-swap'],
-        });
-      } else if (card.number === 17) {
-        BASE_CORRESPONDENCES.push({
-          id: `corr-thoth-hebrew-${card.id}`,
-          cardId: card.id,
-          traditionId: 'thoth',
-          kind: 'hebrew_letter',
-          letterName: 'Heh',
-          hebrewChar: 'ה',
-          notes: makeLocalizedV4({
-            ru: 'Перестановка Кроули в «Книге Тота» (Heh = Звезда / Водолей вместо Tzaddi в Golden Dawn).',
-            uk: 'Перестановка Кроулі у «Книзі Тота» (Heh = Зірка / Водолій замість Tzaddi у Golden Dawn).',
-            en: 'Crowley Thoth swap: Heh assigned to The Star / Aquarius instead of Golden Dawn Tzaddi.',
-          }),
-          claimRefs: ['claim-thoth-tzaddi-swap'],
-        });
-      }
-
-      // French Occult Fool distinction (Shin instead of Aleph in Papus)
-      if (card.number === 0) {
-        BASE_CORRESPONDENCES.push({
-          id: `corr-fo-hebrew-${card.id}`,
-          cardId: card.id,
-          traditionId: 'french_occult',
-          kind: 'hebrew_letter',
-          letterName: 'Shin (в схеме Папюса)',
-          hebrewChar: 'ש',
-          notes: makeLocalizedV4({
-            ru: 'Во французской оккультной школе (Папюс) ненумерованный Шут часто ставится между 20 и 21 с буквой Шин, в отличие от Алеф в Golden Dawn.',
-            uk: 'У французькій окультній школі (Папюс) ненумерований Блазень часто ставиться між 20 і 21 з літерою Шин, на відміну від Алеф у Golden Dawn.',
-            en: 'French Occultists (Papus) frequently attribute Shin between XX and XXI rather than Golden Dawn Aleph.',
-          }),
-          claimRefs: ['claim-french-occult-lineage'],
-        });
-      }
-    }
-
-    // Zodiac/Planetary from raw library (for arcana_editorial)
-    const raw = rawById[card.slug];
-    if (raw?.astrology) {
-      const hasPlanet = /Уран|Меркурий|Луна|Венера|Юпитер|Марс|Нептун|Солнце|Плутон|Сатурн/i.test(
-        raw.astrology
-      );
-      if (hasPlanet) {
-        BASE_CORRESPONDENCES.push({
-          id: `corr-planet-${card.id}`,
-          cardId: card.id,
-          traditionId: 'arcana_editorial',
-          kind: 'planetary',
-          planet: raw.astrology,
-          claimRefs: ['claim-editorial-core'],
-        });
-      } else {
-        BASE_CORRESPONDENCES.push({
-          id: `corr-zodiac-${card.id}`,
-          cardId: card.id,
-          traditionId: 'arcana_editorial',
-          kind: 'zodiac',
-          sign: raw.astrology,
-          claimRefs: ['claim-editorial-core'],
-        });
-      }
-    }
-  } else {
-    // Minor Arcana: Sephirah for 1..10, Decan for 2..10
-    if (card.number <= 10) {
-      BASE_CORRESPONDENCES.push({
-        id: `corr-sephirah-${card.id}`,
-        cardId: card.id,
-        traditionId: 'golden_dawn',
-        kind: 'sephirah',
-        sephirahNumber: card.number,
-        sephirahName: SEPHIROTH_NAMES[card.number] ?? 'Malkuth',
-        claimRefs: ['claim-gd-correspondences'],
-      });
-
-      if (card.number >= 2) {
-        const decan = DECAN_TABLE[`${card.suit}_${card.number}`];
-        if (decan) {
-          BASE_CORRESPONDENCES.push({
-            id: `corr-decan-${card.id}`,
-            cardId: card.id,
-            traditionId: 'golden_dawn',
-            kind: 'astrological_decan',
-            sign: decan.sign,
-            decanIndex: decan.decanIndex,
-            rulerPlanet: decan.rulerPlanet,
-            degreeRange: decan.degreeRange,
-            claimRefs: ['claim-gd-correspondences'],
-          });
-        }
-      }
-    } else {
-      // Court Cards (Page/Princess=Earth, Knight/Prince=Air, Queen=Water, King/Knight=Fire of suit)
-      const gdCourtElemMap: Record<
-        string,
-        { elem: 'fire' | 'water' | 'air' | 'earth'; gdRank: string; subRu: string; subUk: string; subEn: string }
-      > = {
-        king: { elem: 'fire', gdRank: 'Knight', subRu: 'Огонь', subUk: 'Вогонь', subEn: 'Fire' },
-        queen: { elem: 'water', gdRank: 'Queen', subRu: 'Вода', subUk: 'Вода', subEn: 'Water' },
-        knight: { elem: 'air', gdRank: 'Prince', subRu: 'Воздух', subUk: 'Повітря', subEn: 'Air' },
-        page: { elem: 'earth', gdRank: 'Princess', subRu: 'Земля', subUk: 'Земля', subEn: 'Earth' },
-      };
-      const suitRuMap = { wands: 'Огня', cups: 'Воды', swords: 'Воздуха', pentacles: 'Земли' };
-      const suitUkMap = { wands: 'Вогню', cups: 'Води', swords: 'Повітря', pentacles: 'Землі' };
-      const suitEnMap = { wands: 'Fire', cups: 'Water', swords: 'Air', pentacles: 'Earth' };
-      const gdInfo = gdCourtElemMap[card.rank];
-      if (gdInfo) {
-        BASE_CORRESPONDENCES.push({
-          id: `corr-gd-court-elem-${card.id}`,
-          cardId: card.id,
-          traditionId: 'golden_dawn',
-          kind: 'elemental',
-          element: gdInfo.elem,
-          notes: makeLocalizedV4(
-            {
-              ru: `Book T (Golden Dawn): ранг ${gdInfo.gdRank} — ${gdInfo.subRu} стихии ${suitRuMap[card.suit]}.`,
-              uk: `Book T (Golden Dawn): ранг ${gdInfo.gdRank} — ${gdInfo.subUk} стихії ${suitUkMap[card.suit]}.`,
-              en: `Book T (Golden Dawn): ${gdInfo.gdRank} rank — ${gdInfo.subEn} of ${suitEnMap[card.suit]}.`,
-            },
-            { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
-          ),
-          claimRefs: ['claim-gd-book-t-supplement'],
-        });
-      }
-    }
-  }
-}
-
-export const CORRESPONDENCES: Correspondence[] = buildV42Correspondences(BASE_CORRESPONDENCES);
 
 // Atomic SymbolElements separating deck_specific visual observations from interpretation
 const CURATED_DECK_SYMBOLS: Array<{
@@ -360,216 +140,6 @@ const CURATED_DECK_SYMBOLS: Array<{
   },
 ];
 
-const BASE_SYMBOL_ELEMENTS: SymbolElement[] = CARDS_V4.flatMap((card) => {
-  const raw = rawById[card.slug];
-  const baseGeneral: SymbolElement = {
-    id: `sym-gen-${card.id}`,
-    cardId: card.id,
-    category: 'composition',
-    scope: 'editorial_general',
-    visualObservation: makeLocalizedV4(raw.symbolism),
-    interpretation: makeLocalizedV4(raw.upright.general),
-    claimRefs: ['claim-editorial-core'],
-  };
-
-  const curated = CURATED_DECK_SYMBOLS.filter((s) => s.cardId === card.id).map<SymbolElement>(
-    (item, idx) => ({
-      id: `sym-rws-${card.id}-${idx + 1}`,
-      cardId: card.id,
-      category: item.category,
-      scope: 'deck_specific',
-      deckId: 'deck_arcana_rws',
-      visualObservation: makeLocalizedV4(item.visualObservation),
-      interpretation: makeLocalizedV4(item.interpretation),
-      traditionId: 'rws',
-      claimRefs: ['claim-rws-symbolism'],
-    })
-  );
-
-  return [baseGeneral, ...curated];
-});
-
-export const SYMBOL_ELEMENTS: SymbolElement[] = buildV42SymbolElements(BASE_SYMBOL_ELEMENTS);
-
-// Psychology Profiles:
-// 1) ARCANA Editorial reflective psychology layer across all 78 cards (`traditionId: 'arcana_editorial'`)
-// 2) Independent Jungian Lens archetypal/shadow profiles strictly for the 22 Major Arcana (`traditionId: 'jungian_lens'`)
-const EDITORIAL_PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.map((card) => {
-  const raw = rawById[card.slug];
-  const cardRu = card.name.translations.ru?.text ?? card.slug;
-  const cardUk = card.name.translations.uk?.text ?? card.slug;
-  const cardEn = card.name.translations.en?.text ?? card.slug;
-
-  return {
-    id: `psych-editorial-${card.id}`,
-    cardId: card.id,
-    traditionId: 'arcana_editorial',
-    archetypes: [
-      makeLocalizedV4({
-        ru: `${cardRu} — образ и урок стихии (${card.element})`,
-        uk: `${cardUk} — образ і урок стихії (${card.element})`,
-        en: `${cardEn} (${card.element} editorial reflection)`,
-      }),
-    ],
-    innerConflicts: makeLocalizedV4({
-      ru: `Баланс между импульсом (${card.keywordsUpright.ru.slice(0, 2).join(', ')}) и риском перекоса (${card.keywordsReversed.ru.slice(0, 2).join(', ')}).`,
-      uk: `Баланс між імпульсом (${card.keywordsUpright.uk.slice(0, 2).join(', ')}) та ризиком перекосу (${card.keywordsReversed.uk.slice(0, 2).join(', ')}).`,
-    }),
-    motivation: makeLocalizedV4(raw.upright.general),
-    fears: makeLocalizedV4(raw.reversed.warning),
-    needs: makeLocalizedV4(raw.upright.advice),
-    defenseStrategies: makeLocalizedV4(raw.reversed.general),
-    shadow: makeLocalizedV4(raw.reversed.general),
-    resources: makeLocalizedV4(raw.upright.advice),
-    development: makeLocalizedV4({
-      ru: `Осознанная интеграция редакционного урока карты через практический шаг: ${raw.upright.advice.ru}`,
-      uk: `Усвідомлена інтеграція редакційного уроку карти через практичний крок: ${raw.upright.advice.uk}`,
-    }),
-    reflectionQuestions: [
-      makeLocalizedV4({
-        ru: `Где в моей текущей ситуации проявляется тема карты «${cardRu}»?`,
-        uk: `Де в моїй поточній ситуації проявляється тема карти «${cardUk}»?`,
-      }),
-    ],
-    epistemicNote: makeLocalizedV4({
-      ru: 'Авторский психологический слой ARCANA Editorial для личной рефлексии; не является клинической диагностикой или исторической школой Юнга.',
-      uk: 'Авторський психологічний шар ARCANA Editorial для особистої рефлексії; не є клінічною діагностикою або історичною школою Юнга.',
-      en: 'ARCANA Editorial reflective psychology layer; distinct from classical Jungian Lens and not a clinical test.',
-    }),
-    claimRefs: ['claim-editorial-core'],
-  };
-});
-
-const JUNGIAN_LENS_PSYCHOLOGY_PROFILES: PsychologyProfile[] = CARDS_V4.flatMap((card) => {
-  if (card.arcanaType !== 'major') return [];
-  const esoteric = MAJOR_ESOTERIC_BY_JSON_ID[card.slug];
-  if (!esoteric) return [];
-
-  const cardEn = card.name.translations.en?.text ?? card.slug;
-
-  const profile: PsychologyProfile = {
-    id: `psych-jungian-${card.id}`,
-    cardId: card.id,
-    traditionId: 'jungian_lens',
-    archetypes: [makeLocalizedV4(esoteric.jungianArchetype)],
-    innerConflicts: makeLocalizedV4({
-      ru: `Напряжение между осознанием архетипа «${esoteric.jungianArchetype.ru}» и захватом тенью (${esoteric.shadowAspect.ru}).`,
-      uk: `Напруга між усвідомленням архетипу «${esoteric.jungianArchetype.uk}» і захопленням тінню (${esoteric.shadowAspect.uk}).`,
-      en: `Dynamic tension between conscious integration of ${cardEn} and identification with its Shadow polarity.`,
-    }),
-    motivation: makeLocalizedV4({
-      ru: `Импульс индивидуации через проживание архетипа: ${esoteric.jungianArchetype.ru}.`,
-      uk: `Імпульс індивідуації через проживання архетипу: ${esoteric.jungianArchetype.uk}.`,
-      en: `Individuation drive expressed through the ${cardEn} archetype.`,
-    }),
-    fears: makeLocalizedV4(esoteric.shadowAspect),
-    needs: makeLocalizedV4({
-      ru: `Признание и интеграция теневого полюса («${esoteric.shadowAspect.ru}») с учётом темпа: ${esoteric.timing.ru}.`,
-      uk: `Визнання та інтеграція тіньового полюса («${esoteric.shadowAspect.uk}») з урахуванням темпу: ${esoteric.timing.uk}.`,
-      en: `Conscious recognition and integration of the Shadow polarity in ${cardEn}.`,
-    }),
-    defenseStrategies: makeLocalizedV4({
-      ru: `Теневое защитное смещение: ${esoteric.shadowAspect.ru}.`,
-      uk: `Тіньовий захисний зсув: ${esoteric.shadowAspect.uk}.`,
-      en: `Defensive projection or distortion of the ${cardEn} motif.`,
-    }),
-    shadow: makeLocalizedV4(esoteric.shadowAspect),
-    resources: makeLocalizedV4(esoteric.jungianArchetype),
-    development: makeLocalizedV4({
-      ru: `Диалог Эго и архетипа «${esoteric.jungianArchetype.ru}» без отождествления и вытеснения тени.`,
-      uk: `Діалог Его й архетипу «${esoteric.jungianArchetype.uk}» без ототожнення та витіснення тіні.`,
-      en: `Dialogue between conscious awareness and the ${cardEn} archetype without Shadow repression.`,
-    }),
-    reflectionQuestions: [
-      makeLocalizedV4({
-        ru: `Как в вашей ситуации проявляется светлый полюс архетипа «${esoteric.jungianArchetype.ru}» и где заметна его тень («${esoteric.shadowAspect.ru}»)?`,
-        uk: `Як у вашій ситуації проявляється світлий полюс архетипу «${esoteric.jungianArchetype.uk}» і де помітна його тінь («${esoteric.shadowAspect.uk}»)?`,
-        en: `Where do the archetypal and Shadow poles of ${cardEn} appear in your reflection?`,
-      }),
-    ],
-    epistemicNote: makeLocalizedV4({
-      ru: 'Метафорическая юнгианская оптика (не историческая гадательная традиция и не клиническая диагностика). Заполнена только для 22 Старших Арканов.',
-      uk: 'Метафорична юнгіанська оптика (не історична ворожильна традиція і не клінічна діагностика). Заповнена лише для 22 Старших Арканів.',
-      en: 'Reflective Jungian lens (not a historical tarot tradition or clinical tool); authored strictly for the 22 Major Arcana.',
-    }),
-    claimRefs: ['claim-jungian-lens-disclaimer'],
-  };
-
-  return [profile];
-});
-
-const BASE_PSYCHOLOGY_PROFILES: PsychologyProfile[] = [
-  ...EDITORIAL_PSYCHOLOGY_PROFILES,
-  ...JUNGIAN_LENS_PSYCHOLOGY_PROFILES,
-];
-
-export const PSYCHOLOGY_PROFILES: PsychologyProfile[] = buildV42PsychologyProfiles(BASE_PSYCHOLOGY_PROFILES);
-
-// Numerology Profiles from ARCANA_Module_Data (1..10) + Major reductions/cycles
-export const NUMEROLOGY_PROFILES: NumerologyProfile[] = [
-  ...Object.entries(EXPANSION_NUMEROLOGY).map(([numKey, entry]) => {
-    const n = Number(numKey);
-    return {
-      id: `num-pip-${n}`,
-      targetType: 'number' as const,
-      targetRef: String(n),
-      system: 'arcana_editorial' as const,
-      numberValue: n,
-      reduction: {
-        formula: n === 10 ? '1 + 0 = 1' : `${n} = ${n}`,
-        reducedTo: n === 10 ? 1 : n,
-      },
-      cycle: {
-        cycleName: 'Minor Suit Cycle (Ace to Ten)',
-        stage: n,
-        totalStages: 10,
-      },
-      archetype: makeLocalizedV4(entry.archetype),
-      meaning: makeLocalizedV4(entry.meaning),
-      claimRefs: ['claim-numerology-editorial'],
-    };
-  }),
-  ...CARDS_V4.filter((c) => c.arcanaType === 'major').map((card) => {
-    const reduced =
-      card.number === 0
-        ? 0
-        : card.number >= 10
-          ? Math.floor(card.number / 10) + (card.number % 10)
-          : card.number;
-    const finalReduced = reduced >= 10 ? Math.floor(reduced / 10) + (reduced % 10) : reduced;
-    return {
-      id: `num-major-${card.number}`,
-      targetType: 'card' as const,
-      targetRef: card.id,
-      system: 'general_numerology' as const,
-      numberValue: card.number,
-      reduction: {
-        formula:
-          card.number >= 10
-            ? `${Math.floor(card.number / 10)} + ${card.number % 10} = ${reduced}`
-            : `${card.number}`,
-        reducedTo: finalReduced,
-      },
-      cycle: {
-        cycleName: 'Fool’s Journey (0–21)',
-        stage: card.number,
-        totalStages: 21,
-      },
-      archetype: makeLocalizedV4(
-        EXPANSION_NUMEROLOGY[String(finalReduced === 0 ? 1 : finalReduced)]?.archetype ?? {
-          ru: 'Обнуление и открытый потенциал',
-          uk: 'Обнулення та відкритий потенціал',
-        }
-      ),
-      meaning: makeLocalizedV4({
-        ru: `Аркан №${card.number} (${card.romanNumeral}): нумерологическая редукция к ${finalReduced}.`,
-        uk: `Аркан №${card.number} (${card.romanNumeral}): нумерологічна редукція до ${finalReduced}.`,
-      }),
-      claimRefs: ['claim-numerology-editorial'],
-    };
-  }),
-];
-
 const COURT_MATURITY: Record<
   CourtRankV4,
   {
@@ -615,27 +185,501 @@ const COURT_MATURITY: Record<
   },
 };
 
-export const COURT_RANK_PROFILES: CourtRankProfile[] = (
-  ['Page', 'Knight', 'Queen', 'King'] as CourtRankV4[]
-).map((rank) => {
-  const matrix = EXPANSION_COURT_MATRIX.ranks[rank];
-  const meta = COURT_MATURITY[rank];
-  return {
-    id: `court-rank-${rank.toLowerCase()}`,
-    rank,
-    archetype: makeLocalizedV4(meta.archetype),
-    maturityLevel: meta.maturity,
-    behaviorStyle: makeLocalizedV4(meta.behavior),
-    strengths: makeLocalizedV4(meta.strengths),
-    shadowPatterns: makeLocalizedV4(meta.shadows),
-    elementalAssociations: makeLocalizedV4(meta.elemental),
-    asPerson: makeLocalizedV4(matrix.asPerson),
-    asEvent: makeLocalizedV4(matrix.asEvent),
-    asAdvice: makeLocalizedV4(matrix.asAdvice),
-    claimRefs: ['claim-numerology-editorial'],
-  };
+const correspondencesCache = createAsyncCache<Correspondence[]>(async () => {
+  const [rawLibrary, cardsV4, expansion] = await Promise.all([
+    loadRawTarotLibrary(),
+    loadCardsV4Array(),
+    loadExpansionModule(),
+  ]);
+
+  const rawById: Record<string, RawCardSymbolSource> = Object.fromEntries(
+    (rawLibrary.cards as unknown as RawCardSymbolSource[]).map((c) => [c.id, c])
+  );
+  const majorEsotericByJsonId = expansion.majorEsotericByJsonId;
+  const baseCorrespondences: Correspondence[] = [];
+
+  for (const card of cardsV4) {
+    baseCorrespondences.push({
+      id: `corr-elem-${card.id}`,
+      cardId: card.id,
+      traditionId: 'arcana_editorial',
+      kind: 'elemental',
+      element: card.element,
+      claimRefs: ['claim-editorial-core'],
+    });
+
+    if (card.arcanaType === 'major') {
+      const esoteric = majorEsotericByJsonId[card.slug];
+      if (esoteric) {
+        const letterMatch = esoteric.hebrewLetter.match(/^([A-Za-z]+)\s*\((.+)\)$/);
+        const letterName = letterMatch?.[1] ?? esoteric.hebrewLetter;
+        const hebrewChar = letterMatch?.[2] ?? esoteric.hebrewLetter;
+
+        const pathMatch = esoteric.treeOfLifePath.match(/^([A-Za-z]+)\s*[—-]\s*([A-Za-z]+)\s*\((\d+)/);
+        const fromSephirah = pathMatch?.[1] ?? 'Kether';
+        const toSephirah = pathMatch?.[2] ?? 'Malkuth';
+        const pathNumber = Number(pathMatch?.[3] ?? 11 + card.number);
+
+        baseCorrespondences.push({
+          id: `corr-gd-hebrew-${card.id}`,
+          cardId: card.id,
+          traditionId: 'golden_dawn',
+          kind: 'hebrew_letter',
+          letterName,
+          hebrewChar,
+          notes:
+            card.number === 4
+              ? makeLocalizedV4({
+                  ru: 'В Golden Dawn Император связан с буквой Heh (Овен); в Таро Тота Кроули переставил её с Tzaddi.',
+                  uk: 'У Golden Dawn Імператор пов’язаний із літерою Heh (Овен); у Таро Тота Кроулі переставив її з Tzaddi.',
+                  en: 'Golden Dawn assigns Heh (Aries) to The Emperor; Crowley Thoth swaps Heh with Tzaddi.',
+                })
+              : card.number === 17
+                ? makeLocalizedV4({
+                    ru: 'В Golden Dawn Звезда связана с буквой Tzaddi (Водолей); в Таро Тота — Heh.',
+                    uk: 'У Golden Dawn Зірка пов’язана з літерою Tzaddi (Водолій); у Таро Тота — Heh.',
+                    en: 'Golden Dawn assigns Tzaddi (Aquarius) to The Star; Thoth assigns Heh.',
+                  })
+                : undefined,
+          claimRefs: ['claim-gd-correspondences'],
+        });
+
+        baseCorrespondences.push({
+          id: `corr-gd-path-${card.id}`,
+          cardId: card.id,
+          traditionId: 'golden_dawn',
+          kind: 'tree_of_life_path',
+          pathNumber,
+          fromSephirah,
+          toSephirah,
+          label: esoteric.treeOfLifePath,
+          claimRefs: ['claim-gd-correspondences'],
+        });
+
+        if (card.number === 4) {
+          baseCorrespondences.push({
+            id: `corr-thoth-hebrew-${card.id}`,
+            cardId: card.id,
+            traditionId: 'thoth',
+            kind: 'hebrew_letter',
+            letterName: 'Tzaddi',
+            hebrewChar: 'צ',
+            notes: makeLocalizedV4({
+              ru: 'Перестановка Кроули в «Книге Тота» (Tzaddi = Император / Овен вместо Heh в Golden Dawn).',
+              uk: 'Перестановка Кроулі у «Книзі Тота» (Tzaddi = Імператор / Овен замість Heh у Golden Dawn).',
+              en: 'Crowley Thoth swap: Tzaddi assigned to The Emperor / Aries instead of Golden Dawn Heh.',
+            }),
+            claimRefs: ['claim-thoth-tzaddi-swap'],
+          });
+        } else if (card.number === 17) {
+          baseCorrespondences.push({
+            id: `corr-thoth-hebrew-${card.id}`,
+            cardId: card.id,
+            traditionId: 'thoth',
+            kind: 'hebrew_letter',
+            letterName: 'Heh',
+            hebrewChar: 'ה',
+            notes: makeLocalizedV4({
+              ru: 'Перестановка Кроули в «Книге Тота» (Heh = Звезда / Водолей вместо Tzaddi в Golden Dawn).',
+              uk: 'Перестановка Кроулі у «Книзі Тота» (Heh = Зірка / Водолій замість Tzaddi у Golden Dawn).',
+              en: 'Crowley Thoth swap: Heh assigned to The Star / Aquarius instead of Golden Dawn Tzaddi.',
+            }),
+            claimRefs: ['claim-thoth-tzaddi-swap'],
+          });
+        }
+
+        if (card.number === 0) {
+          baseCorrespondences.push({
+            id: `corr-fo-hebrew-${card.id}`,
+            cardId: card.id,
+            traditionId: 'french_occult',
+            kind: 'hebrew_letter',
+            letterName: 'Shin (в схеме Папюса)',
+            hebrewChar: 'ש',
+            notes: makeLocalizedV4({
+              ru: 'Во французской оккультной школе (Папюс) ненумерованный Шут часто ставится между 20 и 21 с буквой Шин, в отличие от Алеф в Golden Dawn.',
+              uk: 'У французькій окультній школі (Папюс) ненумерований Блазень часто ставиться між 20 і 21 з літерою Шин, на відміну від Алеф у Golden Dawn.',
+              en: 'French Occultists (Papus) frequently attribute Shin between XX and XXI rather than Golden Dawn Aleph.',
+            }),
+            claimRefs: ['claim-french-occult-lineage'],
+          });
+        }
+      }
+
+      const raw = rawById[card.slug];
+      if (raw?.astrology) {
+        const hasPlanet = /Уран|Меркурий|Луна|Венера|Юпитер|Марс|Нептун|Солнце|Плутон|Сатурн/i.test(
+          raw.astrology
+        );
+        if (hasPlanet) {
+          baseCorrespondences.push({
+            id: `corr-planet-${card.id}`,
+            cardId: card.id,
+            traditionId: 'arcana_editorial',
+            kind: 'planetary',
+            planet: raw.astrology,
+            claimRefs: ['claim-editorial-core'],
+          });
+        } else {
+          baseCorrespondences.push({
+            id: `corr-zodiac-${card.id}`,
+            cardId: card.id,
+            traditionId: 'arcana_editorial',
+            kind: 'zodiac',
+            sign: raw.astrology,
+            claimRefs: ['claim-editorial-core'],
+          });
+        }
+      }
+    } else {
+      if (card.number <= 10) {
+        baseCorrespondences.push({
+          id: `corr-sephirah-${card.id}`,
+          cardId: card.id,
+          traditionId: 'golden_dawn',
+          kind: 'sephirah',
+          sephirahNumber: card.number,
+          sephirahName: SEPHIROTH_NAMES[card.number] ?? 'Malkuth',
+          claimRefs: ['claim-gd-correspondences'],
+        });
+
+        if (card.number >= 2) {
+          const decan = DECAN_TABLE[`${card.suit}_${card.number}`];
+          if (decan) {
+            baseCorrespondences.push({
+              id: `corr-decan-${card.id}`,
+              cardId: card.id,
+              traditionId: 'golden_dawn',
+              kind: 'astrological_decan',
+              sign: decan.sign,
+              decanIndex: decan.decanIndex,
+              rulerPlanet: decan.rulerPlanet,
+              degreeRange: decan.degreeRange,
+              claimRefs: ['claim-gd-correspondences'],
+            });
+          }
+        }
+      } else {
+        const gdCourtElemMap: Record<
+          string,
+          { elem: 'fire' | 'water' | 'air' | 'earth'; gdRank: string; subRu: string; subUk: string; subEn: string }
+        > = {
+          king: { elem: 'fire', gdRank: 'Knight', subRu: 'Огонь', subUk: 'Вогонь', subEn: 'Fire' },
+          queen: { elem: 'water', gdRank: 'Queen', subRu: 'Вода', subUk: 'Вода', subEn: 'Water' },
+          knight: { elem: 'air', gdRank: 'Prince', subRu: 'Воздух', subUk: 'Повітря', subEn: 'Air' },
+          page: { elem: 'earth', gdRank: 'Princess', subRu: 'Земля', subUk: 'Земля', subEn: 'Earth' },
+        };
+        const suitRuMap = { wands: 'Огня', cups: 'Воды', swords: 'Воздуха', pentacles: 'Земли' };
+        const suitUkMap = { wands: 'Вогню', cups: 'Води', swords: 'Повітря', pentacles: 'Землі' };
+        const suitEnMap = { wands: 'Fire', cups: 'Water', swords: 'Air', pentacles: 'Earth' };
+        const gdInfo = gdCourtElemMap[card.rank];
+        if (gdInfo) {
+          baseCorrespondences.push({
+            id: `corr-gd-court-elem-${card.id}`,
+            cardId: card.id,
+            traditionId: 'golden_dawn',
+            kind: 'elemental',
+            element: gdInfo.elem,
+            notes: makeLocalizedV4(
+              {
+                ru: `Book T (Golden Dawn): ранг ${gdInfo.gdRank} — ${gdInfo.subRu} стихии ${suitRuMap[card.suit]}.`,
+                uk: `Book T (Golden Dawn): ранг ${gdInfo.gdRank} — ${gdInfo.subUk} стихії ${suitUkMap[card.suit]}.`,
+                en: `Book T (Golden Dawn): ${gdInfo.gdRank} rank — ${gdInfo.subEn} of ${suitEnMap[card.suit]}.`,
+              },
+              { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
+            ),
+            claimRefs: ['claim-gd-book-t-supplement'],
+          });
+        }
+      }
+    }
+  }
+
+  return buildV42Correspondences(baseCorrespondences);
 });
 
-export const COURT_RANKS_BY_NAME: Record<CourtRankV4, CourtRankProfile> = Object.fromEntries(
-  COURT_RANK_PROFILES.map((p) => [p.rank, p])
-) as Record<CourtRankV4, CourtRankProfile>;
+const symbolElementsCache = createAsyncCache<SymbolElement[]>(async () => {
+  const [rawLibrary, cardsV4] = await Promise.all([
+    loadRawTarotLibrary(),
+    loadCardsV4Array(),
+  ]);
+
+  const rawById: Record<string, RawCardSymbolSource> = Object.fromEntries(
+    (rawLibrary.cards as unknown as RawCardSymbolSource[]).map((c) => [c.id, c])
+  );
+
+  const baseSymbolElements: SymbolElement[] = cardsV4.flatMap((card) => {
+    const raw = rawById[card.slug];
+    const baseGeneral: SymbolElement = {
+      id: `sym-gen-${card.id}`,
+      cardId: card.id,
+      category: 'composition',
+      scope: 'editorial_general',
+      visualObservation: makeLocalizedV4(raw.symbolism),
+      interpretation: makeLocalizedV4(raw.upright.general),
+      claimRefs: ['claim-editorial-core'],
+    };
+
+    const curated = CURATED_DECK_SYMBOLS.filter((s) => s.cardId === card.id).map<SymbolElement>(
+      (item, idx) => ({
+        id: `sym-rws-${card.id}-${idx + 1}`,
+        cardId: card.id,
+        category: item.category,
+        scope: 'deck_specific',
+        deckId: 'deck_arcana_rws',
+        visualObservation: makeLocalizedV4(item.visualObservation),
+        interpretation: makeLocalizedV4(item.interpretation),
+        traditionId: 'rws',
+        claimRefs: ['claim-rws-symbolism'],
+      })
+    );
+
+    return [baseGeneral, ...curated];
+  });
+
+  return buildV42SymbolElements(baseSymbolElements);
+});
+
+const psychologyProfilesCache = createAsyncCache<PsychologyProfile[]>(async () => {
+  const [rawLibrary, cardsV4, expansion] = await Promise.all([
+    loadRawTarotLibrary(),
+    loadCardsV4Array(),
+    loadExpansionModule(),
+  ]);
+
+  const rawById: Record<string, RawCardSymbolSource> = Object.fromEntries(
+    (rawLibrary.cards as unknown as RawCardSymbolSource[]).map((c) => [c.id, c])
+  );
+  const majorEsotericByJsonId = expansion.majorEsotericByJsonId;
+
+  const editorialProfiles: PsychologyProfile[] = cardsV4.map((card) => {
+    const raw = rawById[card.slug];
+    const cardRu = card.name.translations.ru?.text ?? card.slug;
+    const cardUk = card.name.translations.uk?.text ?? card.slug;
+    const cardEn = card.name.translations.en?.text ?? card.slug;
+
+    return {
+      id: `psych-editorial-${card.id}`,
+      cardId: card.id,
+      traditionId: 'arcana_editorial',
+      archetypes: [
+        makeLocalizedV4({
+          ru: `${cardRu} — образ и урок стихии (${card.element})`,
+          uk: `${cardUk} — образ і урок стихії (${card.element})`,
+          en: `${cardEn} (${card.element} editorial reflection)`,
+        }),
+      ],
+      innerConflicts: makeLocalizedV4({
+        ru: `Баланс между импульсом (${card.keywordsUpright.ru.slice(0, 2).join(', ')}) и риском перекоса (${card.keywordsReversed.ru.slice(0, 2).join(', ')}).`,
+        uk: `Баланс між імпульсом (${card.keywordsUpright.uk.slice(0, 2).join(', ')}) та ризиком перекосу (${card.keywordsReversed.uk.slice(0, 2).join(', ')}).`,
+      }),
+      motivation: makeLocalizedV4(raw.upright.general),
+      fears: makeLocalizedV4(raw.reversed.warning),
+      needs: makeLocalizedV4(raw.upright.advice),
+      defenseStrategies: makeLocalizedV4(raw.reversed.general),
+      shadow: makeLocalizedV4(raw.reversed.general),
+      resources: makeLocalizedV4(raw.upright.advice),
+      development: makeLocalizedV4({
+        ru: `Осознанная интеграция редакционного урока карты через практический шаг: ${raw.upright.advice.ru}`,
+        uk: `Усвідомлена інтеграція редакційного уроку карти через практичний крок: ${raw.upright.advice.uk}`,
+      }),
+      reflectionQuestions: [
+        makeLocalizedV4({
+          ru: `Где в моей текущей ситуации проявляется тема карты «${cardRu}»?`,
+          uk: `Де в моїй поточній ситуації проявляється тема карти «${cardUk}»?`,
+        }),
+      ],
+      epistemicNote: makeLocalizedV4({
+        ru: 'Авторский психологический слой ARCANA Editorial для личной рефлексии; не является клинической диагностикой или исторической школой Юнга.',
+        uk: 'Авторський психологічний шар ARCANA Editorial для особистої рефлексії; не є клінічною діагностикою або історичною школою Юнга.',
+        en: 'ARCANA Editorial reflective psychology layer; distinct from classical Jungian Lens and not a clinical test.',
+      }),
+      claimRefs: ['claim-editorial-core'],
+    };
+  });
+
+  const jungianProfiles: PsychologyProfile[] = cardsV4.flatMap((card) => {
+    if (card.arcanaType !== 'major') return [];
+    const esoteric = majorEsotericByJsonId[card.slug];
+    if (!esoteric) return [];
+
+    const cardEn = card.name.translations.en?.text ?? card.slug;
+
+    const profile: PsychologyProfile = {
+      id: `psych-jungian-${card.id}`,
+      cardId: card.id,
+      traditionId: 'jungian_lens',
+      archetypes: [makeLocalizedV4(esoteric.jungianArchetype)],
+      innerConflicts: makeLocalizedV4({
+        ru: `Напряжение между осознанием архетипа «${esoteric.jungianArchetype.ru}» и захватом тенью (${esoteric.shadowAspect.ru}).`,
+        uk: `Напруга між усвідомленням архетипу «${esoteric.jungianArchetype.uk}» і захопленням тінню (${esoteric.shadowAspect.uk}).`,
+        en: `Dynamic tension between conscious integration of ${cardEn} and identification with its Shadow polarity.`,
+      }),
+      motivation: makeLocalizedV4({
+        ru: `Импульс индивидуации через проживание архетипа: ${esoteric.jungianArchetype.ru}.`,
+        uk: `Імпульс індивідуації через проживання архетипу: ${esoteric.jungianArchetype.uk}.`,
+        en: `Individuation drive expressed through the ${cardEn} archetype.`,
+      }),
+      fears: makeLocalizedV4(esoteric.shadowAspect),
+      needs: makeLocalizedV4({
+        ru: `Признание и интеграция теневого полюса («${esoteric.shadowAspect.ru}») с учётом темпа: ${esoteric.timing.ru}.`,
+        uk: `Визнання та інтеграція тіньового полюса («${esoteric.shadowAspect.uk}») з урахуванням темпу: ${esoteric.timing.uk}.`,
+        en: `Conscious recognition and integration of the Shadow polarity in ${cardEn}.`,
+      }),
+      defenseStrategies: makeLocalizedV4({
+        ru: `Теневое защитное смещение: ${esoteric.shadowAspect.ru}.`,
+        uk: `Тіньовий захисний зсув: ${esoteric.shadowAspect.uk}.`,
+        en: `Defensive projection or distortion of the ${cardEn} motif.`,
+      }),
+      shadow: makeLocalizedV4(esoteric.shadowAspect),
+      resources: makeLocalizedV4(esoteric.jungianArchetype),
+      development: makeLocalizedV4({
+        ru: `Диалог Эго и архетипа «${esoteric.jungianArchetype.ru}» без отождествления и вытеснения тени.`,
+        uk: `Діалог Его й архетипу «${esoteric.jungianArchetype.uk}» без ототожнення та витіснення тіні.`,
+        en: `Dialogue between conscious awareness and the ${cardEn} archetype without Shadow repression.`,
+      }),
+      reflectionQuestions: [
+        makeLocalizedV4({
+          ru: `Как в вашей ситуации проявляется светлый полюс архетипа «${esoteric.jungianArchetype.ru}» и где заметна его тень («${esoteric.shadowAspect.ru}»)?`,
+          uk: `Як у вашій ситуації проявляється світлий полюс архетипу «${esoteric.jungianArchetype.uk}» і де помітна його тінь («${esoteric.shadowAspect.uk}»)?`,
+          en: `Where do the archetypal and Shadow poles of ${cardEn} appear in your reflection?`,
+        }),
+      ],
+      epistemicNote: makeLocalizedV4({
+        ru: 'Метафорическая юнгианская оптика (не историческая гадательная традиция и не клиническая диагностика). Заполнена только для 22 Старших Арканов.',
+        uk: 'Метафорична юнгіанська оптика (не історична ворожильна традиція і не клінічна діагностика). Заповнена лише для 22 Старших Арканів.',
+        en: 'Reflective Jungian lens (not a historical tarot tradition or clinical tool); authored strictly for the 22 Major Arcana.',
+      }),
+      claimRefs: ['claim-jungian-lens-disclaimer'],
+    };
+
+    return [profile];
+  });
+
+  return buildV42PsychologyProfiles([...editorialProfiles, ...jungianProfiles]);
+});
+
+const numerologyProfilesCache = createAsyncCache<NumerologyProfile[]>(async () => {
+  const [cardsV4, expansion] = await Promise.all([
+    loadCardsV4Array(),
+    loadExpansionModule(),
+  ]);
+  const expansionNumerology = expansion.numerology;
+
+  return [
+    ...Object.entries(expansionNumerology).map(([numKey, entry]) => {
+      const n = Number(numKey);
+      return {
+        id: `num-pip-${n}`,
+        targetType: 'number' as const,
+        targetRef: String(n),
+        system: 'arcana_editorial' as const,
+        numberValue: n,
+        reduction: {
+          formula: n === 10 ? '1 + 0 = 1' : `${n} = ${n}`,
+          reducedTo: n === 10 ? 1 : n,
+        },
+        cycle: {
+          cycleName: 'Minor Suit Cycle (Ace to Ten)',
+          stage: n,
+          totalStages: 10,
+        },
+        archetype: makeLocalizedV4(entry.archetype),
+        meaning: makeLocalizedV4(entry.meaning),
+        claimRefs: ['claim-numerology-editorial'],
+      };
+    }),
+    ...cardsV4
+      .filter((c) => c.arcanaType === 'major')
+      .map((card) => {
+        const reduced =
+          card.number === 0
+            ? 0
+            : card.number >= 10
+              ? Math.floor(card.number / 10) + (card.number % 10)
+              : card.number;
+        const finalReduced = reduced >= 10 ? Math.floor(reduced / 10) + (reduced % 10) : reduced;
+        return {
+          id: `num-major-${card.number}`,
+          targetType: 'card' as const,
+          targetRef: card.id,
+          system: 'general_numerology' as const,
+          numberValue: card.number,
+          reduction: {
+            formula:
+              card.number >= 10
+                ? `${Math.floor(card.number / 10)} + ${card.number % 10} = ${reduced}`
+                : `${card.number}`,
+            reducedTo: finalReduced,
+          },
+          cycle: {
+            cycleName: 'Fool’s Journey (0–21)',
+            stage: card.number,
+            totalStages: 21,
+          },
+          archetype: makeLocalizedV4(
+            expansionNumerology[String(finalReduced === 0 ? 1 : finalReduced)]?.archetype ?? {
+              ru: 'Обнуление и открытый потенциал',
+              uk: 'Обнулення та відкритий потенціал',
+            }
+          ),
+          meaning: makeLocalizedV4({
+            ru: `Аркан №${card.number} (${card.romanNumeral}): нумерологическая редукция к ${finalReduced}.`,
+            uk: `Аркан №${card.number} (${card.romanNumeral}): нумерологічна редукція до ${finalReduced}.`,
+          }),
+          claimRefs: ['claim-numerology-editorial'],
+        };
+      }),
+  ];
+});
+
+const courtRankProfilesCache = createAsyncCache<CourtRankProfile[]>(async () => {
+  const expansion = await loadExpansionModule();
+  return (['Page', 'Knight', 'Queen', 'King'] as CourtRankV4[]).map((rank) => {
+    const matrix = expansion.courtMatrix.ranks[rank];
+    const meta = COURT_MATURITY[rank];
+    return {
+      id: `court-rank-${rank.toLowerCase()}`,
+      rank,
+      archetype: makeLocalizedV4(meta.archetype),
+      maturityLevel: meta.maturity,
+      behaviorStyle: makeLocalizedV4(meta.behavior),
+      strengths: makeLocalizedV4(meta.strengths),
+      shadowPatterns: makeLocalizedV4(meta.shadows),
+      elementalAssociations: makeLocalizedV4(meta.elemental),
+      asPerson: makeLocalizedV4(matrix.asPerson),
+      asEvent: makeLocalizedV4(matrix.asEvent),
+      asAdvice: makeLocalizedV4(matrix.asAdvice),
+      claimRefs: ['claim-numerology-editorial'],
+    };
+  });
+});
+
+const courtRanksByNameCache = createAsyncCache<Record<CourtRankV4, CourtRankProfile>>(async () => {
+  const profiles = await courtRankProfilesCache.load();
+  return Object.fromEntries(profiles.map((p) => [p.rank, p])) as Record<CourtRankV4, CourtRankProfile>;
+});
+
+export function loadCorrespondences(): Promise<Correspondence[]> {
+  return correspondencesCache.load();
+}
+
+export function loadSymbolElements(): Promise<SymbolElement[]> {
+  return symbolElementsCache.load();
+}
+
+export function loadPsychologyProfiles(): Promise<PsychologyProfile[]> {
+  return psychologyProfilesCache.load();
+}
+
+export function loadNumerologyProfiles(): Promise<NumerologyProfile[]> {
+  return numerologyProfilesCache.load();
+}
+
+export function loadCourtRankProfiles(): Promise<CourtRankProfile[]> {
+  return courtRankProfilesCache.load();
+}
+
+export function loadCourtRanksByName(): Promise<Record<CourtRankV4, CourtRankProfile>> {
+  return courtRanksByNameCache.load();
+}

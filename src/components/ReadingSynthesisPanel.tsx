@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lucide-react';
-import { SYNTHESIS_RULES_V4 } from '../data/knowledge/synthesisRules';
+import { createKeyedAsyncCache } from '../data/knowledge/asyncCache';
+import { loadSynthesisRulesV4 } from '../data/knowledge/synthesisRules';
 import { TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
-import { ProvenanceFooter } from './ProvenanceFooter';
 import { isSynthesisSupportedForTradition, synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
@@ -11,9 +11,10 @@ import type {
   ReadingSynthesis,
 } from '../domain/types';
 import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
+import { useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
-
-const SYNTHESIS_RULES_BY_ID = new Map(SYNTHESIS_RULES_V4.map((rule) => [rule.id, rule]));
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
+import { ProvenanceFooter } from './ProvenanceFooter';
 
 interface ReadingSynthesisPanelProps {
   cards: DrawnCardRecord[];
@@ -21,6 +22,105 @@ interface ReadingSynthesisPanelProps {
   interpretationConfig?: InterpretationConfigSnapshot;
   contextKey?: InterpretationContextKey;
   locale: Locale;
+}
+
+export const readingSynthesisPanelCache = createKeyedAsyncCache<
+  [
+    {
+      cards: DrawnCardRecord[];
+      synthesis?: ReadingSynthesis;
+      targetTradition?: TraditionId;
+      contextKey?: InterpretationContextKey;
+    },
+  ],
+  ReadingSynthesis | null
+>(async ({ cards, synthesis, targetTradition, contextKey }) => {
+  if (synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand) {
+    if (!targetTradition) {
+      return synthesis;
+    }
+    const rules = await loadSynthesisRulesV4();
+    const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
+    const filteredCombos = synthesis.keyCombinations.filter((combo) => {
+      if (!combo.ruleId) return true;
+      const rule = rulesById.get(combo.ruleId);
+      if (!rule) return true;
+      return (
+        rule.applicableTraditions === 'all' ||
+        rule.applicableTraditions.includes(targetTradition)
+      );
+    });
+    return filteredCombos.length === synthesis.keyCombinations.length
+      ? synthesis
+      : { ...synthesis, keyCombinations: filteredCombos };
+  }
+
+  const computed = await synthesizeReading(
+    cards,
+    targetTradition ? { traditionId: targetTradition, contextKey } : { contextKey }
+  );
+  return computed ?? null;
+});
+
+function resolvePanelSynthesisArgs(params: {
+  cards: DrawnCardRecord[];
+  synthesis?: ReadingSynthesis;
+  interpretationConfig?: InterpretationConfigSnapshot;
+  contextKey?: InterpretationContextKey;
+}) {
+  const { cards, synthesis, interpretationConfig, contextKey } = params;
+  const targetTradition: TraditionId | undefined = interpretationConfig
+    ? interpretationConfig.interpretationDisplayMode === 'additional_only' &&
+      interpretationConfig.standaloneTraditionId
+      ? interpretationConfig.standaloneTraditionId
+      : interpretationConfig.baseInterpretationSystem
+    : undefined;
+
+  const isAdditionalOnlyUnsupported =
+    interpretationConfig?.interpretationDisplayMode === 'additional_only' &&
+    (!interpretationConfig.standaloneTraditionId ||
+      !isSynthesisSupportedForTradition(interpretationConfig.standaloneTraditionId));
+
+  const hasSavedFullSynthesis = Boolean(
+    synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand
+  );
+  const canRenderSavedDirectly = hasSavedFullSynthesis && !targetTradition;
+
+  let cacheKey: string | null = null;
+  if (cards.length >= 2 && !isAdditionalOnlyUnsupported && !canRenderSavedDirectly) {
+    if (hasSavedFullSynthesis && synthesis) {
+      const comboSig = synthesis.keyCombinations.map((c) => c.ruleId ?? '').join(',');
+      cacheKey = `saved::${targetTradition ?? 'none'}::${comboSig}`;
+    } else {
+      const cardsSig = cards
+        .map((c) => `${c.cardId}:${c.orientation}:${c.revealOrder}`)
+        .join('|');
+      cacheKey = `live::${targetTradition ?? 'default'}::${contextKey ?? 'general'}::${cardsSig}`;
+    }
+  }
+
+  return {
+    targetTradition,
+    isAdditionalOnlyUnsupported,
+    canRenderSavedDirectly,
+    cacheKey,
+  };
+}
+
+export async function warmReadingSynthesisPanel(params: {
+  cards: DrawnCardRecord[];
+  synthesis?: ReadingSynthesis;
+  interpretationConfig?: InterpretationConfigSnapshot;
+  contextKey?: InterpretationContextKey;
+}): Promise<void> {
+  const { targetTradition, cacheKey } = resolvePanelSynthesisArgs(params);
+  if (!cacheKey) return;
+  await readingSynthesisPanelCache.load(cacheKey, {
+    cards: params.cards,
+    synthesis: params.synthesis,
+    targetTradition,
+    contextKey: params.contextKey,
+  });
 }
 
 export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
@@ -34,44 +134,30 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   const [promptOpen, setPromptOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
-  const targetTradition: TraditionId | undefined = interpretationConfig
-    ? interpretationConfig.interpretationDisplayMode === 'additional_only' &&
-      interpretationConfig.standaloneTraditionId
-      ? interpretationConfig.standaloneTraditionId
-      : interpretationConfig.baseInterpretationSystem
-    : undefined;
+  const {
+    targetTradition,
+    isAdditionalOnlyUnsupported,
+    canRenderSavedDirectly,
+    cacheKey,
+  } = useMemo(
+    () =>
+      resolvePanelSynthesisArgs({
+        cards,
+        synthesis,
+        interpretationConfig,
+        contextKey,
+      }),
+    [cards, synthesis, interpretationConfig, contextKey]
+  );
 
-  const isAdditionalOnlyUnsupported =
-    interpretationConfig?.interpretationDisplayMode === 'additional_only' &&
-    (!interpretationConfig.standaloneTraditionId ||
-      !isSynthesisSupportedForTradition(interpretationConfig.standaloneTraditionId));
-
-  const data = useMemo(() => {
-    if (isAdditionalOnlyUnsupported) {
-      return undefined;
-    }
-    if (synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand) {
-      if (!targetTradition) {
-        return synthesis;
-      }
-      const filteredCombos = synthesis.keyCombinations.filter((combo) => {
-        if (!combo.ruleId) return true;
-        const rule = SYNTHESIS_RULES_BY_ID.get(combo.ruleId);
-        if (!rule) return true;
-        return (
-          rule.applicableTraditions === 'all' ||
-          rule.applicableTraditions.includes(targetTradition)
-        );
-      });
-      return filteredCombos.length === synthesis.keyCombinations.length
-        ? synthesis
-        : { ...synthesis, keyCombinations: filteredCombos };
-    }
-    if (targetTradition) {
-      return synthesizeReading(cards, { traditionId: targetTradition, contextKey });
-    }
-    return synthesizeReading(cards, { contextKey });
-  }, [synthesis, cards, targetTradition, contextKey, isAdditionalOnlyUnsupported]);
+  const synthesisState = useKeyedAsyncResource(readingSynthesisPanelCache, cacheKey, [
+    {
+      cards,
+      synthesis,
+      targetTradition,
+      contextKey,
+    },
+  ]);
 
   if (cards.length < 2) {
     return null;
@@ -90,6 +176,15 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     );
   }
 
+  if (cacheKey && synthesisState.status === 'loading') {
+    return <KnowledgeLoadingNotice locale={locale} />;
+  }
+
+  if (cacheKey && synthesisState.status === 'error') {
+    return <KnowledgeErrorNotice locale={locale} onRetry={synthesisState.retry} />;
+  }
+
+  const data = canRenderSavedDirectly ? synthesis : synthesisState.data ?? undefined;
   if (!data) {
     return null;
   }

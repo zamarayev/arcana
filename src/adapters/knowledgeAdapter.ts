@@ -1,19 +1,28 @@
-import { CARDS_V4, CARDS_V4_BY_ID, resolveCardIdToV4 } from '../data/knowledge/cardsV4';
+import { createAsyncCache } from '../data/knowledge/asyncCache';
 import {
-  CORRESPONDENCES,
-  COURT_RANKS_BY_NAME,
-  NUMEROLOGY_PROFILES,
-  PSYCHOLOGY_PROFILES,
-  SYMBOL_ELEMENTS,
+  loadCardsV4,
+  loadCardsV4Array,
+  resolveCardIdFromLoaded,
+  resolveCardIdToV4,
+} from '../data/knowledge/cardsV4';
+import {
+  loadCorrespondences,
+  loadCourtRanksByName,
+  loadNumerologyProfiles,
+  loadPsychologyProfiles,
+  loadSymbolElements,
 } from '../data/knowledge/correspondencesAndPsychology';
 import {
-  MAJOR_ESOTERIC_BY_JSON_ID,
+  loadExpansionModule,
   type ExpansionMajorEsotericEntry,
 } from '../data/knowledge/expansionModule';
-import { getInterpretationV4 } from '../data/knowledge/interpretationsV4';
+import {
+  getInterpretationV4,
+  loadInterpretationsV4,
+} from '../data/knowledge/interpretationsV4';
 import { resolveLocalizedV4 } from '../data/knowledge/localization';
 import { CLAIMS_BY_ID, SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
-import { SOLAR_MODEL_V4, SPREADS_V4, SPREADS_V4_BY_ID } from '../data/knowledge/spreadsV4';
+import { loadSpreadsV4, loadSpreadsV4ById, SOLAR_MODEL_V4 } from '../data/knowledge/spreadsV4';
 import { DECKS, DECKS_BY_ID, TRADITIONS, TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
 import type { InterpretationConfigSnapshot } from '../domain/types';
 import type {
@@ -72,14 +81,15 @@ export interface TraditionCoverageStats {
   thematicContextCount?: number;
 }
 
-export function getCard(cardIdOrLegacy: string): TarotCardV4 | undefined {
-  const v4Id = resolveCardIdToV4(cardIdOrLegacy);
+export async function getCard(cardIdOrLegacy: string): Promise<TarotCardV4 | undefined> {
+  const data = await loadCardsV4();
+  const v4Id = resolveCardIdFromLoaded(data, cardIdOrLegacy);
   if (!v4Id) return undefined;
-  return CARDS_V4_BY_ID[v4Id];
+  return data.cardsById[v4Id];
 }
 
-export function getAllCards(): TarotCardV4[] {
-  return CARDS_V4;
+export async function getAllCards(): Promise<TarotCardV4[]> {
+  return loadCardsV4Array();
 }
 
 export function getTraditions(): Tradition[] {
@@ -113,19 +123,17 @@ export function getDeckForTradition(traditionId: TraditionId): string | undefine
   }
 }
 
-export function getSymbolism(
-  cardIdOrLegacy: string,
+function filterSymbolismForCard(
+  allSymbols: SymbolElement[],
+  v4Id: CardIdV4,
   deckId?: string,
   options?: { includeGeneral?: boolean; traditionId?: TraditionId }
 ): SymbolElement[] {
-  const v4Id = resolveCardIdToV4(cardIdOrLegacy);
-  if (!v4Id) return [];
-
   const includeGeneral =
     options?.includeGeneral ??
     (!options?.traditionId || options.traditionId === 'arcana_editorial');
 
-  return SYMBOL_ELEMENTS.filter((sym) => {
+  return allSymbols.filter((sym) => {
     if (sym.cardId !== v4Id) return false;
 
     if (sym.scope === 'deck_specific') {
@@ -141,38 +149,64 @@ export function getSymbolism(
       return true;
     }
 
-    // editorial_general
     return includeGeneral;
   });
 }
 
-export function getPsychologyProfile(
+export async function getSymbolism(
+  cardIdOrLegacy: string,
+  deckId?: string,
+  options?: { includeGeneral?: boolean; traditionId?: TraditionId }
+): Promise<SymbolElement[]> {
+  const [v4Id, allSymbols] = await Promise.all([
+    resolveCardIdToV4(cardIdOrLegacy),
+    loadSymbolElements(),
+  ]);
+  if (!v4Id) return [];
+  return filterSymbolismForCard(allSymbols, v4Id, deckId, options);
+}
+
+export async function getPsychologyProfile(
   cardIdOrLegacy: string,
   traditionId: TraditionId = 'arcana_editorial'
-): PsychologyProfile | undefined {
+): Promise<PsychologyProfile | undefined> {
   if (traditionId !== 'arcana_editorial' && traditionId !== 'jungian_lens') {
     return undefined;
   }
-  const v4Id = resolveCardIdToV4(cardIdOrLegacy);
+  const [v4Id, allProfiles] = await Promise.all([
+    resolveCardIdToV4(cardIdOrLegacy),
+    loadPsychologyProfiles(),
+  ]);
   if (!v4Id) return undefined;
-  return PSYCHOLOGY_PROFILES.find(
+  return allProfiles.find(
     (p) => p.cardId === v4Id && p.traditionId === traditionId
   );
 }
 
-export function getCorrespondences(
-  cardIdOrLegacy: string,
+function filterCorrespondencesForCard(
+  allCorrespondences: Correspondence[],
+  v4Id: CardIdV4,
   traditionId?: TraditionId
 ): Correspondence[] {
-  const v4Id = resolveCardIdToV4(cardIdOrLegacy);
-  if (!v4Id) return [];
-  return CORRESPONDENCES.filter((corr) => {
+  return allCorrespondences.filter((corr) => {
     if (corr.cardId !== v4Id) return false;
     if (traditionId) {
       return corr.traditionId === traditionId;
     }
     return true;
   });
+}
+
+export async function getCorrespondences(
+  cardIdOrLegacy: string,
+  traditionId?: TraditionId
+): Promise<Correspondence[]> {
+  const [v4Id, allCorrespondences] = await Promise.all([
+    resolveCardIdToV4(cardIdOrLegacy),
+    loadCorrespondences(),
+  ]);
+  if (!v4Id) return [];
+  return filterCorrespondencesForCard(allCorrespondences, v4Id, traditionId);
 }
 
 function hasNonEmptyLocalized(value: LocalizedTextV4 | undefined): boolean {
@@ -283,16 +317,16 @@ export function evaluateInterpretationCompleteness(params: {
   return 'missing';
 }
 
-export function getInterpretation(params: {
+export async function getInterpretation(params: {
   cardId: string;
   traditionId?: TraditionId;
   orientation?: 'upright' | 'reversed';
   context?: InterpretationContextKey;
   deckId?: string;
-}): ResolvedInterpretationResult {
+}): Promise<ResolvedInterpretationResult> {
   const traditionId = params.traditionId ?? 'arcana_editorial';
   const tradition = TRADITIONS_BY_ID[traditionId] ?? TRADITIONS_BY_ID.arcana_editorial;
-  const card = getCard(params.cardId);
+  const card = await getCard(params.cardId);
 
   if (!card) {
     return {
@@ -307,7 +341,32 @@ export function getInterpretation(params: {
   }
 
   const orientation = params.orientation ?? 'upright';
-  const res = getInterpretationV4(card.id, tradition.id, orientation);
+  if (orientation === 'reversed' && !tradition.supportsReversed) {
+    return {
+      card,
+      tradition,
+      interpretation: undefined,
+      contextText: undefined,
+      status: 'unsupported_reversal',
+      isPartial: false,
+      reversalUnsupported: true,
+      hasContent: false,
+      correspondences: [],
+      symbolism: [],
+    };
+  }
+
+  const [res, correspondences, symbolism, psychologyProfile] = await Promise.all([
+    getInterpretationV4(card.id, tradition.id, orientation),
+    getCorrespondences(card.id, tradition.id),
+    getSymbolism(card.id, params.deckId, {
+      traditionId: tradition.id,
+      includeGeneral: tradition.id === 'arcana_editorial',
+    }),
+    tradition.id === 'arcana_editorial' || tradition.id === 'jungian_lens'
+      ? getPsychologyProfile(card.id, tradition.id)
+      : Promise.resolve(undefined),
+  ]);
 
   if (res.reversalUnsupported) {
     return {
@@ -323,16 +382,6 @@ export function getInterpretation(params: {
       symbolism: [],
     };
   }
-
-  const correspondences = getCorrespondences(card.id, tradition.id);
-  const symbolism = getSymbolism(card.id, params.deckId, {
-    traditionId: tradition.id,
-    includeGeneral: tradition.id === 'arcana_editorial',
-  });
-  const psychologyProfile =
-    tradition.id === 'arcana_editorial' || tradition.id === 'jungian_lens'
-      ? getPsychologyProfile(card.id, tradition.id)
-      : undefined;
 
   const contextKey = params.context ?? 'general';
   const contextText = res.interpretation?.contexts[contextKey];
@@ -375,44 +424,48 @@ export function getInterpretation(params: {
   };
 }
 
-export function getInterpretationBundle(params: {
+export async function getInterpretationBundle(params: {
   cardId: string;
   config: InterpretationConfigSnapshot;
   orientation?: 'upright' | 'reversed';
   context?: InterpretationContextKey;
   deckId?: string;
-}): {
+}): Promise<{
   mode: InterpretationConfigSnapshot['interpretationDisplayMode'];
   primary: ResolvedInterpretationResult;
   additionals: ResolvedInterpretationResult[];
   standalone?: ResolvedInterpretationResult;
-} {
+}> {
   const orientation = params.orientation ?? 'upright';
-  const primary = getInterpretation({
-    cardId: params.cardId,
-    traditionId: params.config.baseInterpretationSystem,
-    orientation,
-    context: params.context,
-    deckId: params.deckId,
-  });
-  const additionals = params.config.enabledAdditionalTraditions.map((tradId) =>
+  const [primary, additionals, standalone] = await Promise.all([
     getInterpretation({
       cardId: params.cardId,
-      traditionId: tradId,
+      traditionId: params.config.baseInterpretationSystem,
       orientation,
       context: params.context,
       deckId: params.deckId,
-    })
-  );
-  const standalone = params.config.standaloneTraditionId
-    ? getInterpretation({
-        cardId: params.cardId,
-        traditionId: params.config.standaloneTraditionId,
-        orientation,
-        context: params.context,
-        deckId: params.deckId,
-      })
-    : undefined;
+    }),
+    Promise.all(
+      params.config.enabledAdditionalTraditions.map((tradId) =>
+        getInterpretation({
+          cardId: params.cardId,
+          traditionId: tradId,
+          orientation,
+          context: params.context,
+          deckId: params.deckId,
+        })
+      )
+    ),
+    params.config.standaloneTraditionId
+      ? getInterpretation({
+          cardId: params.cardId,
+          traditionId: params.config.standaloneTraditionId,
+          orientation,
+          context: params.context,
+          deckId: params.deckId,
+        })
+      : Promise.resolve(undefined),
+  ]);
 
   return {
     mode: params.config.interpretationDisplayMode,
@@ -422,11 +475,15 @@ export function getInterpretationBundle(params: {
   };
 }
 
-export function getTraditionCoverage(
-  traditionId: TraditionId,
+function computeCoverageStatsForTradition(
+  tradition: Tradition,
+  cardsV4: TarotCardV4[],
+  interpByKey: Map<string, Interpretation>,
+  allCorrespondences: Correspondence[],
+  allSymbols: SymbolElement[],
+  psychSet: Set<string>,
   deckId?: string
 ): TraditionCoverageStats {
-  const tradition = TRADITIONS_BY_ID[traditionId] ?? TRADITIONS_BY_ID.arcana_editorial;
   const fullCardIds: CardIdV4[] = [];
   const partialCardIds: CardIdV4[] = [];
   const missingCardIds: CardIdV4[] = [];
@@ -440,47 +497,59 @@ export function getTraditionCoverage(
 
   const targetDeck = deckId ?? getDeckForTradition(tradition.id);
 
-  for (const card of CARDS_V4) {
-    const up = getInterpretation({
-      cardId: card.id,
-      traditionId: tradition.id,
-      orientation: 'upright',
-      deckId,
-    });
-    if (up.status === 'full') fullCardIds.push(card.id);
-    else if (up.status === 'partial') partialCardIds.push(card.id);
-    else missingCardIds.push(card.id);
-
-    if (up.interpretation) {
-      thematicContextCount += getAvailableContexts(up.interpretation).length;
-    }
-    if (getPsychologyProfile(card.id, tradition.id)) {
-      psychologyCount += 1;
-    }
-    correspondenceCount += getCorrespondences(card.id, tradition.id).length;
-    symbolismCount += getSymbolism(card.id, targetDeck, {
+  for (const card of cardsV4) {
+    const upInterp = interpByKey.get(`${card.id}::${tradition.id}::upright`);
+    const cardCorr = filterCorrespondencesForCard(allCorrespondences, card.id, tradition.id);
+    const cardSymDefault = filterSymbolismForCard(allSymbols, card.id, deckId, {
       traditionId: tradition.id,
       includeGeneral: tradition.id === 'arcana_editorial',
-    }).length;
+    });
+    const cardSymTarget = filterSymbolismForCard(allSymbols, card.id, targetDeck, {
+      traditionId: tradition.id,
+      includeGeneral: tradition.id === 'arcana_editorial',
+    });
+    const hasPsych = psychSet.has(`${card.id}::${tradition.id}`);
+
+    const upStatus = evaluateInterpretationCompleteness({
+      tradition,
+      orientation: 'upright',
+      interpretation: upInterp,
+      correspondences: cardCorr,
+      symbolism: cardSymDefault,
+    });
+    if (upStatus === 'full') fullCardIds.push(card.id);
+    else if (upStatus === 'partial') partialCardIds.push(card.id);
+    else missingCardIds.push(card.id);
+
+    if (upInterp) {
+      thematicContextCount += getAvailableContexts(upInterp).length;
+    }
+    if (hasPsych) {
+      psychologyCount += 1;
+    }
+    correspondenceCount += cardCorr.length;
+    symbolismCount += cardSymTarget.length;
 
     if (tradition.supportsReversed) {
-      const rev = getInterpretation({
-        cardId: card.id,
-        traditionId: tradition.id,
+      const revInterp = interpByKey.get(`${card.id}::${tradition.id}::reversed`);
+      const revStatus = evaluateInterpretationCompleteness({
+        tradition,
         orientation: 'reversed',
-        deckId,
+        interpretation: revInterp,
+        correspondences: cardCorr,
+        symbolism: cardSymDefault,
       });
-      if (rev.status === 'full') reversedFullCount += 1;
-      else if (rev.status === 'partial') reversedPartialCount += 1;
-      if (rev.interpretation) {
-        thematicContextCount += getAvailableContexts(rev.interpretation).length;
+      if (revStatus === 'full') reversedFullCount += 1;
+      else if (revStatus === 'partial') reversedPartialCount += 1;
+      if (revInterp) {
+        thematicContextCount += getAvailableContexts(revInterp).length;
       }
     }
   }
 
   return {
     traditionId: tradition.id,
-    totalCards: CARDS_V4.length,
+    totalCards: cardsV4.length,
     fullCardIds,
     partialCardIds,
     missingCardIds,
@@ -498,43 +567,134 @@ export function getTraditionCoverage(
   };
 }
 
-export function getNumerologyProfilesForCard(cardIdOrLegacy: string): NumerologyProfile[] {
-  const card = getCard(cardIdOrLegacy);
+export async function getTraditionCoverage(
+  traditionId: TraditionId,
+  deckId?: string
+): Promise<TraditionCoverageStats> {
+  const tradition = TRADITIONS_BY_ID[traditionId] ?? TRADITIONS_BY_ID.arcana_editorial;
+  const needsPsych =
+    tradition.id === 'arcana_editorial' || tradition.id === 'jungian_lens';
+
+  const [cardsV4, interpretations, allCorrespondences, allSymbols, psychProfiles] =
+    await Promise.all([
+      loadCardsV4Array(),
+      loadInterpretationsV4(),
+      loadCorrespondences(),
+      loadSymbolElements(),
+      needsPsych ? loadPsychologyProfiles() : Promise.resolve([]),
+    ]);
+
+  const interpByKey = new Map<string, Interpretation>();
+  for (const interp of interpretations) {
+    interpByKey.set(`${interp.cardId}::${interp.traditionId}::${interp.orientation}`, interp);
+  }
+  const psychSet = new Set(psychProfiles.map((p) => `${p.cardId}::${p.traditionId}`));
+
+  return computeCoverageStatsForTradition(
+    tradition,
+    cardsV4,
+    interpByKey,
+    allCorrespondences,
+    allSymbols,
+    psychSet,
+    deckId
+  );
+}
+
+const allTraditionCoveragesCache = createAsyncCache<
+  Record<TraditionId, TraditionCoverageStats>
+>(async () => {
+  const [cardsV4, interpretations, allCorrespondences, allSymbols, psychProfiles] =
+    await Promise.all([
+      loadCardsV4Array(),
+      loadInterpretationsV4(),
+      loadCorrespondences(),
+      loadSymbolElements(),
+      loadPsychologyProfiles(),
+    ]);
+
+  const interpByKey = new Map<string, Interpretation>();
+  for (const interp of interpretations) {
+    interpByKey.set(`${interp.cardId}::${interp.traditionId}::${interp.orientation}`, interp);
+  }
+  const psychSet = new Set(psychProfiles.map((p) => `${p.cardId}::${p.traditionId}`));
+
+  const entries = TRADITIONS.map((tradition) => [
+    tradition.id,
+    computeCoverageStatsForTradition(
+      tradition,
+      cardsV4,
+      interpByKey,
+      allCorrespondences,
+      allSymbols,
+      psychSet
+    ),
+  ]);
+
+  return Object.fromEntries(entries) as Record<TraditionId, TraditionCoverageStats>;
+});
+
+export function getAllTraditionCoverages(): Promise<
+  Record<TraditionId, TraditionCoverageStats>
+> {
+  return allTraditionCoveragesCache.load();
+}
+
+export function getAllTraditionCoveragesCache() {
+  return allTraditionCoveragesCache;
+}
+
+export async function getNumerologyProfilesForCard(
+  cardIdOrLegacy: string
+): Promise<NumerologyProfile[]> {
+  const [card, numerologyProfiles] = await Promise.all([
+    getCard(cardIdOrLegacy),
+    loadNumerologyProfiles(),
+  ]);
   if (!card) return [];
   if (card.arcanaType === 'major') {
-    return NUMEROLOGY_PROFILES.filter(
+    return numerologyProfiles.filter(
       (n) => n.targetType === 'card' && n.targetRef === card.id
     );
   }
   if (card.number <= 10) {
-    return NUMEROLOGY_PROFILES.filter(
+    return numerologyProfiles.filter(
       (n) => n.targetType === 'number' && n.targetRef === String(card.number)
     );
   }
   return [];
 }
 
-export function getCourtRankProfile(cardIdOrLegacy: string): CourtRankProfile | undefined {
-  const card = getCard(cardIdOrLegacy);
+export async function getCourtRankProfile(
+  cardIdOrLegacy: string
+): Promise<CourtRankProfile | undefined> {
+  const [card, courtRanksByName] = await Promise.all([
+    getCard(cardIdOrLegacy),
+    loadCourtRanksByName(),
+  ]);
   if (!card || card.arcanaType !== 'minor' || card.number < 11) return undefined;
   const rankName = (card.rank.charAt(0).toUpperCase() + card.rank.slice(1)) as CourtRankV4;
-  return COURT_RANKS_BY_NAME[rankName];
+  return courtRanksByName[rankName];
 }
 
-export function getMajorEsotericLayer(
+export async function getMajorEsotericLayer(
   cardIdOrLegacy: string
-): ExpansionMajorEsotericEntry | undefined {
-  const card = getCard(cardIdOrLegacy);
+): Promise<ExpansionMajorEsotericEntry | undefined> {
+  const [card, expansion] = await Promise.all([
+    getCard(cardIdOrLegacy),
+    loadExpansionModule(),
+  ]);
   if (!card || card.arcanaType !== 'major') return undefined;
-  return MAJOR_ESOTERIC_BY_JSON_ID[card.slug];
+  return expansion.majorEsotericByJsonId[card.slug];
 }
 
-export function getSpread(spreadId: string): SpreadV4 | undefined {
-  return SPREADS_V4_BY_ID[spreadId];
+export async function getSpread(spreadId: string): Promise<SpreadV4 | undefined> {
+  const byId = await loadSpreadsV4ById();
+  return byId[spreadId];
 }
 
-export function getAllSpreads(): SpreadV4[] {
-  return SPREADS_V4;
+export async function getAllSpreads(): Promise<SpreadV4[]> {
+  return loadSpreadsV4();
 }
 
 export function getSolarModel(): SolarModel {
@@ -570,6 +730,6 @@ export function getClaimsAndSources(claimRefs: string[]): {
   return { claims, sources };
 }
 
-export function resolveCardId(cardIdOrLegacy: string): CardIdV4 | undefined {
+export function resolveCardId(cardIdOrLegacy: string): Promise<CardIdV4 | undefined> {
   return resolveCardIdToV4(cardIdOrLegacy);
 }

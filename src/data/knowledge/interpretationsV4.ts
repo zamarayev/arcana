@@ -1,17 +1,19 @@
-import rawLibrary from '../../../public/assets/aistudio/tarot-library-arcana_dfde446d.json';
 import type {
   CardIdV4,
+  CourtRankProfile,
+  CourtRankV4,
   Interpretation,
   TarotCardV4,
   TraditionId,
 } from '../../domain/types/knowledge';
-import { CARDS_V4 } from './cardsV4';
+import { loadRawTarotLibrary } from '../tarotLibrary';
+import { createAsyncCache } from './asyncCache';
+import { loadCardsV4Array } from './cardsV4';
+import { loadCourtRanksByName } from './correspondencesAndPsychology';
 import {
-  COURT_RANKS_BY_NAME,
-} from './correspondencesAndPsychology';
-import {
-  EXPANSION_NUMEROLOGY,
-  MAJOR_ESOTERIC_BY_JSON_ID,
+  loadExpansionModule,
+  type ExpansionMajorEsotericEntry,
+  type ExpansionNumerologyEntry,
 } from './expansionModule';
 import { makeLocalizedV4 } from './localization';
 import { buildSupplementInterpretations } from './supplementV41';
@@ -36,10 +38,6 @@ interface RawLibraryCardFull {
     warning: { ru: string; uk: string };
   };
 }
-
-const rawBySlug: Record<string, RawLibraryCardFull> = Object.fromEntries(
-  (rawLibrary as { cards: RawLibraryCardFull[] }).cards.map((c) => [c.id, c])
-);
 
 interface CuratedOverrideEntry {
   meaning: { ru: string; uk: string; en: string };
@@ -271,18 +269,26 @@ const CURATED_TRADITION_OVERRIDES: Partial<Record<string, CuratedOverrideEntry>>
   },
 };
 
-function buildEditorialInterpretations(card: TarotCardV4): Interpretation[] {
-  const raw = rawBySlug[card.slug];
-  const esoteric = card.arcanaType === 'major' ? MAJOR_ESOTERIC_BY_JSON_ID[card.slug] : undefined;
+function buildEditorialInterpretations(
+  card: TarotCardV4,
+  deps: {
+    rawBySlug: Record<string, RawLibraryCardFull>;
+    majorEsotericByJsonId: Record<string, ExpansionMajorEsotericEntry>;
+    expansionNumerology: Record<string, ExpansionNumerologyEntry>;
+    courtRanksByName: Record<CourtRankV4, CourtRankProfile>;
+  }
+): Interpretation[] {
+  const raw = deps.rawBySlug[card.slug];
+  const esoteric = card.arcanaType === 'major' ? deps.majorEsotericByJsonId[card.slug] : undefined;
   const numEntry =
     card.arcanaType === 'minor' && card.number <= 10
-      ? EXPANSION_NUMEROLOGY[String(card.number)]
+      ? deps.expansionNumerology[String(card.number)]
       : undefined;
   const courtRankName =
     card.arcanaType === 'minor' && card.number >= 11
       ? ((card.rank.charAt(0).toUpperCase() + card.rank.slice(1)) as 'Page' | 'Knight' | 'Queen' | 'King')
       : undefined;
-  const courtEntry = courtRankName ? COURT_RANKS_BY_NAME[courtRankName] : undefined;
+  const courtEntry = courtRankName ? deps.courtRanksByName[courtRankName] : undefined;
 
   const extraRu = esoteric
     ? `Архетип: ${esoteric.jungianArchetype.ru}. Тайминг: ${esoteric.timing.ru}.`
@@ -297,7 +303,7 @@ function buildEditorialInterpretations(card: TarotCardV4): Interpretation[] {
     : numEntry
       ? `Нумерологічний фокус (${card.number}): ${numEntry.archetype.uk}.`
       : courtEntry
-        ? `Ранг двору: ${courtEntry.asAdvice.translations.uk?.text ?? ''}`
+        ? `Ранг двора: ${courtEntry.asAdvice.translations.uk?.text ?? ''}`
         : '';
 
   const upright: Interpretation = {
@@ -482,9 +488,12 @@ function buildCuratedTraditionUpright(
   };
 }
 
-function buildJungianMajorInterpretations(card: TarotCardV4): Interpretation[] {
+function buildJungianMajorInterpretations(
+  card: TarotCardV4,
+  majorEsotericByJsonId: Record<string, ExpansionMajorEsotericEntry>
+): Interpretation[] {
   if (card.arcanaType !== 'major') return [];
-  const esoteric = MAJOR_ESOTERIC_BY_JSON_ID[card.slug];
+  const esoteric = majorEsotericByJsonId[card.slug];
   if (!esoteric) return [];
 
   const cardRu = card.name.translations.ru?.text ?? card.slug;
@@ -577,36 +586,69 @@ const CURATED_ONLY_TRADITIONS: Array<Exclude<TraditionId, 'arcana_editorial' | '
   'french_occult',
 ];
 
-export const BASE_INTERPRETATIONS_V4: Interpretation[] = CARDS_V4.flatMap((card) => {
-  const list: Interpretation[] = [...buildEditorialInterpretations(card)];
-  for (const traditionId of CURATED_ONLY_TRADITIONS) {
-    const curated = buildCuratedTraditionUpright(card, traditionId);
-    if (curated) {
-      list.push(curated);
+const baseInterpretationsCache = createAsyncCache<Interpretation[]>(async () => {
+  const [rawLibrary, cardsV4, expansion, courtRanksByName] = await Promise.all([
+    loadRawTarotLibrary(),
+    loadCardsV4Array(),
+    loadExpansionModule(),
+    loadCourtRanksByName(),
+  ]);
+
+  const rawBySlug: Record<string, RawLibraryCardFull> = Object.fromEntries(
+    (rawLibrary.cards as unknown as RawLibraryCardFull[]).map((c) => [c.id, c])
+  );
+  const majorEsotericByJsonId = expansion.majorEsotericByJsonId;
+  const expansionNumerology = expansion.numerology;
+
+  return cardsV4.flatMap((card) => {
+    const list: Interpretation[] = [
+      ...buildEditorialInterpretations(card, {
+        rawBySlug,
+        majorEsotericByJsonId,
+        expansionNumerology,
+        courtRanksByName,
+      }),
+    ];
+    for (const traditionId of CURATED_ONLY_TRADITIONS) {
+      const curated = buildCuratedTraditionUpright(card, traditionId);
+      if (curated) {
+        list.push(curated);
+      }
     }
-  }
-  list.push(...buildJungianMajorInterpretations(card));
-  return list;
+    list.push(...buildJungianMajorInterpretations(card, majorEsotericByJsonId));
+    return list;
+  });
 });
 
-const existingBaseKeys = new Set(
-  BASE_INTERPRETATIONS_V4.map((entry) => `${entry.cardId}::${entry.traditionId}::${entry.orientation}`)
-);
+const interpretationsCache = createAsyncCache<Interpretation[]>(async () => {
+  const base = await baseInterpretationsCache.load();
+  const existingBaseKeys = new Set(
+    base.map((entry) => `${entry.cardId}::${entry.traditionId}::${entry.orientation}`)
+  );
+  const supplement = await buildSupplementInterpretations(existingBaseKeys);
+  return mergeV42ThematicInterpretations([...base, ...supplement]);
+});
 
-export const INTERPRETATIONS_V4: Interpretation[] = mergeV42ThematicInterpretations([
-  ...BASE_INTERPRETATIONS_V4,
-  ...buildSupplementInterpretations(existingBaseKeys),
-]);
+const interpretationLookupCache = createAsyncCache<Record<string, Interpretation>>(async () => {
+  const all = await interpretationsCache.load();
+  return Object.fromEntries(
+    all.map((entry) => [`${entry.cardId}::${entry.traditionId}::${entry.orientation}`, entry])
+  );
+});
 
-const INTERPRETATION_LOOKUP: Record<string, Interpretation> = Object.fromEntries(
-  INTERPRETATIONS_V4.map((entry) => [`${entry.cardId}::${entry.traditionId}::${entry.orientation}`, entry])
-);
+export function loadBaseInterpretationsV4(): Promise<Interpretation[]> {
+  return baseInterpretationsCache.load();
+}
 
-export function getInterpretationV4(
+export function loadInterpretationsV4(): Promise<Interpretation[]> {
+  return interpretationsCache.load();
+}
+
+export async function getInterpretationV4(
   cardId: CardIdV4,
   traditionId: TraditionId,
   orientation: 'upright' | 'reversed'
-): { interpretation: Interpretation | undefined; reversalUnsupported: boolean } {
+): Promise<{ interpretation: Interpretation | undefined; reversalUnsupported: boolean }> {
   const tradition = TRADITIONS_BY_ID[traditionId];
   if (orientation === 'reversed' && tradition && !tradition.supportsReversed) {
     return {
@@ -614,8 +656,9 @@ export function getInterpretationV4(
       reversalUnsupported: true,
     };
   }
+  const lookup = await interpretationLookupCache.load();
   return {
-    interpretation: INTERPRETATION_LOOKUP[`${cardId}::${traditionId}::${orientation}`],
+    interpretation: lookup[`${cardId}::${traditionId}::${orientation}`],
     reversalUnsupported: false,
   };
 }

@@ -93,6 +93,9 @@ export const UI_COPY = {
       loadingScreen: 'Загрузка раздела...',
       chunkLoadErrorTitle: 'Не удалось открыть раздел',
       chunkLoadErrorBody: 'Проверьте подключение к сети или повторите попытку, чтобы загрузить модуль.',
+      loadingKnowledge: 'Загрузка базы знаний...',
+      knowledgeErrorTitle: 'Не удалось загрузить базу знаний',
+      knowledgeErrorBody: 'Проверьте подключение к сети и повторите попытку, чтобы открыть данные расклада или карты.',
       retry: 'Повторить',
     },
     periods: {
@@ -484,6 +487,9 @@ export const UI_COPY = {
       loadingScreen: 'Завантаження розділу...',
       chunkLoadErrorTitle: 'Не вдалося відкрити розділ',
       chunkLoadErrorBody: 'Перевірте підключення до мережі або повторіть спробу, щоб завантажити модуль.',
+      loadingKnowledge: 'Завантаження бази знань...',
+      knowledgeErrorTitle: 'Не вдалося завантажити базу знань',
+      knowledgeErrorBody: 'Перевірте підключення до мережі та повторіть спробу, щоб відкрити дані розкладу або карти.',
       retry: 'Повторити',
     },
     periods: {
@@ -875,6 +881,9 @@ export const UI_COPY = {
       loadingScreen: 'Loading section...',
       chunkLoadErrorTitle: 'Could not open this section',
       chunkLoadErrorBody: 'Check your connection or retry to load the screen module.',
+      loadingKnowledge: 'Loading knowledge data...',
+      knowledgeErrorTitle: 'Could not load knowledge data',
+      knowledgeErrorBody: 'Check your connection and retry to open the card or spread insights.',
       retry: 'Retry',
     },
     periods: {

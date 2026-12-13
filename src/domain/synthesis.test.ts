@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
+import { getCard } from '../adapters/knowledgeAdapter';
+import { loadAllCards, loadCardsById } from '../data/cards';
+import { loadSynthesisRulesV4 } from '../data/knowledge/synthesisRules';
+import { evaluateSynthesisRules } from '../engine/synthesis/astSynthesis';
 import { getCardInterpretation } from './deck';
-import { synthesizeReading } from './synthesis';
+import { isSynthesisSupportedForTradition, synthesizeReading } from './synthesis';
 
 describe('tarot-library-arcana integration', () => {
-  it('loads all 78 cards and resolves both library IDs and legacy IDs', () => {
-    expect(ALL_CARDS).toHaveLength(78);
-    expect(CARDS_BY_ID['major-00-fool']?.name.ru).toBe('Шут (Дурак)');
-    expect(CARDS_BY_ID['major-0']?.id).toBe('major-00-fool');
-    expect(CARDS_BY_ID['pentacles-king']?.id).toBe('pentacles-14-king');
-    expect(CARDS_BY_ID['pentacles-14-king']?.element.uk).toBe('Земля');
+  it('loads all 78 cards and resolves both library IDs and legacy IDs', async () => {
+    const [allCards, cardsById] = await Promise.all([loadAllCards(), loadCardsById()]);
+    expect(allCards).toHaveLength(78);
+    expect(cardsById['major-00-fool']?.name.ru).toBe('Шут (Дурак)');
+    expect(cardsById['major-0']?.id).toBe('major-00-fool');
+    expect(cardsById['pentacles-king']?.id).toBe('pentacles-14-king');
+    expect(cardsById['pentacles-14-king']?.element.uk).toBe('Земля');
   });
 
-  it('uses upright and reversed library blocks with matching RU/UK localization', () => {
-    const magician = CARDS_BY_ID['major-01-magician'];
-    const upright = getCardInterpretation(magician, 'upright', 'career_resource');
-    const reversed = getCardInterpretation(magician, 'reversed', 'love_self');
+  it('uses upright and reversed library blocks with matching RU/UK localization', async () => {
+    const cardsById = await loadCardsById();
+    const magician = cardsById['major-01-magician'];
+    const upright = await getCardInterpretation(magician, 'upright', 'career_resource');
+    const reversed = await getCardInterpretation(magician, 'reversed', 'love_self');
 
     expect(upright.ru).toContain(magician.uprightDetails.general.ru);
     expect(upright.ru).toContain(magician.uprightDetails.career.ru);
@@ -29,8 +34,8 @@ describe('tarot-library-arcana integration', () => {
     expect(reversed.uk).toContain(magician.reversedDetails.warning.uk);
   });
 
-  it('detects keyCombinations and applies synthesisRules for multi-card spreads', () => {
-    const synthesis = synthesizeReading([
+  it('detects keyCombinations and applies synthesisRules for multi-card spreads', async () => {
+    const synthesis = await synthesizeReading([
       { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
       { cardId: 'major-01-magician', orientation: 'reversed', revealOrder: 2 },
       { cardId: 'pentacles-01-ace', orientation: 'upright', revealOrder: 3 },
@@ -54,8 +59,8 @@ describe('tarot-library-arcana integration', () => {
     expect(synthesis?.summary.uk).toContain('Сміливий старт із ресурсами');
   });
 
-  it('handles legacy card IDs inside keyCombinations synthesis', () => {
-    const synthesis = synthesizeReading([
+  it('handles legacy card IDs inside keyCombinations synthesis', async () => {
+    const synthesis = await synthesizeReading([
       { cardId: 'major-19', orientation: 'upright', revealOrder: 1 },
       { cardId: 'major-21', orientation: 'upright', revealOrder: 2 },
     ]);
@@ -65,8 +70,8 @@ describe('tarot-library-arcana integration', () => {
     expect(synthesis?.orientationInteractions[0].pair).toBe('upright + upright');
   });
 
-  it('provides genuine EN translations on legacy combinations and matches curated v4.2 combinations with provenance', () => {
-    const legacyEnSynthesis = synthesizeReading(
+  it('provides genuine EN translations on legacy combinations and matches curated v4.2 combinations with provenance', async () => {
+    const legacyEnSynthesis = await synthesizeReading(
       [
         { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
         { cardId: 'major-01-magician', orientation: 'upright', revealOrder: 2 },
@@ -76,7 +81,7 @@ describe('tarot-library-arcana integration', () => {
     expect(legacyEnSynthesis?.keyCombinations[0].theme.en).toBe('Bold Start with Full Resources');
     expect(legacyEnSynthesis?.keyCombinations[0].provenance?.sourceRefs).toContain('src-arcana-library-v1');
 
-    const leakedThothInRws = synthesizeReading(
+    const leakedThothInRws = await synthesizeReading(
       [
         { cardId: 'major-00-fool', orientation: 'upright', revealOrder: 1 },
         { cardId: 'major-11-justice', orientation: 'upright', revealOrder: 2 },
@@ -85,7 +90,7 @@ describe('tarot-library-arcana integration', () => {
     );
     expect(leakedThothInRws?.keyCombinations).toHaveLength(0);
 
-    const v42ComboSynthesis = synthesizeReading(
+    const v42ComboSynthesis = await synthesizeReading(
       [
         { cardId: 'major-02-high-priestess', orientation: 'upright', revealOrder: 1 },
         { cardId: 'major-05-hierophant', orientation: 'upright', revealOrder: 2 },
@@ -101,8 +106,8 @@ describe('tarot-library-arcana integration', () => {
     expect(combo.meaning.en?.length).toBeGreaterThan(20);
   });
 
-  it('triggers v4.2 dynamic AST rules (court presence, single-suit concentration, four-element wholeness)', () => {
-    const courtAndSuitSynthesis = synthesizeReading(
+  it('triggers v4.2 dynamic AST rules (court presence, single-suit concentration, four-element wholeness)', async () => {
+    const courtAndSuitSynthesis = await synthesizeReading(
       [
         { cardId: 'wands-11-page', orientation: 'upright', revealOrder: 1 },
         { cardId: 'wands-13-queen', orientation: 'upright', revealOrder: 2 },
@@ -114,7 +119,7 @@ describe('tarot-library-arcana integration', () => {
     expect(courtAndSuitIds).toContain('rule-court-presence');
     expect(courtAndSuitIds).toContain('rule-suit-concentration');
 
-    const wholenessSynthesis = synthesizeReading(
+    const wholenessSynthesis = await synthesizeReading(
       [
         { cardId: 'wands-01-ace', orientation: 'upright', revealOrder: 1 },
         { cardId: 'cups-02-two', orientation: 'upright', revealOrder: 2 },
@@ -128,21 +133,21 @@ describe('tarot-library-arcana integration', () => {
   });
 });
 
-import { getCard } from '../adapters/knowledgeAdapter';
-import { SYNTHESIS_RULES_V4 } from '../data/knowledge/synthesisRules';
-import { evaluateSynthesisRules } from '../engine/synthesis/astSynthesis';
-
-function evalCuratedComboIds(
+async function evalCuratedComboIds(
   cardIds: [string, string],
   traditionId: Parameters<typeof evaluateSynthesisRules>[1]['traditionId'],
   contextKey: Parameters<typeof evaluateSynthesisRules>[1]['contextKey'] = 'general'
 ) {
-  const items = cardIds.map((id, idx) => ({
-    card: getCard(id)!,
+  const [rules, cards] = await Promise.all([
+    loadSynthesisRulesV4(),
+    Promise.all(cardIds.map((id) => getCard(id))),
+  ]);
+  const items = cards.map((card, idx) => ({
+    card: card!,
     orientation: 'upright' as const,
     revealOrder: idx + 1,
   }));
-  return evaluateSynthesisRules(SYNTHESIS_RULES_V4, {
+  return evaluateSynthesisRules(rules, {
     items,
     traditionId,
     contextKey,
@@ -150,7 +155,7 @@ function evalCuratedComboIds(
 }
 
 describe('tradition & context isolation in card combinations', () => {
-  it('excludes Thoth-specific combinations from RWS while keeping them in Thoth', () => {
+  it('excludes Thoth-specific combinations from RWS while keeping them in Thoth', async () => {
     const thothPairs: Array<{ cards: [string, string]; ctx: Parameters<typeof evaluateSynthesisRules>[1]['contextKey']; expectedId: string }> = [
       { cards: ['major-00-fool', 'major-11-justice'], ctx: 'choices', expectedId: 'combo-v42-01-fool-justice' },
       { cards: ['major-06-lovers', 'major-14-temperance'], ctx: 'love', expectedId: 'combo-v42-06-lovers-temperance' },
@@ -159,7 +164,7 @@ describe('tradition & context isolation in card combinations', () => {
     ];
 
     for (const pair of thothPairs) {
-      const rwsSynth = synthesizeReading(
+      const rwsSynth = await synthesizeReading(
         pair.cards.map((cardId, i) => ({ cardId, orientation: 'upright', revealOrder: i + 1 })),
         { traditionId: 'rws', contextKey: pair.ctx }
       );
@@ -168,19 +173,19 @@ describe('tradition & context isolation in card combinations', () => {
         rwsSynth?.keyCombinations.some((c) => c.provenance?.sourceRefs.includes('src-crowley-thoth-1944'))
       ).toBe(false);
 
-      const thothRules = evalCuratedComboIds(pair.cards, 'thoth', pair.ctx);
+      const thothRules = await evalCuratedComboIds(pair.cards, 'thoth', pair.ctx);
       expect(thothRules.map((r) => r.id)).toContain(pair.expectedId);
     }
   });
 
-  it('excludes Etteilla-specific combination from RWS and Marseille while keeping it in Etteilla', () => {
-    const rwsRules = evalCuratedComboIds(['major-12-hanged-man', 'major-19-sun'], 'rws', 'choices');
-    const marseilleRules = evalCuratedComboIds(
+  it('excludes Etteilla-specific combination from RWS and Marseille while keeping it in Etteilla', async () => {
+    const rwsRules = await evalCuratedComboIds(['major-12-hanged-man', 'major-19-sun'], 'rws', 'choices');
+    const marseilleRules = await evalCuratedComboIds(
       ['major-12-hanged-man', 'major-19-sun'],
       'marseille',
       'choices'
     );
-    const etteillaRules = evalCuratedComboIds(
+    const etteillaRules = await evalCuratedComboIds(
       ['major-12-hanged-man', 'major-19-sun'],
       'etteilla',
       'choices'
@@ -194,7 +199,7 @@ describe('tradition & context isolation in card combinations', () => {
     expect(etteillaRule.explanation.translations.en?.text).not.toMatch(/RWS|Marseille/i);
   });
 
-  it('excludes Jungian-sourced combinations from historical RWS while allowing ARCANA Editorial & Jungian Lens', () => {
+  it('excludes Jungian-sourced combinations from historical RWS while allowing ARCANA Editorial & Jungian Lens', async () => {
     const jungPairs: Array<{ cards: [string, string]; ctx: Parameters<typeof evaluateSynthesisRules>[1]['contextKey']; id: string; editorialAllowed: boolean }> = [
       { cards: ['major-04-emperor', 'major-08-strength'], ctx: 'career', id: 'combo-v42-04-emperor-strength', editorialAllowed: true },
       { cards: ['major-05-hierophant', 'major-15-devil'], ctx: 'self_discovery', id: 'combo-v42-05-hierophant-devil', editorialAllowed: false },
@@ -203,7 +208,7 @@ describe('tradition & context isolation in card combinations', () => {
     ];
 
     for (const pair of jungPairs) {
-      const rwsSynth = synthesizeReading(
+      const rwsSynth = await synthesizeReading(
         pair.cards.map((cardId, i) => ({ cardId, orientation: 'upright', revealOrder: i + 1 })),
         { traditionId: 'rws', contextKey: pair.ctx }
       );
@@ -212,10 +217,10 @@ describe('tradition & context isolation in card combinations', () => {
         rwsSynth?.keyCombinations.some((c) => c.provenance?.sourceRefs.includes('src-jung-1959'))
       ).toBe(false);
 
-      const jungRules = evalCuratedComboIds(pair.cards, 'jungian_lens', pair.ctx);
+      const jungRules = await evalCuratedComboIds(pair.cards, 'jungian_lens', pair.ctx);
       expect(jungRules.map((r) => r.id)).toContain(pair.id);
 
-      const editorialSynth = synthesizeReading(
+      const editorialSynth = await synthesizeReading(
         pair.cards.map((cardId, i) => ({ cardId, orientation: 'upright', revealOrder: i + 1 })),
         { traditionId: 'arcana_editorial', contextKey: pair.ctx }
       );
@@ -223,46 +228,53 @@ describe('tradition & context isolation in card combinations', () => {
     }
   });
 
-  it('filters rules by both tradition and context before returning results and keeps ARCANA legacy combos out of non-base traditions', () => {
+  it('filters rules by both tradition and context before returning results and keeps ARCANA legacy combos out of non-base traditions', async () => {
     // Context isolation: Fool + Justice in Thoth matches 'choices', not 'finance'
-    expect(evalCuratedComboIds(['major-00-fool', 'major-11-justice'], 'thoth', 'choices').map((r) => r.id)).toContain(
-      'combo-v42-01-fool-justice'
-    );
-    expect(evalCuratedComboIds(['major-00-fool', 'major-11-justice'], 'thoth', 'finance')).toHaveLength(0);
+    expect(
+      (await evalCuratedComboIds(['major-00-fool', 'major-11-justice'], 'thoth', 'choices')).map((r) => r.id)
+    ).toContain('combo-v42-01-fool-justice');
+    expect(await evalCuratedComboIds(['major-00-fool', 'major-11-justice'], 'thoth', 'finance')).toHaveLength(0);
 
     // Context isolation: Priestess + Hierophant in RWS matches 'choices', not 'finance'
-    expect(evalCuratedComboIds(['major-02-high-priestess', 'major-05-hierophant'], 'rws', 'choices').map((r) => r.id)).toContain(
-      'combo-v42-03-priestess-hierophant'
-    );
-    expect(evalCuratedComboIds(['major-02-high-priestess', 'major-05-hierophant'], 'rws', 'finance')).toHaveLength(0);
+    expect(
+      (await evalCuratedComboIds(['major-02-high-priestess', 'major-05-hierophant'], 'rws', 'choices')).map((r) => r.id)
+    ).toContain('combo-v42-03-priestess-hierophant');
+    expect(await evalCuratedComboIds(['major-02-high-priestess', 'major-05-hierophant'], 'rws', 'finance')).toHaveLength(0);
 
     // French Occult Alpha-Omega isolated from Marseille, Thoth, RWS, ARCANA Editorial
-    expect(evalCuratedComboIds(['major-01-magician', 'major-21-world'], 'french_occult', 'general').map((r) => r.id)).toContain(
-      'combo-v42-60-magician-world-french'
-    );
+    expect(
+      (await evalCuratedComboIds(['major-01-magician', 'major-21-world'], 'french_occult', 'general')).map((r) => r.id)
+    ).toContain('combo-v42-60-magician-world-french');
     for (const otherTrad of ['marseille', 'thoth', 'rws', 'arcana_editorial'] as const) {
-      expect(evalCuratedComboIds(['major-01-magician', 'major-21-world'], otherTrad, 'general')).toHaveLength(0);
+      expect(await evalCuratedComboIds(['major-01-magician', 'major-21-world'], otherTrad, 'general')).toHaveLength(0);
     }
 
     // Legacy ARCANA combos (rule-combo-1: Fool + Magician) stay scoped to arcana_editorial & rws only
-    expect(evalCuratedComboIds(['major-00-fool', 'major-01-magician'], 'arcana_editorial', 'general').map((r) => r.id)).toContain(
-      'rule-combo-1'
-    );
+    expect(
+      (await evalCuratedComboIds(['major-00-fool', 'major-01-magician'], 'arcana_editorial', 'general')).map((r) => r.id)
+    ).toContain('rule-combo-1');
     for (const nonBase of ['thoth', 'etteilla', 'marseille', 'french_occult', 'golden_dawn', 'jungian_lens'] as const) {
-      expect(evalCuratedComboIds(['major-00-fool', 'major-01-magician'], nonBase, 'general').map((r) => r.id)).not.toContain(
-        'rule-combo-1'
-      );
+      expect(
+        (await evalCuratedComboIds(['major-00-fool', 'major-01-magician'], nonBase, 'general')).map((r) => r.id)
+      ).not.toContain('rule-combo-1');
     }
   });
 
   it('audits all 60 v4.2 curated combinations for card validity, duplicate pairs, AST reachability, and zero cross-tradition leakage', async () => {
-    const { V42_COMBINATION_RECORDS, CARDS_V4_BY_ID, TRADITIONS } = await import(
-      '../data/knowledge'
-    );
-    const { isSynthesisSupportedForTradition } = await import('./synthesis');
+    const {
+      loadV42CombinationRecords,
+      loadCardsV4ById,
+      TRADITIONS,
+    } = await import('../data/knowledge');
 
-    expect(V42_COMBINATION_RECORDS).toHaveLength(60);
-    const curatedRules = SYNTHESIS_RULES_V4.filter((r) => r.kind === 'curated_combination');
+    const [combinationRecords, cardsV4ById, synthesisRules] = await Promise.all([
+      loadV42CombinationRecords(),
+      loadCardsV4ById(),
+      loadSynthesisRulesV4(),
+    ]);
+
+    expect(combinationRecords).toHaveLength(60);
+    const curatedRules = synthesisRules.filter((r) => r.kind === 'curated_combination');
     expect(curatedRules).toHaveLength(76); // 16 legacy + 60 v4.2
 
     const allTraditionIds = TRADITIONS.map((t) => t.id);
@@ -277,10 +289,10 @@ describe('tradition & context isolation in card combinations', () => {
       { re: /\b(Waite|RWS|Rider)\b|Уэйт|Вейт/i, allowed: 'rws' },
     ];
 
-    for (const rec of V42_COMBINATION_RECORDS) {
+    for (const rec of combinationRecords) {
       expect(rec.cardA).not.toBe(rec.cardB);
-      expect(CARDS_V4_BY_ID[rec.cardA]).toBeDefined();
-      expect(CARDS_V4_BY_ID[rec.cardB]).toBeDefined();
+      expect(cardsV4ById[rec.cardA]).toBeDefined();
+      expect(cardsV4ById[rec.cardB]).toBeDefined();
       expect(rec.contexts.length).toBeGreaterThan(0);
       expect(rec.traditionIds.length).toBeGreaterThan(0);
       expect(rec.provenance.sourceRefs.length).toBeGreaterThan(0);
@@ -309,7 +321,7 @@ describe('tradition & context isolation in card combinations', () => {
 
       const primaryCtx = rec.contexts[0];
       for (const tid of allTraditionIds) {
-        const matchedIds = evalCuratedComboIds([rec.cardA, rec.cardB], tid, primaryCtx).map((r) => r.id);
+        const matchedIds = (await evalCuratedComboIds([rec.cardA, rec.cardB], tid, primaryCtx)).map((r) => r.id);
         if (rec.traditionIds.includes(tid)) {
           expect(matchedIds).toContain(rec.id);
         } else {

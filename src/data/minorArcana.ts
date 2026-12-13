@@ -1,6 +1,7 @@
-import { LIBRARY_CARDS } from './tarotLibrary';
 import type { TarotCard } from '../domain/types';
+import { loadAllCards } from './cards';
 
-export const MINOR_ARCANA: TarotCard[] = LIBRARY_CARDS.filter(
-  (card) => card.arcanaType === 'minor'
-);
+export async function loadMinorArcana(): Promise<TarotCard[]> {
+  const cards = await loadAllCards();
+  return cards.filter((card) => card.arcanaType === 'minor');
+}

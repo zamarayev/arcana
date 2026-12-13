@@ -1,8 +1,3 @@
-import rawCardCombinations from '../../../public/assets/aistudio/card_combinations_bbc30f8f.json';
-import rawPsychologyProfiles from '../../../public/assets/aistudio/psychology_profiles_01325e62.json';
-import rawThematicInterpretations from '../../../public/assets/aistudio/thematic_interpretations_7c12996e.json';
-import rawTraditionCorrespondences from '../../../public/assets/aistudio/tradition_correspondences_19e65d7c.json';
-import rawVisualSymbolism from '../../../public/assets/aistudio/visual_symbolism_365cbf43.json';
 import type {
   CardIdV4,
   Correspondence,
@@ -16,10 +11,12 @@ import type {
   SymbolScope,
   SynthesisInteractionType,
   SynthesisRule,
+  TarotCardV4,
   TraditionId,
   TranslationStatus,
 } from '../../domain/types/knowledge';
-import { CARDS_V4_BY_ID } from './cardsV4';
+import { createAsyncCache } from './asyncCache';
+import { loadCardsV4ById } from './cardsV4';
 import { makeLocalizedV4 } from './localization';
 import { TRADITIONS_BY_ID } from './traditionsAndDecks';
 
@@ -90,45 +87,89 @@ export interface V42CombinationRecord {
   provenance: RecordProvenanceV42;
 }
 
+export interface V42ModuleStats {
+  thematicInterpretations: number;
+  visualSymbolism: number;
+  psychologyProfiles: number;
+  traditionCorrespondences: number;
+  cardCombinations: number;
+  totalRecords: number;
+}
+
 interface V42PackageContainer<T> {
   packageVersion: string;
   moduleId: string;
   records: T[];
 }
 
-export const V42_THEMATIC_RECORDS: V42ThematicRecord[] = (
-  rawThematicInterpretations as unknown as V42PackageContainer<V42ThematicRecord>
-).records;
+const thematicCache = createAsyncCache<V42ThematicRecord[]>(async () => {
+  const mod = await import('../../../public/assets/aistudio/thematic_interpretations_7c12996e.json');
+  return ((mod.default ?? mod) as unknown as V42PackageContainer<V42ThematicRecord>).records;
+});
 
-export const V42_SYMBOL_RECORDS: V42VisualSymbolRecord[] = (
-  rawVisualSymbolism as unknown as V42PackageContainer<V42VisualSymbolRecord>
-).records;
+const symbolCache = createAsyncCache<V42VisualSymbolRecord[]>(async () => {
+  const mod = await import('../../../public/assets/aistudio/visual_symbolism_365cbf43.json');
+  return ((mod.default ?? mod) as unknown as V42PackageContainer<V42VisualSymbolRecord>).records;
+});
 
-export const V42_PSYCHOLOGY_RECORDS: V42PsychologyRecord[] = (
-  rawPsychologyProfiles as unknown as V42PackageContainer<V42PsychologyRecord>
-).records;
+const psychologyCache = createAsyncCache<V42PsychologyRecord[]>(async () => {
+  const mod = await import('../../../public/assets/aistudio/psychology_profiles_01325e62.json');
+  return ((mod.default ?? mod) as unknown as V42PackageContainer<V42PsychologyRecord>).records;
+});
 
-export const V42_CORRESPONDENCE_RECORDS: V42CorrespondenceRecord[] = (
-  rawTraditionCorrespondences as unknown as V42PackageContainer<V42CorrespondenceRecord>
-).records;
+const correspondenceCache = createAsyncCache<V42CorrespondenceRecord[]>(async () => {
+  const mod = await import('../../../public/assets/aistudio/tradition_correspondences_19e65d7c.json');
+  return ((mod.default ?? mod) as unknown as V42PackageContainer<V42CorrespondenceRecord>).records;
+});
 
-export const V42_COMBINATION_RECORDS: V42CombinationRecord[] = (
-  rawCardCombinations as unknown as V42PackageContainer<V42CombinationRecord>
-).records;
+const combinationCache = createAsyncCache<V42CombinationRecord[]>(async () => {
+  const mod = await import('../../../public/assets/aistudio/card_combinations_bbc30f8f.json');
+  return ((mod.default ?? mod) as unknown as V42PackageContainer<V42CombinationRecord>).records;
+});
 
-export const V42_MODULE_STATS = {
-  thematicInterpretations: V42_THEMATIC_RECORDS.length,
-  visualSymbolism: V42_SYMBOL_RECORDS.length,
-  psychologyProfiles: V42_PSYCHOLOGY_RECORDS.length,
-  traditionCorrespondences: V42_CORRESPONDENCE_RECORDS.length,
-  cardCombinations: V42_COMBINATION_RECORDS.length,
-  totalRecords:
-    V42_THEMATIC_RECORDS.length +
-    V42_SYMBOL_RECORDS.length +
-    V42_PSYCHOLOGY_RECORDS.length +
-    V42_CORRESPONDENCE_RECORDS.length +
-    V42_COMBINATION_RECORDS.length,
-};
+export function loadV42ThematicRecords(): Promise<V42ThematicRecord[]> {
+  return thematicCache.load();
+}
+
+export function loadV42SymbolRecords(): Promise<V42VisualSymbolRecord[]> {
+  return symbolCache.load();
+}
+
+export function loadV42PsychologyRecords(): Promise<V42PsychologyRecord[]> {
+  return psychologyCache.load();
+}
+
+export function loadV42CorrespondenceRecords(): Promise<V42CorrespondenceRecord[]> {
+  return correspondenceCache.load();
+}
+
+export function loadV42CombinationRecords(): Promise<V42CombinationRecord[]> {
+  return combinationCache.load();
+}
+
+export async function loadV42ModuleStats(): Promise<V42ModuleStats> {
+  const [thematic, symbol, psychology, correspondence, combination] = await Promise.all([
+    loadV42ThematicRecords(),
+    loadV42SymbolRecords(),
+    loadV42PsychologyRecords(),
+    loadV42CorrespondenceRecords(),
+    loadV42CombinationRecords(),
+  ]);
+
+  return {
+    thematicInterpretations: thematic.length,
+    visualSymbolism: symbol.length,
+    psychologyProfiles: psychology.length,
+    traditionCorrespondences: correspondence.length,
+    cardCombinations: combination.length,
+    totalRecords:
+      thematic.length +
+      symbol.length +
+      psychology.length +
+      correspondence.length +
+      combination.length,
+  };
+}
 
 const CLAIM_REFS_BY_TRADITION: Record<TraditionId, string[]> = {
   arcana_editorial: ['claim-editorial-core'],
@@ -189,9 +230,14 @@ function resolveClaimRefs(traditionId?: TraditionId, traditionIds?: TraditionId[
  * Handles `orientation: 'not_applicable'` cleanly by attaching to the upright entry
  * strictly when `tradition.supportsReversed === false`.
  */
-export function mergeV42ThematicInterpretations(
+export async function mergeV42ThematicInterpretations(
   baseInterpretations: Interpretation[]
-): Interpretation[] {
+): Promise<Interpretation[]> {
+  const [thematicRecords, cardsById] = await Promise.all([
+    loadV42ThematicRecords(),
+    loadCardsV4ById(),
+  ]);
+
   const cloned = baseInterpretations.map((entry) => ({
     ...entry,
     contexts: { ...entry.contexts },
@@ -203,19 +249,17 @@ export function mergeV42ThematicInterpretations(
     lookup.set(`${interp.cardId}::${interp.traditionId}::${interp.orientation}`, interp);
   }
 
-  for (const rec of V42_THEMATIC_RECORDS) {
+  for (const rec of thematicRecords) {
     if (rec.provenance.editorialStatus === 'rejected') continue;
     const tradition = TRADITIONS_BY_ID[rec.traditionId];
-    if (!tradition || !CARDS_V4_BY_ID[rec.cardId]) continue;
+    if (!tradition || !cardsById[rec.cardId]) continue;
 
     if (rec.orientation === 'reversed' && !tradition.supportsReversed) {
       continue;
     }
 
     const targetOrientation: 'upright' | 'reversed' =
-      rec.orientation === 'not_applicable'
-        ? 'upright'
-        : rec.orientation;
+      rec.orientation === 'not_applicable' ? 'upright' : rec.orientation;
 
     const target = lookup.get(`${rec.cardId}::${rec.traditionId}::${targetOrientation}`);
     if (!target) continue;
@@ -236,13 +280,19 @@ export function mergeV42ThematicInterpretations(
 /**
  * Merges v4.2 detailed iconography / visual symbolism records alongside base v4.0 entries.
  */
-export function buildV42SymbolElements(baseSymbols: SymbolElement[]): SymbolElement[] {
+export async function buildV42SymbolElements(
+  baseSymbols: SymbolElement[]
+): Promise<SymbolElement[]> {
+  const [symbolRecords, cardsById] = await Promise.all([
+    loadV42SymbolRecords(),
+    loadCardsV4ById(),
+  ]);
   const result: SymbolElement[] = [...baseSymbols];
   const seenIds = new Set(baseSymbols.map((s) => s.id));
 
-  for (const rec of V42_SYMBOL_RECORDS) {
+  for (const rec of symbolRecords) {
     if (rec.provenance.editorialStatus === 'rejected') continue;
-    if (!CARDS_V4_BY_ID[rec.cardId]) continue;
+    if (!cardsById[rec.cardId]) continue;
     if (seenIds.has(rec.id)) continue;
     seenIds.add(rec.id);
 
@@ -282,14 +332,18 @@ export function buildV42SymbolElements(baseSymbols: SymbolElement[]): SymbolElem
  * Replaces shallow v4.0 arcana_editorial profiles with enriched v4.2 profiles
  * and merges all 56 v4.2 jungian_lens Minor Arcana profiles to cover 78/78 cards.
  */
-export function buildV42PsychologyProfiles(
+export async function buildV42PsychologyProfiles(
   baseProfiles: PsychologyProfile[]
-): PsychologyProfile[] {
+): Promise<PsychologyProfile[]> {
+  const [psychologyRecords, cardsById] = await Promise.all([
+    loadV42PsychologyRecords(),
+    loadCardsV4ById(),
+  ]);
   const v42ByCompositeKey = new Map<string, PsychologyProfile>();
 
-  for (const rec of V42_PSYCHOLOGY_RECORDS) {
+  for (const rec of psychologyRecords) {
     if (rec.provenance.editorialStatus === 'rejected') continue;
-    if (!CARDS_V4_BY_ID[rec.cardId] || !TRADITIONS_BY_ID[rec.traditionId]) continue;
+    if (!cardsById[rec.cardId] || !TRADITIONS_BY_ID[rec.traditionId]) continue;
 
     const status = rec.provenance.editorialStatus;
     const profile: PsychologyProfile = {
@@ -339,9 +393,12 @@ export function buildV42PsychologyProfiles(
   return merged;
 }
 
-function flattenCorrespondenceRecord(rec: V42CorrespondenceRecord): Correspondence | undefined {
+function flattenCorrespondenceRecord(
+  rec: V42CorrespondenceRecord,
+  cardsById: Record<string, TarotCardV4>
+): Correspondence | undefined {
   if (rec.provenance.editorialStatus === 'rejected') return undefined;
-  if (!CARDS_V4_BY_ID[rec.cardId] || !TRADITIONS_BY_ID[rec.traditionId]) return undefined;
+  if (!cardsById[rec.cardId] || !TRADITIONS_BY_ID[rec.traditionId]) return undefined;
 
   const status = rec.provenance.editorialStatus;
   const base = {
@@ -439,21 +496,25 @@ function flattenCorrespondenceRecord(rec: V42CorrespondenceRecord): Corresponden
 /**
  * Converts and appends all v4.2 school correspondences while preserving v4.1 records without duplication.
  */
-export function buildV42Correspondences(
+export async function buildV42Correspondences(
   baseCorrespondences: Correspondence[]
-): Correspondence[] {
+): Promise<Correspondence[]> {
+  const [correspondenceRecords, cardsById] = await Promise.all([
+    loadV42CorrespondenceRecords(),
+    loadCardsV4ById(),
+  ]);
   const result: Correspondence[] = [...baseCorrespondences];
   const seenIds = new Set(baseCorrespondences.map((c) => c.id));
   const seenTuples = new Set(
     baseCorrespondences.map((c) => `${c.cardId}::${c.traditionId}::${c.kind}`)
   );
 
-  for (const rec of V42_CORRESPONDENCE_RECORDS) {
+  for (const rec of correspondenceRecords) {
     if (seenIds.has(rec.id)) continue;
     const tupleKey = `${rec.cardId}::${rec.traditionId}::${rec.kind}`;
     if (seenTuples.has(tupleKey)) continue;
 
-    const flattened = flattenCorrespondenceRecord(rec);
+    const flattened = flattenCorrespondenceRecord(rec, cardsById);
     if (!flattened) continue;
 
     seenIds.add(rec.id);
@@ -781,9 +842,12 @@ export const V42_DYNAMIC_SYNTHESIS_RULES: SynthesisRule[] = [
   },
 ];
 
-function formatComboTheme(rec: V42CombinationRecord): V42LocalizedText {
-  const cardA = CARDS_V4_BY_ID[rec.cardA];
-  const cardB = CARDS_V4_BY_ID[rec.cardB];
+function formatComboTheme(
+  rec: V42CombinationRecord,
+  cardsById: Record<string, TarotCardV4>
+): V42LocalizedText {
+  const cardA = cardsById[rec.cardA];
+  const cardB = cardsById[rec.cardB];
   const aRu = cardA?.name.translations.ru?.text ?? rec.cardA;
   const bRu = cardB?.name.translations.ru?.text ?? rec.cardB;
   const aUk = cardA?.name.translations.uk?.text ?? rec.cardA;
@@ -824,7 +888,14 @@ function buildComboAdvice(rec: V42CombinationRecord): V42LocalizedText {
  * Enriches legacy 16 combinations with genuine EN translations & provenance,
  * appends the 60 curated v4.2 combinations and the 6 new dynamic AST rules.
  */
-export function buildV42SynthesisRules(baseRules: SynthesisRule[]): SynthesisRule[] {
+export async function buildV42SynthesisRules(
+  baseRules: SynthesisRule[]
+): Promise<SynthesisRule[]> {
+  const [combinationRecords, cardsById] = await Promise.all([
+    loadV42CombinationRecords(),
+    loadCardsV4ById(),
+  ]);
+
   const enrichedBase = baseRules.map((rule): SynthesisRule => {
     const legacyEn = LEGACY_COMBO_EN_TRANSLATIONS[rule.id];
     if (!legacyEn) return rule;
@@ -860,10 +931,10 @@ export function buildV42SynthesisRules(baseRules: SynthesisRule[]): SynthesisRul
   const existingIds = new Set(enrichedBase.map((r) => r.id));
   const v42Curated: SynthesisRule[] = [];
 
-  for (const rec of V42_COMBINATION_RECORDS) {
+  for (const rec of combinationRecords) {
     if (rec.provenance.editorialStatus === 'rejected') continue;
     if (existingIds.has(rec.id)) continue;
-    if (!CARDS_V4_BY_ID[rec.cardA] || !CARDS_V4_BY_ID[rec.cardB]) continue;
+    if (!cardsById[rec.cardA] || !cardsById[rec.cardB]) continue;
     existingIds.add(rec.id);
 
     const validTraditions = rec.traditionIds.filter((tid) => Boolean(TRADITIONS_BY_ID[tid]));
@@ -882,7 +953,7 @@ export function buildV42SynthesisRules(baseRules: SynthesisRule[]): SynthesisRul
         cardA: rec.cardA,
         cardB: rec.cardB,
       },
-      theme: localizedFromV42(formatComboTheme(rec), status),
+      theme: localizedFromV42(formatComboTheme(rec, cardsById), status),
       explanation: localizedFromV42(rec.interpretation, status),
       advice: localizedFromV42(buildComboAdvice(rec), status),
       claimRefs: resolveClaimRefs(undefined, rec.traditionIds),

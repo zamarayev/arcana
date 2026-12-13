@@ -1,11 +1,11 @@
-import rawSupplementJson from '../../../public/assets/aistudio/card_interpretation_supplement_3baf6760.json';
 import type {
   AdditionalTraditionId,
   CardIdV4,
   Interpretation,
   TranslationStatus,
 } from '../../domain/types/knowledge';
-import { CARDS_V4_BY_ID } from './cardsV4';
+import { createAsyncCache } from './asyncCache';
+import { loadCardsV4ById } from './cardsV4';
 import { makeLocalizedV4 } from './localization';
 import { TRADITIONS_BY_ID } from './traditionsAndDecks';
 
@@ -54,6 +54,17 @@ export interface SupplementPackageV41 {
   note: string;
 }
 
+export interface LoadedSupplementV41 {
+  meta: {
+    packageId: string;
+    version: string;
+    status: string;
+    totalRecords: number;
+    countsByTraditionOrientation: Record<string, number>;
+  };
+  records: SupplementRecordV41[];
+}
+
 const CLAIM_REFS_BY_TRADITION: Record<Exclude<SupplementRecordV41['traditionId'], never>, string[]> = {
   rws: ['claim-rws-symbolism'],
   golden_dawn: ['claim-gd-book-t-supplement', 'claim-gd-correspondences'],
@@ -64,17 +75,24 @@ const CLAIM_REFS_BY_TRADITION: Record<Exclude<SupplementRecordV41['traditionId']
   jungian_lens: ['claim-jungian-lens-disclaimer'],
 };
 
-const typedSupplement = rawSupplementJson as SupplementPackageV41;
+const supplementCache = createAsyncCache<LoadedSupplementV41>(async () => {
+  const mod = await import('../../../public/assets/aistudio/card_interpretation_supplement_3baf6760.json');
+  const typedSupplement = (mod.default ?? mod) as unknown as SupplementPackageV41;
+  return {
+    meta: {
+      packageId: typedSupplement.packageId,
+      version: typedSupplement.version,
+      status: typedSupplement.status,
+      totalRecords: typedSupplement.records.length,
+      countsByTraditionOrientation: typedSupplement.countsByTraditionOrientation ?? {},
+    },
+    records: typedSupplement.records,
+  };
+});
 
-export const SUPPLEMENT_V4_1_META = {
-  packageId: typedSupplement.packageId,
-  version: typedSupplement.version,
-  status: typedSupplement.status,
-  totalRecords: typedSupplement.records.length,
-  countsByTraditionOrientation: typedSupplement.countsByTraditionOrientation ?? {},
-};
-
-export const SUPPLEMENT_V4_1_RECORDS: SupplementRecordV41[] = typedSupplement.records;
+export function loadSupplementV41(): Promise<LoadedSupplementV41> {
+  return supplementCache.load();
+}
 
 function toTranslationStatus(editorialStatus: SupplementRecordV41['editorialStatus']): TranslationStatus {
   if (editorialStatus === 'approved') return 'approved';
@@ -82,14 +100,20 @@ function toTranslationStatus(editorialStatus: SupplementRecordV41['editorialStat
   return 'draft';
 }
 
-export function buildSupplementInterpretations(existingKeys: Set<string>): Interpretation[] {
+export async function buildSupplementInterpretations(
+  existingKeys: Set<string>
+): Promise<Interpretation[]> {
+  const [{ records }, cardsById] = await Promise.all([
+    loadSupplementV41(),
+    loadCardsV4ById(),
+  ]);
   const result: Interpretation[] = [];
 
-  for (const record of SUPPLEMENT_V4_1_RECORDS) {
+  for (const record of records) {
     if (record.editorialStatus === 'rejected') continue;
     if (record.orientation === 'not_applicable') continue;
 
-    const card = CARDS_V4_BY_ID[record.cardId];
+    const card = cardsById[record.cardId];
     const tradition = TRADITIONS_BY_ID[record.traditionId];
     if (!card || !tradition) continue;
 

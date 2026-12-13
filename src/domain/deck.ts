@@ -1,5 +1,6 @@
 import {
   getInterpretation,
+  getTradition,
   resolveText,
   type ResolvedInterpretationResult,
 } from '../adapters/knowledgeAdapter';
@@ -194,10 +195,10 @@ export function buildHonestUnavailableText(
   traditionId: TraditionId,
   status: 'missing' | 'unsupported_reversal'
 ): LocalizedText {
-  const res = getInterpretation({ cardId: 'major_00_fool', traditionId, orientation: 'upright' });
-  const tradRu = resolveText(res.tradition.name, 'ru').text;
-  const tradUk = resolveText(res.tradition.name, 'uk').text;
-  const tradEn = resolveText(res.tradition.name, 'en').text;
+  const tradition = getTradition(traditionId) ?? getTradition('arcana_editorial')!;
+  const tradRu = resolveText(tradition.name, 'ru').text;
+  const tradUk = resolveText(tradition.name, 'uk').text;
+  const tradEn = resolveText(tradition.name, 'en').text;
 
   if (status === 'unsupported_reversal') {
     return {
@@ -252,16 +253,16 @@ export function buildEditorialEnglishFallback(
   return `${cardNameEn} (${metaLabel}). Full ARCANA editorial prose is not yet available in English (authored in RU/UK).${cuePart}`;
 }
 
-export function getCardInterpretationEntry(
+export async function getCardInterpretationEntry(
   card: TarotCard,
   orientation: CardOrientation,
   contextKey?: string,
   spreadCategories?: SpreadCategorySlug[],
   traditionId: TraditionId = 'arcana_editorial'
-): CardInterpretationEntry {
+): Promise<CardInterpretationEntry> {
   const sphere = resolveSphereKey(contextKey, spreadCategories);
   const v4Context = resolveV4ContextKey(contextKey, spreadCategories);
-  const v4Data = getInterpretation({
+  const v4Data = await getInterpretation({
     cardId: card.id,
     traditionId,
     orientation,
@@ -300,7 +301,6 @@ export function getCardInterpretationEntry(
           .join(' ')
       : buildEditorialEnglishFallback(card, orientation);
 
-    // Align RU/UK output between Knowledge Package v4.0 and legacy details
     const block = orientation === 'upright' ? card.uprightDetails : card.reversedDetails;
     const v4GeneralRu = interp ? resolveText(interp.meaning, 'ru').text : '';
     const v4GeneralUk = interp ? resolveText(interp.meaning, 'uk').text : '';
@@ -400,33 +400,34 @@ export function getCardInterpretationEntry(
   };
 }
 
-export function getCardInterpretation(
+export async function getCardInterpretation(
   card: TarotCard,
   orientation: CardOrientation,
   contextKey?: string,
   spreadCategories?: SpreadCategorySlug[],
   traditionId: TraditionId = 'arcana_editorial'
-): LocalizedText {
-  return getCardInterpretationEntry(
+): Promise<LocalizedText> {
+  const entry = await getCardInterpretationEntry(
     card,
     orientation,
     contextKey,
     spreadCategories,
     traditionId
-  ).text;
+  );
+  return entry.text;
 }
 
-export function buildCardInterpretationSnapshots(
+export async function buildCardInterpretationSnapshots(
   card: TarotCard,
   orientation: CardOrientation,
   config: InterpretationConfigSnapshot,
   contextKey?: string,
   spreadCategories?: SpreadCategorySlug[]
-): {
+): Promise<{
   interpretationSnapshot: LocalizedText;
   interpretationSnapshots: Record<string, LocalizedText>;
   interpretationStatuses: Record<string, InterpretationCompleteness>;
-} {
+}> {
   const traditionIds = new Set<TraditionId>([
     config.baseInterpretationSystem,
     ...config.enabledAdditionalTraditions,
@@ -435,19 +436,24 @@ export function buildCardInterpretationSnapshots(
     traditionIds.add(config.standaloneTraditionId);
   }
 
+  const resolvedEntries = await Promise.all(
+    Array.from(traditionIds).map((tid) =>
+      getCardInterpretationEntry(
+        card,
+        orientation,
+        contextKey,
+        spreadCategories,
+        tid
+      )
+    )
+  );
+
   const interpretationSnapshots: Record<string, LocalizedText> = {};
   const interpretationStatuses: Record<string, InterpretationCompleteness> = {};
 
-  for (const tid of traditionIds) {
-    const entry = getCardInterpretationEntry(
-      card,
-      orientation,
-      contextKey,
-      spreadCategories,
-      tid
-    );
-    interpretationSnapshots[tid] = entry.text;
-    interpretationStatuses[tid] = entry.status;
+  for (const entry of resolvedEntries) {
+    interpretationSnapshots[entry.traditionId] = entry.text;
+    interpretationStatuses[entry.traditionId] = entry.status;
   }
 
   const primaryKey: TraditionId =

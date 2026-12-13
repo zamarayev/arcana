@@ -1,13 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { getTraditionCoverage, getTraditions, resolveText } from '../adapters/knowledgeAdapter';
+import {
+  getAllTraditionCoveragesCache,
+  getTraditions,
+  resolveText,
+} from '../adapters/knowledgeAdapter';
 import type { InterpretationConfigSnapshot, Locale } from '../domain/types';
 import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
 } from '../domain/types/knowledge';
+import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { UI_COPY } from '../i18n/translations';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
 
 interface InterpretationSettingsPanelProps {
   locale: Locale;
@@ -43,11 +49,8 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
     [traditions]
   );
 
-  const coverageMap = useMemo(() => {
-    return Object.fromEntries(
-      traditions.map((tr) => [tr.id, getTraditionCoverage(tr.id)])
-    );
-  }, [traditions]);
+  const coverageState = useAsyncCachedResource(getAllTraditionCoveragesCache());
+  const coverageMap = coverageState.data;
 
   const [expandedInfo, setExpandedInfo] = useState<Record<string, boolean>>({});
   const radioGroupId = standaloneSelectId;
@@ -65,6 +68,13 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
         </div>
       )}
 
+      {coverageState.status === 'loading' && (
+        <KnowledgeLoadingNotice locale={locale} compact />
+      )}
+      {coverageState.status === 'error' && (
+        <KnowledgeErrorNotice locale={locale} onRetry={coverageState.retry} compact />
+      )}
+
       {/* Block 1: Base Interpretation System (ARCANA vs Classic RWS) */}
       <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
         <div>
@@ -78,7 +88,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
           {baseTraditions.map((tr) => {
             const baseId = tr.id as BaseInterpretationSystem;
             const selected = config.baseInterpretationSystem === baseId;
-            const cov = coverageMap[tr.id];
+            const cov = coverageMap?.[tr.id];
             const infoOpen = Boolean(expandedInfo[tr.id]);
 
             return (
@@ -103,11 +113,13 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                       <span className="font-display text-lg font-semibold text-[#F5F1F5]">
                         {resolveText(tr.name, locale).text}
                       </span>
-                      <span className="text-[11px] text-[#D2B982] tabular-nums">
-                        {copy.coverageFull}: {cov.fullCount}
-                        {cov.partialCount > 0 ? ` · ${copy.coveragePartial}: ${cov.partialCount}` : ''}{' '}
-                        {copy.coverageOfTotal} {cov.totalCards}
-                      </span>
+                      {cov && (
+                        <span className="text-[11px] text-[#D2B982] tabular-nums">
+                          {copy.coverageFull}: {cov.fullCount}
+                          {cov.partialCount > 0 ? ` · ${copy.coveragePartial}: ${cov.partialCount}` : ''}{' '}
+                          {copy.coverageOfTotal} {cov.totalCards}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs leading-relaxed text-[#C9C5D0]">
                       {resolveText(tr.description, locale).text}
@@ -130,16 +142,18 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     <div className="mt-2 space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3 text-[11px] leading-relaxed text-[#C9C5D0]">
                       <p>{resolveText(tr.differenceFromBase, locale).text}</p>
                       <p className="text-[#AAA5B8]">{resolveText(tr.limitations, locale).text}</p>
-                      <p className="text-[#D2B982] tabular-nums">
-                        {[
-                          cov.thematicContextCount ? `${copy.coverageContexts}: ${cov.thematicContextCount}` : '',
-                          cov.correspondenceCount ? `${copy.coverageCorrespondences}: ${cov.correspondenceCount}` : '',
-                          cov.symbolismCount ? `${copy.coverageSymbolism}: ${cov.symbolismCount}` : '',
-                          cov.psychologyCount ? `${copy.coveragePsychology}: ${cov.psychologyCount}` : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
+                      {cov && (
+                        <p className="text-[#D2B982] tabular-nums">
+                          {[
+                            cov.thematicContextCount ? `${copy.coverageContexts}: ${cov.thematicContextCount}` : '',
+                            cov.correspondenceCount ? `${copy.coverageCorrespondences}: ${cov.correspondenceCount}` : '',
+                            cov.symbolismCount ? `${copy.coverageSymbolism}: ${cov.symbolismCount}` : '',
+                            cov.psychologyCount ? `${copy.coveragePsychology}: ${cov.psychologyCount}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>
@@ -248,7 +262,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
           {additionalTraditions.map((tr) => {
             const addId = tr.id as AdditionalTraditionId;
             const checked = config.enabledAdditionalTraditions.includes(addId);
-            const cov = coverageMap[tr.id];
+            const cov = coverageMap?.[tr.id];
             const infoOpen = Boolean(expandedInfo[tr.id]);
 
             return (
@@ -272,11 +286,13 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                       <span className="text-sm font-semibold text-[#F5F1F5]">
                         {resolveText(tr.name, locale).text}
                       </span>
-                      <span className="text-[11px] text-[#C9C5D0] tabular-nums">
-                        {copy.coverageFull}: {cov.fullCount}
-                        {cov.partialCount > 0 ? ` · ${copy.coveragePartial}: ${cov.partialCount}` : ''}{' '}
-                        {copy.coverageOfTotal} {cov.totalCards}
-                      </span>
+                      {cov && (
+                        <span className="text-[11px] text-[#C9C5D0] tabular-nums">
+                          {copy.coverageFull}: {cov.fullCount}
+                          {cov.partialCount > 0 ? ` · ${copy.coveragePartial}: ${cov.partialCount}` : ''}{' '}
+                          {copy.coverageOfTotal} {cov.totalCards}
+                        </span>
+                      )}
                     </div>
                     <p className="text-xs leading-relaxed text-[#C9C5D0]">
                       {resolveText(tr.description, locale).text}
@@ -310,16 +326,18 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     <div className="mt-2 space-y-1.5 rounded-lg border border-[#77718D]/20 bg-[#171923]/65 p-3 text-[11px] leading-relaxed text-[#C9C5D0]">
                       <p>{resolveText(tr.differenceFromBase, locale).text}</p>
                       <p className="text-[#AAA5B8]">{resolveText(tr.limitations, locale).text}</p>
-                      <p className="text-[#D2B982] tabular-nums">
-                        {[
-                          cov.thematicContextCount ? `${copy.coverageContexts}: ${cov.thematicContextCount}` : '',
-                          cov.correspondenceCount ? `${copy.coverageCorrespondences}: ${cov.correspondenceCount}` : '',
-                          cov.symbolismCount ? `${copy.coverageSymbolism}: ${cov.symbolismCount}` : '',
-                          cov.psychologyCount ? `${copy.coveragePsychology}: ${cov.psychologyCount}` : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </p>
+                      {cov && (
+                        <p className="text-[#D2B982] tabular-nums">
+                          {[
+                            cov.thematicContextCount ? `${copy.coverageContexts}: ${cov.thematicContextCount}` : '',
+                            cov.correspondenceCount ? `${copy.coverageCorrespondences}: ${cov.correspondenceCount}` : '',
+                            cov.symbolismCount ? `${copy.coverageSymbolism}: ${cov.symbolismCount}` : '',
+                            cov.psychologyCount ? `${copy.coveragePsychology}: ${cov.psychologyCount}` : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </div>
                   )}
                 </div>

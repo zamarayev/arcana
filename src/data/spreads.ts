@@ -4,8 +4,10 @@ import type {
   Spread,
   SpreadCategory,
 } from '../domain/types';
+import type { SpreadV4 } from '../domain/types/knowledge';
+import { createAsyncCache } from './knowledge/asyncCache';
 import {
-  SPREADS_V4,
+  loadSpreadsV4,
   toLegacyRuntimeSpread,
 } from './knowledge/spreadsV4';
 
@@ -155,11 +157,29 @@ export const SPREAD_CATEGORIES: SpreadCategory[] = [
   },
 ];
 
-// Include all multi-card spreads from SPREADS_V4 in the interactive Spreads catalog
-// (excluding spread-daily-card, which runs in the dedicated DailyView per product design).
-export const SPREAD_CATALOG: Spread[] = SPREADS_V4.filter(
-  (spread) => spread.id !== 'spread-daily-card'
-).map(toLegacyRuntimeSpread);
+export interface LoadedSpreadCatalog {
+  spreads: Spread[];
+  v4ById: Record<string, SpreadV4>;
+}
+
+const spreadCatalogCache = createAsyncCache<LoadedSpreadCatalog>(async () => {
+  const allV4 = await loadSpreadsV4();
+  const spreads = allV4
+    .filter((spread) => spread.id !== 'spread-daily-card')
+    .map(toLegacyRuntimeSpread);
+  return {
+    spreads,
+    v4ById: Object.fromEntries(allV4.map((s) => [s.id, s])),
+  };
+});
+
+export function getSpreadCatalogCache() {
+  return spreadCatalogCache;
+}
+
+export async function loadSpreadCatalog(): Promise<Spread[]> {
+  return (await spreadCatalogCache.load()).spreads;
+}
 
 export const DAILY_READING_CONFIG: DailyReadingConfig = {
   id: 'daily-arcana-ritual',

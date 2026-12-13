@@ -4,8 +4,8 @@
 - **Reference Baseline Commit (Owner-Stated):** `5386902a9e70088fab196d6b7c580cfd89290a28` (`zamarayev/arcana`, branch `main`)
 - **Actual Workspace HEAD Check:** `HEAD: NOT_VERIFIABLE` (`.git` directory is absent in the Google AI Studio container `/app/applet`; `git rev-parse HEAD` cannot verify a local commit object).
 - **Start Date:** `2026-12-11` (Updated to `v2` protocol: `2026-12-12`)
-- **Current Phase:** `PHASE 6B — Оптимизация бандла, lazy-loading, шрифты, PWA-иконки и offline sw.js` (`IN_PROGRESS`; `Batch 6B.1–6B.2` `COMPLETED_LOCAL`)
-- **Current Batch:** `Batch 6B.2` (`COMPLETED_LOCAL`; awaiting `"Продолжить"` for `Batch 6B.3` — динамические асинхронные модули знаний)
+- **Current Phase:** `PHASE 6B — Оптимизация бандла, lazy-loading, шрифты, PWA-иконки и offline sw.js` (`IN_PROGRESS`; `Batch 6B.1–6B.3` `COMPLETED_LOCAL`)
+- **Current Batch:** `Batch 6B.3` (`COMPLETED_LOCAL`; awaiting `"Продолжить"` for `Batch 6B.4` — локальные шрифты, PNG-иконки, offline-first `sw.js` и проверка дублей JSON в `dist/assets/aistudio/`)
 - **Allowed Statuses:** `NOT_STARTED` | `IN_PROGRESS` | `COMPLETED_LOCAL` | `NEEDS_REVIEW` | `NEEDS_OWNER_DECISION` | `BLOCKED` | `PUBLISHED`
 
 > **Note on Prior Local Edits (`v1` -> `v2` Transition):** Before `MASTER CORRECTION TASK v2` was issued, prior local edits had already been applied to `card_combinations_bbc30f8f.json`, `synthesisRules.ts`, `v42Loaders.ts`, `astSynthesis.ts`, `ReadingSynthesisPanel.tsx`, `sources_registry_a386a6da.json`, `integrityValidator.ts`, `storage.ts`, `App.tsx`, `translations.ts`, and test files. Under `v2` protocol, every defect hypothesis has been re-verified against the **actual current workspace files**, preserving valid prior local fixes while scheduling every remaining `v2` requirement across `PHASE 1–9`.
@@ -23,7 +23,7 @@
 | PHASE 4 | Исправление календарной границы Соляра (Local vs UTC + TZ CI) | HIGH | `COMPLETED_LOCAL` | `Batch 4.1` (`COMPLETED_LOCAL`): `solar.ts` reads local calendar date (`getFullYear/Month/Date`) for `referenceDate`, `SolarView.tsx` keys cycle by local day, `solar.test.ts` (`7` tests) + full suite (`123/123`) verified under default TZ, `Pacific/Kiritimati`, and `America/Los_Angeles`; TZ checks added to CI. |
 | PHASE 5 | Прослеживаемость (`provenance`, `confidence`, `sourceRefs`) в UI + i18n | MEDIUM | `COMPLETED_LOCAL` | `Batch 5.1–5.2` (`COMPLETED_LOCAL`): `ProvenanceFooter.tsx` + localized `confidence` + expandable `sourceRefs`; per Mini-Batch 5.2, `src.license` and `<a href={src.url}>` links are hidden in `ProvenanceFooter.tsx` (`SOURCES` untouched) pending owner decisions #11–#12 (`124/124` tests). |
 | PHASE 6A | Измерение бандла и план оптимизации (без переписывания) | HIGH | `COMPLETED_LOCAL` | `Batch 6A.1` (`COMPLETED_LOCAL`): measured exact `dist/` (`106.36 MB`), JS (`8.05 MB` / `1.73 MB` gzip), `public/assets/aistudio/` (`14.60 MB`), `src/assets/images/` (`87.75 MB`), Google Fonts CDN, SVG-only manifest, and 4-URL `sw.js`; documented `PHASE 6B` plan awaiting owner approval. |
-| PHASE 6B | Code Splitting, WebP, Fonts, PWA Icons & Offline-First `sw.js` | HIGH | `IN_PROGRESS` | `Batch 6B.1` (`COMPLETED_LOCAL`): `83` WebP assets (`80.19 MB -> 8.14 MB`, originals intact, `dist/` `106.36 MB -> 34.31 MB`). `Batch 6B.2` (`COMPLETED_LOCAL`): `React.lazy` + `LazyViewBoundary` for `7` secondary screens (`HomeView` eager), initial JS chunk `index-*.js` `8,049.40 kB -> 1,041.94 kB` (`-87.1%`). `6B.3–6B.4` pending. |
+| PHASE 6B | Code Splitting, WebP, Fonts, PWA Icons & Offline-First `sw.js` | HIGH | `IN_PROGRESS` | `Batch 6B.1` (`COMPLETED_LOCAL`): `83` WebP assets (`80.19 MB -> 8.14 MB`, originals intact, `dist/` `106.36 MB -> 34.31 MB`). `Batch 6B.2` (`COMPLETED_LOCAL`): `React.lazy` for `7` secondary screens, entry `index-*.js` `8,049.40 kB -> 1,041.94 kB`. `Batch 6B.3` (`COMPLETED_LOCAL`): async-only cached knowledge loaders (no parallel sync APIs), loading/error+retry UI states, entry `index-*.js` **`733.09 kB` (`192.24 kB` gzip)** (`-90.9%` vs `6A`), `knowledgeAdapter-*.js` **`209.88 kB`** (`-96.9%` vs `6B.2`). `6B.4` pending. |
 | PHASE 7 | Контрастность (360–390px) и честная демо-витрина (`example.org`) | MEDIUM | `NOT_STARTED` | Confirmed active `example.org` links in `ShopView.tsx` & low-contrast `#8E89A2` text. |
 | PHASE 8 | Синхронизация документации и лицензий (`D-002`, `D-004`, specs) | LOW | `NOT_STARTED` | Confirmed stale `v4.0`, `tsx server.ts`, `D-002` EN deferral, partial source docs. |
 | PHASE 9 | Финальная проверка и полный Audit Report | FINAL | `NOT_STARTED` | Final end-to-end verification across RU/UK/EN, TZ, storage, bundle, and docs. |
@@ -182,10 +182,39 @@
   - `dist/` total: `111,525,786 B` (`106.36 MB`, `6A`) → `35,979,330 B` (`34.31 MB`, `6B.1`) → **`35,989,033 B` (`34.32 MB`, `154` files, `6B.2`)** (`+9.7 kB` wrapper/lazy split overhead vs `6B.1`, `-75,536,753 B` / `-67.7%` vs `6A` baseline).
   - Remaining entry bottleneck (`index-Cgy3ngjm.js` `1,041.94 kB` + `knowledgeAdapter` `6,733.31 kB`): addressed in `Batch 6B.3` via dynamic asynchronous knowledge modules (separating `storage.ts` legacy migration & synchronous JSON imports).
 
+### Batch 6B.3 Verification & Size Comparison vs Baseline (`2026-12-13`)
+- **Implementation Summary (Async-Only Cached Knowledge Modules — Zero Parallel Sync APIs):**
+  - Added in-memory deduplicating/bounded caches (`src/data/knowledge/asyncCache.ts`: `createAsyncCache`, `createKeyedAsyncCache`, `resetAllKnowledgeCaches`) and converted all heavy card/knowledge modules (`tarotLibrary.ts`, `cards.ts`, `expansionModule.ts`, `cardsV4.ts`, `supplementV41.ts`, `v42Loaders.ts`, `correspondencesAndPsychology.ts`, `interpretationsV4.ts`, `synthesisRules.ts`, `spreadsV4.ts`, `spreads.ts` catalog, `knowledge/index.ts`, `adapters/knowledgeAdapter.ts`, `domain/deck.ts`, `domain/synthesis.ts`, `infrastructure/storage.ts` `migrateLegacyReadings`) to pure `async` dynamic `import(...)` loaders with zero parallel sync APIs.
+  - Added localized loading & error+retry states (`src/hooks/useAsyncCachedResource.ts`, `src/components/KnowledgeStateNotice.tsx`, `src/i18n/translations.ts`) across `HomeView`, `DailyView`, `HistoryView`, `SpreadsView`, `SolarView`, `EncyclopediaView`, `CardInterpretationBlocks`, `ReadingSynthesisPanel`, and `InterpretationSettingsPanel`.
+  - Converted async test callers across `synthesis.test.ts`, `knowledgePackage.test.ts`, and `interpretationSystem.test.ts` and added `src/data/knowledge/asyncCache.test.ts` (`5` tests covering concurrent deduplication, error/retry recovery, bounded keyed cache eviction, cold SSR loading/error notices in RU/UK/EN, and async-only bundle hygiene).
+- **Checks (`RUN`):**
+  - `npm run lint` (`tsc --noEmit`): `RUN`, exit code `0` (`0` errors).
+  - `npm test` (`vitest run`): `RUN`, exit code `0` — **11/11 test files passed, 132/132 tests passed** in `7.67s`.
+  - `npm run build` (`vite build`): `RUN`, exit code `0` (`1735` modules, `4.68s`).
+- **Chunk & Size Comparison (`Batch 6B.3` vs `Batch 6B.2` & `PHASE 6A` Baseline):**
+  - Entry JS chunk `dist/assets/index-*.js` (verified zero `<link rel="modulepreload">` and zero card/knowledge JSON in entry):
+    - `PHASE 6A` baseline: `8,049.32 kB` (`1,722.34 kB` gzip)
+    - `Batch 6B.2`: `1,041.94 kB` (`270.47 kB` gzip)
+    - `Batch 6B.3`: **`733.09 kB` (`192.24 kB` gzip)** — **`-7,316.23 kB` (`-90.9%` raw, `-88.8%` gzip)** vs `PHASE 6A`, and **`-308.85 kB` (`-29.6%` raw, `-28.9%` gzip)** vs `Batch 6B.2`.
+  - `knowledgeAdapter-*.js` chunk: `6,733.31 kB` (`1,406.13 kB` gzip, `6B.2`) → **`209.88 kB` (`61.92 kB` gzip, `6B.3`)** — **`-96.9%` raw / `-95.6%` gzip**.
+  - On-demand async knowledge chunks split out of app shell & adapter (`25` JS chunks, `8,094,494 B` combined):
+    - `thematic_interpretations_7c12996e-*.js`: `3,445.97 kB` (`708.40 kB` gzip)
+    - `card_interpretation_supplement_3baf6760-*.js`: `1,283.68 kB` (`196.33 kB` gzip)
+    - `psychology_profiles_01325e62-*.js`: `804.54 kB` (`206.84 kB` gzip)
+    - `visual_symbolism_365cbf43-*.js`: `591.08 kB` (`158.14 kB` gzip)
+    - `tarot-library-arcana_dfde446d-*.js`: `317.47 kB` (`79.04 kB` gzip)
+    - `tradition_correspondences_19e65d7c-*.js`: `277.19 kB` (`44.68 kB` gzip)
+    - `card_combinations_bbc30f8f-*.js`: `88.55 kB` (`24.97 kB` gzip)
+    - `ARCANA_Module_Data_8415bd0e-*.js`: `48.16 kB` (`13.76 kB` gzip)
+  - `dist/` total: `111,531,583 B` / `111,525,786 B` (`106.36 MB`, `6A`) → `35,989,033 B` (`34.32 MB`, `6B.2`) → **`36,028,395 B` (`34.36 MB`, `162` files, `6B.3`)** (`+39.4 kB` async chunk wrappers vs `6B.2`, `-67.7%` vs `6A` baseline).
+- **Status Note:** `HEAD: NOT_VERIFIABLE` (`.git` absent in container). Unbuilt `public/assets/aistudio/` duplicate JSON network check & removal, `15` unreferenced screenshots (`NEEDS_OWNER_DECISION`), local fonts, PNG icons, and offline-first `sw.js` remain scoped to `Batch 6B.4`.
+
 ---
 
-## 6. Exact Next Task (`Batch 6B.3 — Динамические асинхронные модули знаний`)
+## 6. Exact Next Task (`Batch 6B.4 — Локальные шрифты, PNG-иконки, offline-first sw.js и проверка JSON в dist/assets/aistudio/`)
 
-**Next Action (awaiting `"Продолжить"`):** Implement **Batch 6B.3** — replace monolithic static v4.2 JSON knowledge imports with dynamic asynchronous loaders cached in memory (no parallel synchronous APIs alongside async loaders), add loading/error UI states in dependent views/panels, update tests to `await` async loaders, and compare resulting chunk sizes against baseline.
-
-
+**Next Action (awaiting `"Продолжить"`):** Implement **Batch 6B.4**:
+1. Self-host `Cormorant Garamond` and `Manrope` fonts locally (removing external Google Fonts links from `index.html`).
+2. Generate `192x192`, `512x512`, `maskable-512x512`, and `apple-touch-icon` (`180x180`) PNG icons and update `public/manifest.webmanifest` + `index.html`.
+3. Update `public/sw.js` so precache covers ONLY shell (`index.html`, `manifest.webmanifest`, icons), JS chunks, CSS, and local fonts (no bulk-precaching of all 78 card images; runtime-cache viewed card artwork with bounded LRU/count limit).
+4. Verify via codebase/network-usage check that nothing fetches `public/assets/aistudio/*.json` / `*.md` via `fetch('/assets/aistudio/...')` (while keeping the `15` unused screenshots untouched under `NEEDS_OWNER_DECISION`) before stripping redundant copies from `dist/assets/aistudio/`, then measure `dist/` vs baseline.

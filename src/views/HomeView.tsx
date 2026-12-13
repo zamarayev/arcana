@@ -3,8 +3,10 @@ import { ArrowRight, BookOpen, Compass, Sparkles, Sun } from 'lucide-react';
 import type { Locale, ReadingRecord } from '../domain/types';
 import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
 import { TarotCardArt } from '../components/TarotCardArt';
-import { CARDS_BY_ID } from '../data/cards';
+import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
+import { getCardsCatalogCache } from '../data/cards';
 import { MEDIA_ASSETS } from '../data/media';
+import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 
 interface HomeViewProps {
   locale: Locale;
@@ -71,8 +73,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
     ? `${displayName.trim()} — ${t.home.greeting.toLowerCase()}`
     : t.home.greeting;
 
+  const hasTodayDailyCard = Boolean(todayDailyReading?.cards[0]);
+  const catalogState = useAsyncCachedResource(getCardsCatalogCache(), hasTodayDailyCard);
   const todayCard = todayDailyReading?.cards[0]
-    ? CARDS_BY_ID[todayDailyReading.cards[0].cardId]
+    ? catalogState.data?.cardsById[todayDailyReading.cards[0].cardId]
     : undefined;
 
   return (
@@ -130,20 +134,30 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <p className="mt-2 text-sm leading-relaxed text-[#C9C5D0]">{t.home.dailyDesc}</p>
           </div>
 
-          {todayDailyReading && todayCard ? (
+          {todayDailyReading && todayDailyReading.cards[0] ? (
             <div className="mt-5 flex items-center gap-4 border-t border-[#77718D]/25 pt-5">
-              <TarotCardArt
-                card={todayCard}
-                locale={locale}
-                orientation={todayDailyReading.cards[0].orientation}
-                size="sm"
-                onClick={handleDailyCardClick}
-              />
+              {todayCard ? (
+                <TarotCardArt
+                  card={todayCard}
+                  locale={locale}
+                  orientation={todayDailyReading.cards[0].orientation}
+                  size="sm"
+                  onClick={handleDailyCardClick}
+                />
+              ) : null}
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-xs text-[#C9C5D0]">{t.home.dailyDoneToday}</p>
                 <p className="font-display text-xl font-semibold text-[#F5F1F5]">
-                  {pickLocalized(todayCard.name, locale)}
+                  {todayCard
+                    ? pickLocalized(todayCard.name, locale)
+                    : pickLocalized(todayDailyReading.cards[0].cardName, locale)}
                 </p>
+                {!todayCard && catalogState.status === 'loading' && (
+                  <KnowledgeLoadingNotice locale={locale} compact />
+                )}
+                {!todayCard && catalogState.status === 'error' && (
+                  <KnowledgeErrorNotice locale={locale} compact onRetry={catalogState.retry} />
+                )}
                 <p className="line-clamp-3 text-xs leading-relaxed text-[#C9C5D0]">
                   {pickLocalized(todayDailyReading.cards[0].interpretationSnapshot, locale)}
                 </p>

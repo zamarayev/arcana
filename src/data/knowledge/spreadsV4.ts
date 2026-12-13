@@ -7,7 +7,8 @@ import type {
   SpreadV4,
 } from '../../domain/types/knowledge';
 import type { Spread, SpreadCategorySlug } from '../../domain/types';
-import { EXPANSION_SPREADS, type ExpansionSpreadEntry } from './expansionModule';
+import { createAsyncCache } from './asyncCache';
+import { loadExpansionModule, type ExpansionSpreadEntry } from './expansionModule';
 import { makeLocalizedV4, toSimpleLocalizedText } from './localization';
 
 function mapExpansionCategory(cat: string): SpreadCategoryV4 {
@@ -1156,14 +1157,34 @@ function buildCustomSpread(bp: CustomSpreadBlueprint): SpreadV4 {
   };
 }
 
-export const SPREADS_V4: SpreadV4[] = [
-  ...EXPANSION_SPREADS.map(convertExpansionSpread),
-  ...CUSTOM_BLUEPRINTS.map(buildCustomSpread),
-];
+export interface LoadedSpreadsV4 {
+  spreads: SpreadV4[];
+  byId: Record<string, SpreadV4>;
+}
 
-export const SPREADS_V4_BY_ID: Record<string, SpreadV4> = Object.fromEntries(
-  SPREADS_V4.map((s) => [s.id, s])
-);
+const spreadsV4Cache = createAsyncCache<LoadedSpreadsV4>(async () => {
+  const expansion = await loadExpansionModule();
+  const spreads: SpreadV4[] = [
+    ...expansion.spreads.map(convertExpansionSpread),
+    ...CUSTOM_BLUEPRINTS.map(buildCustomSpread),
+  ];
+  return {
+    spreads,
+    byId: Object.fromEntries(spreads.map((s) => [s.id, s])),
+  };
+});
+
+export function getSpreadsV4Cache() {
+  return spreadsV4Cache;
+}
+
+export async function loadSpreadsV4(): Promise<SpreadV4[]> {
+  return (await spreadsV4Cache.load()).spreads;
+}
+
+export async function loadSpreadsV4ById(): Promise<Record<string, SpreadV4>> {
+  return (await spreadsV4Cache.load()).byId;
+}
 
 const CATEGORY_TO_LEGACY_SLUG: Record<SpreadCategoryV4, SpreadCategorySlug> = {
   universal: 'general',
@@ -1346,7 +1367,7 @@ export const MANIFEST_V4: KnowledgePackageManifest = {
       recordCount: 60,
     },
     { id: 'correspondences_psych_symbols', path: 'src/data/knowledge/correspondencesAndPsychology.ts', version: '4.2.0', required: true },
-    { id: 'spreads_solar', path: 'src/data/knowledge/spreadsV4.ts', version: '4.2.0', required: true, recordCount: SPREADS_V4.length },
+    { id: 'spreads_solar', path: 'src/data/knowledge/spreadsV4.ts', version: '4.2.0', required: true, recordCount: CUSTOM_BLUEPRINTS.length + 7 },
     { id: 'synthesis_ast', path: 'src/engine/synthesis/astSynthesis.ts', version: '4.2.0', required: true },
     { id: 'expansion_module', path: 'public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md', version: '1.1.0', required: true },
     { id: 'core_library', path: 'public/assets/aistudio/tarot-library-arcana_dfde446d.json', version: '1.0.0', required: true, recordCount: 78 },

@@ -1,4 +1,3 @@
-import rawLibrary from '../../../public/assets/aistudio/tarot-library-arcana_dfde446d.json';
 import type {
   CardIdV4,
   LegacyIdMapping,
@@ -10,9 +9,11 @@ import type {
   TarotCardV4,
 } from '../../domain/types/knowledge';
 import type { ReadingRecord } from '../../domain/types';
+import { loadRawTarotLibrary } from '../tarotLibrary';
+import { createAsyncCache } from './asyncCache';
 import { makeLocalizedV4 } from './localization';
 
-interface RawLibraryCard {
+interface RawLibraryCardV4 {
   id: string;
   number: number;
   arcana: 'major' | 'minor';
@@ -27,7 +28,16 @@ interface RawLibraryCard {
   };
 }
 
-const ELEMENT_MAP: Record<RawLibraryCard['element'], 'fire' | 'water' | 'air' | 'earth'> = {
+export interface LoadedCardsV4 {
+  cards: TarotCardV4[];
+  cardsById: Record<string, TarotCardV4>;
+  legacyIdMappings: LegacyIdMapping[];
+  jsonIdToV4Id: Record<string, CardIdV4>;
+  v4IdToJsonId: Record<CardIdV4, string>;
+  legacyLookup: Record<string, CardIdV4>;
+}
+
+const ELEMENT_MAP: Record<RawLibraryCardV4['element'], 'fire' | 'water' | 'air' | 'earth'> = {
   Огонь: 'fire',
   Вода: 'water',
   Воздух: 'air',
@@ -76,131 +86,158 @@ const ROMAN_MAJOR: Record<number, string> = {
   21: 'XXI',
 };
 
-const rawCards = (rawLibrary as { cards: RawLibraryCard[] }).cards;
+function buildLoadedCardsV4(rawCards: RawLibraryCardV4[]): LoadedCardsV4 {
+  const builtCards: TarotCardV4[] = [];
+  const builtMappings: LegacyIdMapping[] = [];
+  const jsonIdToV4Id: Record<string, CardIdV4> = {};
+  const v4IdToJsonId: Record<CardIdV4, string> = {} as Record<CardIdV4, string>;
 
-const builtCards: TarotCardV4[] = [];
-const builtMappings: LegacyIdMapping[] = [];
-const jsonIdToV4: Record<string, CardIdV4> = {};
-const v4ToJsonId: Record<CardIdV4, string> = {} as Record<CardIdV4, string>;
+  for (const raw of rawCards) {
+    if (raw.arcana === 'major') {
+      const v4Id = raw.id.replace(/-/g, '_') as CardIdV4;
+      const majorCard: MajorCardV4 = {
+        id: v4Id,
+        slug: raw.id,
+        arcanaType: 'major',
+        number: raw.number,
+        romanNumeral: ROMAN_MAJOR[raw.number] ?? String(raw.number),
+        sortOrder: raw.number,
+        element: ELEMENT_MAP[raw.element],
+        name: makeLocalizedV4(
+          { ru: raw.name.ru, uk: raw.name.uk, en: raw.name.en },
+          { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
+        ),
+        keywordsUpright: {
+          ru: raw.keywords.upright.ru,
+          uk: raw.keywords.upright.uk,
+        },
+        keywordsReversed: {
+          ru: raw.keywords.reversed.ru,
+          uk: raw.keywords.reversed.uk,
+        },
+        defaultDeckId: 'deck_arcana_rws',
+      };
+      builtCards.push(majorCard);
+      jsonIdToV4Id[raw.id] = v4Id;
+      v4IdToJsonId[v4Id] = raw.id;
 
-for (const raw of rawCards) {
-  if (raw.arcana === 'major') {
-    const v4Id = raw.id.replace(/-/g, '_') as CardIdV4;
-    const majorCard: MajorCardV4 = {
-      id: v4Id,
-      slug: raw.id,
-      arcanaType: 'major',
-      number: raw.number,
-      romanNumeral: ROMAN_MAJOR[raw.number] ?? String(raw.number),
-      sortOrder: raw.number,
-      element: ELEMENT_MAP[raw.element],
-      name: makeLocalizedV4(
-        { ru: raw.name.ru, uk: raw.name.uk, en: raw.name.en },
-        { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
-      ),
-      keywordsUpright: {
-        ru: raw.keywords.upright.ru,
-        uk: raw.keywords.upright.uk,
-      },
-      keywordsReversed: {
-        ru: raw.keywords.reversed.ru,
-        uk: raw.keywords.reversed.uk,
-      },
-      defaultDeckId: 'deck_arcana_rws',
-    };
-    builtCards.push(majorCard);
-    jsonIdToV4[raw.id] = v4Id;
-    v4ToJsonId[v4Id] = raw.id;
+      builtMappings.push(
+        {
+          legacyId: raw.id,
+          v4Id,
+          sourceSystem: 'tarot_library_json_v1',
+        },
+        {
+          legacyId: `major-${raw.number}`,
+          v4Id,
+          sourceSystem: 'arcana_v1_ts',
+        }
+      );
+    } else {
+      const suit = (raw.suit ?? 'wands') as SuitV4;
+      const rankMeta = RANK_SLUG_MAP[raw.rank];
+      const rank = rankMeta?.rank ?? 'ace';
+      const num = rankMeta?.number ?? 1;
+      const padded = String(num).padStart(2, '0');
+      const v4Id = `minor_${suit}_${padded}_${rank}` as CardIdV4;
+      const minorCard: MinorCardV4 = {
+        id: v4Id,
+        slug: raw.id,
+        arcanaType: 'minor',
+        suit,
+        rank,
+        number: num,
+        sortOrder: raw.number,
+        element: ELEMENT_MAP[raw.element],
+        name: makeLocalizedV4(
+          { ru: raw.name.ru, uk: raw.name.uk, en: raw.name.en },
+          { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
+        ),
+        keywordsUpright: {
+          ru: raw.keywords.upright.ru,
+          uk: raw.keywords.upright.uk,
+        },
+        keywordsReversed: {
+          ru: raw.keywords.reversed.ru,
+          uk: raw.keywords.reversed.uk,
+        },
+        defaultDeckId: 'deck_arcana_rws',
+      };
+      builtCards.push(minorCard);
+      jsonIdToV4Id[raw.id] = v4Id;
+      v4IdToJsonId[v4Id] = raw.id;
 
-    builtMappings.push(
-      {
-        legacyId: raw.id,
-        v4Id,
-        sourceSystem: 'tarot_library_json_v1',
-      },
-      {
-        legacyId: `major-${raw.number}`,
-        v4Id,
-        sourceSystem: 'arcana_v1_ts',
-      }
-    );
-  } else {
-    const suit = (raw.suit ?? 'wands') as SuitV4;
-    const rankMeta = RANK_SLUG_MAP[raw.rank];
-    const rank = rankMeta?.rank ?? 'ace';
-    const num = rankMeta?.number ?? 1;
-    const padded = String(num).padStart(2, '0');
-    const v4Id = `minor_${suit}_${padded}_${rank}` as CardIdV4;
-    const minorCard: MinorCardV4 = {
-      id: v4Id,
-      slug: raw.id,
-      arcanaType: 'minor',
-      suit,
-      rank,
-      number: num,
-      sortOrder: raw.number,
-      element: ELEMENT_MAP[raw.element],
-      name: makeLocalizedV4(
-        { ru: raw.name.ru, uk: raw.name.uk, en: raw.name.en },
-        { statuses: { ru: 'approved', uk: 'approved', en: 'approved' } }
-      ),
-      keywordsUpright: {
-        ru: raw.keywords.upright.ru,
-        uk: raw.keywords.upright.uk,
-      },
-      keywordsReversed: {
-        ru: raw.keywords.reversed.ru,
-        uk: raw.keywords.reversed.uk,
-      },
-      defaultDeckId: 'deck_arcana_rws',
-    };
-    builtCards.push(minorCard);
-    jsonIdToV4[raw.id] = v4Id;
-    v4ToJsonId[v4Id] = raw.id;
-
-    builtMappings.push(
-      {
-        legacyId: raw.id,
-        v4Id,
-        sourceSystem: 'tarot_library_json_v1',
-      },
-      {
-        legacyId: `${suit}-${rankMeta?.legacySlug ?? rank}`,
-        v4Id,
-        sourceSystem: 'arcana_v1_ts',
-      }
-    );
+      builtMappings.push(
+        {
+          legacyId: raw.id,
+          v4Id,
+          sourceSystem: 'tarot_library_json_v1',
+        },
+        {
+          legacyId: `${suit}-${rankMeta?.legacySlug ?? rank}`,
+          v4Id,
+          sourceSystem: 'arcana_v1_ts',
+        }
+      );
+    }
   }
+
+  return {
+    cards: builtCards,
+    cardsById: Object.fromEntries(builtCards.map((c) => [c.id, c])),
+    legacyIdMappings: builtMappings,
+    jsonIdToV4Id,
+    v4IdToJsonId,
+    legacyLookup: Object.fromEntries(builtMappings.map((m) => [m.legacyId, m.v4Id])),
+  };
 }
 
-export const CARDS_V4: TarotCardV4[] = builtCards;
-export const LEGACY_ID_MAPPINGS: LegacyIdMapping[] = builtMappings;
-export const CARDS_V4_BY_ID: Record<string, TarotCardV4> = Object.fromEntries(
-  CARDS_V4.map((c) => [c.id, c])
-);
-export const JSON_ID_TO_V4_ID: Record<string, CardIdV4> = jsonIdToV4;
-export const V4_ID_TO_JSON_ID: Record<CardIdV4, string> = v4ToJsonId;
+const cardsV4Cache = createAsyncCache<LoadedCardsV4>(async () => {
+  const rawLibrary = await loadRawTarotLibrary();
+  return buildLoadedCardsV4(rawLibrary.cards as unknown as RawLibraryCardV4[]);
+});
 
-const LEGACY_LOOKUP: Record<string, CardIdV4> = Object.fromEntries(
-  LEGACY_ID_MAPPINGS.map((m) => [m.legacyId, m.v4Id])
-);
+export function loadCardsV4(): Promise<LoadedCardsV4> {
+  return cardsV4Cache.load();
+}
 
-export function resolveCardIdToV4(cardId: string): CardIdV4 | undefined {
-  if (CARDS_V4_BY_ID[cardId]) {
+export async function loadCardsV4Array(): Promise<TarotCardV4[]> {
+  return (await cardsV4Cache.load()).cards;
+}
+
+export async function loadCardsV4ById(): Promise<Record<string, TarotCardV4>> {
+  return (await cardsV4Cache.load()).cardsById;
+}
+
+export function resolveCardIdFromLoaded(
+  data: LoadedCardsV4,
+  cardId: string
+): CardIdV4 | undefined {
+  if (data.cardsById[cardId]) {
     return cardId as CardIdV4;
   }
-  return LEGACY_LOOKUP[cardId];
+  return data.legacyLookup[cardId];
 }
 
-export function migrateLegacyReadings(readings: ReadingRecord[]): {
+export async function resolveCardIdToV4(cardId: string): Promise<CardIdV4 | undefined> {
+  const data = await cardsV4Cache.load();
+  return resolveCardIdFromLoaded(data, cardId);
+}
+
+export async function migrateLegacyReadings(readings: ReadingRecord[]): Promise<{
   migrated: ReadingRecord[];
   issues: MigrationIssue[];
-} {
+}> {
+  if (readings.length === 0) {
+    return { migrated: [], issues: [] };
+  }
+
+  const data = await cardsV4Cache.load();
   const issues: MigrationIssue[] = [];
   const migrated = readings.map((reading) => {
     let changed = false;
     const nextCards = reading.cards.map((card) => {
-      const resolved = resolveCardIdToV4(card.cardId);
+      const resolved = resolveCardIdFromLoaded(data, card.cardId);
       if (!resolved) {
         issues.push({
           id: `mig-${reading.id}-${card.cardId}`,
@@ -213,7 +250,7 @@ export function migrateLegacyReadings(readings: ReadingRecord[]): {
         return card;
       }
       // Keep canonical json ID for runtime UI compatibility while recording mapping cleanly
-      const canonicalJsonId = V4_ID_TO_JSON_ID[resolved];
+      const canonicalJsonId = data.v4IdToJsonId[resolved];
       if (card.cardId !== canonicalJsonId) {
         changed = true;
         issues.push({

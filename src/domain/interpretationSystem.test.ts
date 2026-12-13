@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  getAllTraditionCoveragesCache,
   evaluateInterpretationCompleteness,
   getCorrespondences,
   getInterpretation,
@@ -12,8 +13,12 @@ import {
   getTraditionCoverage,
   resolveText,
 } from '../adapters/knowledgeAdapter';
-import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
-import { ALL_CARDS, CARDS_BY_ID } from '../data/cards';
+import {
+  CardInterpretationBlocks,
+  warmCardInterpretationBlocks,
+} from '../components/CardInterpretationBlocks';
+import { loadAllCards, loadCardsById, loadCardsCatalog } from '../data/cards';
+import { resetAllKnowledgeCaches } from '../data/knowledge/asyncCache';
 import { makeLocalizedV4 } from '../data/knowledge/localization';
 import { migrateLegacyReadings } from '../data/knowledge/cardsV4';
 import { UI_COPY } from '../i18n/translations';
@@ -39,9 +44,15 @@ import {
   upsertReading,
 } from '../infrastructure/storage';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
-import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
+import {
+  ReadingSynthesisPanel,
+  warmReadingSynthesisPanel,
+} from '../components/ReadingSynthesisPanel';
 import { DailyView } from '../views/DailyView';
-import { EncyclopediaView } from '../views/EncyclopediaView';
+import {
+  EncyclopediaView,
+  warmEncyclopediaCardDetail,
+} from '../views/EncyclopediaView';
 import { ProfileView } from '../views/ProfileView';
 import {
   buildCardInterpretationSnapshots,
@@ -106,7 +117,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(normalized.standaloneTraditionId).toBeUndefined();
   });
 
-  it('2. Switching base system to RWS does not alter additionals and never falls back to ARCANA for missing cards', () => {
+  it('2. Switching base system to RWS does not alter additionals and never falls back to ARCANA for missing cards', async () => {
     const switched = normalizeInterpretationSettings({
       ...DEFAULT_SETTINGS,
       baseInterpretationSystem: 'rws',
@@ -115,7 +126,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(switched.enabledAdditionalTraditions).toEqual([]);
 
     // In v4.1 RWS covers High Priestess with Waite (1910) text distinct from ARCANA editorial prose
-    const rwsPriestess = getInterpretation({
+    const rwsPriestess = await getInterpretation({
       cardId: 'major_02_high_priestess',
       traditionId: 'rws',
       orientation: 'upright',
@@ -123,15 +134,16 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(rwsPriestess.status).toBe('full');
     expect(rwsPriestess.hasContent).toBe(true);
 
+    const CARDS_BY_ID = await loadCardsById();
     const highPriestess = CARDS_BY_ID['major-02-high-priestess'];
-    const arcanaEntry = getCardInterpretationEntry(
+    const arcanaEntry = await getCardInterpretationEntry(
       highPriestess,
       'upright',
       undefined,
       undefined,
       'arcana_editorial'
     );
-    const rwsEntry = getCardInterpretationEntry(
+    const rwsEntry = await getCardInterpretationEntry(
       highPriestess,
       'upright',
       undefined,
@@ -143,7 +155,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(rwsEntry.text.ru).not.toBe(arcanaEntry.text.ru);
 
     // Unverified historical gaps (e.g. Etteilla Creation slots, Marseille Minors) stay missing with zero ARCANA fallback
-    const missingEtteilla = getInterpretation({
+    const missingEtteilla = await getInterpretation({
       cardId: 'major_02_high_priestess',
       traditionId: 'etteilla',
       orientation: 'upright',
@@ -152,7 +164,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(missingEtteilla.interpretation).toBeUndefined();
     expect(missingEtteilla.hasContent).toBe(false);
 
-    const etteillaEntry = getCardInterpretationEntry(
+    const etteillaEntry = await getCardInterpretationEntry(
       highPriestess,
       'upright',
       undefined,
@@ -174,13 +186,13 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(settings.enabledAdditionalTraditions).toEqual(['golden_dawn']);
   });
 
-  it('4. Enabling multiple additional traditions preserves primary vs comparison separation', () => {
+  it('4. Enabling multiple additional traditions preserves primary vs comparison separation', async () => {
     const configPrimary: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['golden_dawn', 'thoth', 'jungian_lens'],
       interpretationDisplayMode: 'primary',
     };
-    const bundlePrimary = getInterpretationBundle({
+    const bundlePrimary = await getInterpretationBundle({
       cardId: 'major_00_fool',
       config: configPrimary,
       orientation: 'upright',
@@ -193,7 +205,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       ...configPrimary,
       interpretationDisplayMode: 'comparison',
     };
-    const bundleComparison = getInterpretationBundle({
+    const bundleComparison = await getInterpretationBundle({
       cardId: 'major_00_fool',
       config: configComparison,
       orientation: 'upright',
@@ -207,8 +219,8 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     ]);
   });
 
-  it('5. Mode primary uses base system cleanly', () => {
-    const bundle = getInterpretationBundle({
+  it('5. Mode primary uses base system cleanly', async () => {
+    const bundle = await getInterpretationBundle({
       cardId: 'minor_swords_03_three',
       config: {
         baseInterpretationSystem: 'rws',
@@ -223,8 +235,8 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(resolveText(bundle.primary.interpretation?.meaning, 'en').text).toContain('Colman Smith');
   });
 
-  it('6. Mode comparison keeps base as primary and returns distinct additional results without merged prose', () => {
-    const validBundle = getInterpretationBundle({
+  it('6. Mode comparison keeps base as primary and returns distinct additional results without merged prose', async () => {
+    const validBundle = await getInterpretationBundle({
       cardId: 'major_00_fool',
       config: {
         baseInterpretationSystem: 'arcana_editorial',
@@ -245,8 +257,8 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(validBundle.additionals[2].status).toBe('partial'); // jungian_lens is reflective partial model
   });
 
-  it('7. Mode additional_only resolves only standaloneTraditionId and returns undefined if unset without fallback', () => {
-    const unsetBundle = getInterpretationBundle({
+  it('7. Mode additional_only resolves only standaloneTraditionId and returns undefined if unset without fallback', async () => {
+    const unsetBundle = await getInterpretationBundle({
       cardId: 'major_00_fool',
       config: {
         baseInterpretationSystem: 'arcana_editorial',
@@ -259,7 +271,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(unsetBundle.mode).toBe('additional_only');
     expect(unsetBundle.standalone).toBeUndefined();
 
-    const setBundle = getInterpretationBundle({
+    const setBundle = await getInterpretationBundle({
       cardId: 'major_01_magician',
       config: {
         baseInterpretationSystem: 'arcana_editorial',
@@ -292,9 +304,9 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(returned.standaloneTraditionId).toBe('thoth');
   });
 
-  it('9. Uncovered slots in etteilla, marseille, and french_occult report status="missing" with zero ARCANA fallback', () => {
+  it('9. Uncovered slots in etteilla, marseille, and french_occult report status="missing" with zero ARCANA fallback', async () => {
     // Creation slot major_05_hierophant in Etteilla remains honestly missing
-    const etteillaMajor5 = getInterpretation({
+    const etteillaMajor5 = await getInterpretation({
       cardId: 'major_05_hierophant',
       traditionId: 'etteilla',
       orientation: 'upright',
@@ -305,7 +317,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
 
     // Minor Arcana in Marseille, Etteilla, and French Occult remain honestly missing
     for (const traditionId of ['etteilla', 'marseille', 'french_occult'] as const) {
-      const res = getInterpretation({
+      const res = await getInterpretation({
         cardId: 'minor_wands_05_five',
         traditionId,
         orientation: 'upright',
@@ -317,7 +329,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
 
     // Covered Major Arcana in RWS & Marseille return full Waite/Marseille content
     for (const traditionId of ['rws', 'marseille'] as const) {
-      const covered = getInterpretation({
+      const covered = await getInterpretation({
         cardId: 'major_05_hierophant',
         traditionId,
         orientation: 'upright',
@@ -327,9 +339,9 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     }
   });
 
-  it('10. Traditions with supportsReversed=false return unsupported_reversal strictly', () => {
+  it('10. Traditions with supportsReversed=false return unsupported_reversal strictly', async () => {
     for (const traditionId of ['golden_dawn', 'marseille', 'thoth', 'french_occult'] as const) {
-      const res = getInterpretation({
+      const res = await getInterpretation({
         cardId: 'major_00_fool',
         traditionId,
         orientation: 'reversed',
@@ -341,12 +353,12 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     }
   });
 
-  it('11. Isolates deck symbolism strictly by deckId and includeGeneral flag', () => {
-    const marseilleSymbols = getSymbolism('major_01_magician', 'deck_marseille_conver');
+  it('11. Isolates deck symbolism strictly by deckId and includeGeneral flag', async () => {
+    const marseilleSymbols = await getSymbolism('major_01_magician', 'deck_marseille_conver');
     expect(marseilleSymbols.some((s) => s.deckId === 'deck_arcana_rws')).toBe(false);
     expect(marseilleSymbols.some((s) => s.deckId === 'deck_rws_1909')).toBe(false);
 
-    const marseilleStrict = getSymbolism('major_01_magician', 'deck_marseille_conver', {
+    const marseilleStrict = await getSymbolism('major_01_magician', 'deck_marseille_conver', {
       includeGeneral: false,
     });
     expect(marseilleStrict.length).toBeGreaterThan(0);
@@ -354,12 +366,12 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       marseilleStrict.every((s) => s.scope === 'deck_specific' && s.deckId === 'deck_marseille_conver')
     ).toBe(true);
 
-    const unknownDeckStrict = getSymbolism('major_01_magician', 'deck_unknown_test', {
+    const unknownDeckStrict = await getSymbolism('major_01_magician', 'deck_unknown_test', {
       includeGeneral: false,
     });
     expect(unknownDeckStrict).toEqual([]);
 
-    const rwsStrict = getSymbolism('major_01_magician', 'deck_arcana_rws', {
+    const rwsStrict = await getSymbolism('major_01_magician', 'deck_arcana_rws', {
       includeGeneral: false,
     });
     expect(rwsStrict.length).toBeGreaterThan(0);
@@ -368,27 +380,27 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     );
   });
 
-  it('12. Isolates correspondences strictly by traditionId without leaking arcana_editorial', () => {
-    const emperorThoth = getCorrespondences('major_04_emperor', 'thoth');
+  it('12. Isolates correspondences strictly by traditionId without leaking arcana_editorial', async () => {
+    const emperorThoth = await getCorrespondences('major_04_emperor', 'thoth');
     expect(emperorThoth.length).toBeGreaterThan(0);
     expect(emperorThoth.every((c) => c.traditionId === 'thoth')).toBe(true);
     expect(emperorThoth.some((c) => c.kind === 'hebrew_letter' && c.letterName === 'Tzaddi')).toBe(true);
     expect(emperorThoth.some((c) => c.kind === 'elemental')).toBe(false);
 
-    const foolMarseille = getCorrespondences('major_00_fool', 'marseille');
+    const foolMarseille = await getCorrespondences('major_00_fool', 'marseille');
     expect(foolMarseille).toEqual([]);
   });
 
-  it('13. Isolates psychology profiles strictly between arcana_editorial (78) and jungian_lens (78 v4.2)', () => {
-    expect(getPsychologyProfile('major_00_fool', 'rws')).toBeUndefined();
-    expect(getPsychologyProfile('major_00_fool', 'marseille')).toBeUndefined();
-    expect(getPsychologyProfile('major_00_fool', 'golden_dawn')).toBeUndefined();
-    expect(getPsychologyProfile('major_00_fool', 'thoth')).toBeUndefined();
-    expect(getPsychologyProfile('major_00_fool', 'etteilla')).toBeUndefined();
-    expect(getPsychologyProfile('major_00_fool', 'french_occult')).toBeUndefined();
+  it('13. Isolates psychology profiles strictly between arcana_editorial (78) and jungian_lens (78 v4.2)', async () => {
+    expect(await getPsychologyProfile('major_00_fool', 'rws')).toBeUndefined();
+    expect(await getPsychologyProfile('major_00_fool', 'marseille')).toBeUndefined();
+    expect(await getPsychologyProfile('major_00_fool', 'golden_dawn')).toBeUndefined();
+    expect(await getPsychologyProfile('major_00_fool', 'thoth')).toBeUndefined();
+    expect(await getPsychologyProfile('major_00_fool', 'etteilla')).toBeUndefined();
+    expect(await getPsychologyProfile('major_00_fool', 'french_occult')).toBeUndefined();
 
-    const editorialMajor = getPsychologyProfile('major_00_fool', 'arcana_editorial');
-    const jungianMajor = getPsychologyProfile('major_00_fool', 'jungian_lens');
+    const editorialMajor = await getPsychologyProfile('major_00_fool', 'arcana_editorial');
+    const jungianMajor = await getPsychologyProfile('major_00_fool', 'jungian_lens');
     expect(editorialMajor).toBeDefined();
     expect(jungianMajor).toBeDefined();
     expect(editorialMajor?.traditionId).toBe('arcana_editorial');
@@ -398,8 +410,8 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(jungianMajor?.claimRefs).toEqual(['claim-jungian-lens-disclaimer']);
 
     // Minor Arcana in v4.2 exist in both arcana_editorial and jungian_lens as distinct profiles
-    const editorialMinor = getPsychologyProfile('minor_swords_03_three', 'arcana_editorial');
-    const jungianMinor = getPsychologyProfile('minor_swords_03_three', 'jungian_lens');
+    const editorialMinor = await getPsychologyProfile('minor_swords_03_three', 'arcana_editorial');
+    const jungianMinor = await getPsychologyProfile('minor_swords_03_three', 'jungian_lens');
     expect(editorialMinor).toBeDefined();
     expect(jungianMinor).toBeDefined();
     expect(editorialMinor?.traditionId).toBe('arcana_editorial');
@@ -408,7 +420,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(jungianMinor?.editorialStatus).toBe('review');
   });
 
-  it('14. Preserves trilingual RU/UK/EN texts across traditions, status badges, and snapshot entries', () => {
+  it('14. Preserves trilingual RU/UK/EN texts across traditions, status badges, and snapshot entries', async () => {
     const locales = ['ru', 'uk', 'en'] as const;
     for (const loc of locales) {
       expect(UI_COPY[loc].interpretationSystem.statusBadges.full.length).toBeGreaterThan(3);
@@ -424,8 +436,9 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       expect(resolveText(jungian.differenceFromBase, loc).text.length).toBeGreaterThan(10);
     }
 
+    const CARDS_BY_ID = await loadCardsById();
     const fool = CARDS_BY_ID['major-00-fool'];
-    const thothEntry = getCardInterpretationEntry(fool, 'upright', undefined, undefined, 'thoth');
+    const thothEntry = await getCardInterpretationEntry(fool, 'upright', undefined, undefined, 'thoth');
     expect(thothEntry.text.ru.length).toBeGreaterThan(15);
     expect(thothEntry.text.uk.length).toBeGreaterThan(15);
     expect((thothEntry.text.en ?? '').length).toBeGreaterThan(15);
@@ -462,9 +475,10 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(loaded.standaloneTraditionId).toBe('marseille');
   });
 
-  it('16. Builds multi-snapshot interpretationSnapshots & statuses without ARCANA leakage', () => {
+  it('16. Builds multi-snapshot interpretationSnapshots & statuses without ARCANA leakage', async () => {
+    const CARDS_BY_ID = await loadCardsById();
     const highPriestess = CARDS_BY_ID['major-02-high-priestess'];
-    const comparisonSnap = buildCardInterpretationSnapshots(highPriestess, 'upright', {
+    const comparisonSnap = await buildCardInterpretationSnapshots(highPriestess, 'upright', {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: ['marseille', 'jungian_lens', 'etteilla'],
       interpretationDisplayMode: 'comparison',
@@ -485,7 +499,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     );
 
     const wands5 = CARDS_BY_ID['wands-05-five'];
-    const marseilleMinorSnap = buildCardInterpretationSnapshots(wands5, 'upright', {
+    const marseilleMinorSnap = await buildCardInterpretationSnapshots(wands5, 'upright', {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: ['marseille'],
       interpretationDisplayMode: 'comparison',
@@ -496,7 +510,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     );
 
     const magician = CARDS_BY_ID['major-01-magician'];
-    const standaloneSnap = buildCardInterpretationSnapshots(magician, 'upright', {
+    const standaloneSnap = await buildCardInterpretationSnapshots(magician, 'upright', {
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['marseille'],
       interpretationDisplayMode: 'additional_only',
@@ -539,7 +553,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       syncStatus: 'local-only',
     };
 
-    const { migrated } = migrateLegacyReadings([legacyReading]);
+    const { migrated } = await migrateLegacyReadings([legacyReading]);
     expect(migrated[0].cards[0].interpretationSnapshot.ru).toBe('Сохраненный старый снимок Шута');
     expect(migrated[0].note).toBe('Личная заметка из прошлого расклада');
     expect(migrated[0].tags).toEqual(['архив']);
@@ -573,8 +587,9 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     };
     await saveSettings(richSettings);
 
+    const CARDS_BY_ID = await loadCardsById();
     const fool = CARDS_BY_ID['major-00-fool'];
-    const snap = buildCardInterpretationSnapshots(fool, 'upright', {
+    const snap = await buildCardInterpretationSnapshots(fool, 'upright', {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: ['golden_dawn', 'jungian_lens'],
       interpretationDisplayMode: 'comparison',
@@ -637,7 +652,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(restoredReadings[0].cards[0].interpretationStatuses?.jungian_lens).toBe('partial');
   });
 
-  it('19. Restricts reading synthesis strictly to base systems (arcana_editorial and rws)', () => {
+  it('19. Restricts reading synthesis strictly to base systems (arcana_editorial and rws)', async () => {
     expect(isSynthesisSupportedForTradition('arcana_editorial')).toBe(true);
     expect(isSynthesisSupportedForTradition('rws')).toBe(true);
 
@@ -656,14 +671,14 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
 
     for (const tradId of additionals) {
       expect(isSynthesisSupportedForTradition(tradId)).toBe(false);
-      expect(synthesizeReading(sampleCards, { traditionId: tradId })).toBeUndefined();
+      expect(await synthesizeReading(sampleCards, { traditionId: tradId })).toBeUndefined();
     }
 
-    expect(synthesizeReading(sampleCards, { traditionId: 'arcana_editorial' })).toBeDefined();
-    expect(synthesizeReading(sampleCards, { traditionId: 'rws' })).toBeDefined();
+    expect(await synthesizeReading(sampleCards, { traditionId: 'arcana_editorial' })).toBeDefined();
+    expect(await synthesizeReading(sampleCards, { traditionId: 'rws' })).toBeDefined();
   });
 
-  it('20. Reports exact real card coverage across all 8 traditions via getTraditionCoverage', () => {
+  it('20. Reports exact real card coverage across all 8 traditions via getTraditionCoverage', async () => {
     const expected: Record<
       TraditionId,
       { full: number; partial: number; missing: number; revFull: number; revPartial: number }
@@ -681,7 +696,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     for (const [tradId, counts] of Object.entries(expected) as Array<
       [TraditionId, (typeof expected)[TraditionId]]
     >) {
-      const cov = getTraditionCoverage(tradId);
+      const cov = await getTraditionCoverage(tradId);
       expect(cov.totalCards).toBe(78);
       expect(cov.fullCount).toBe(counts.full);
       expect(cov.partialCount).toBe(counts.partial);
@@ -690,18 +705,18 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       expect(cov.reversedPartialCount).toBe(counts.revPartial);
     }
 
-    const rwsWithDeck = getTraditionCoverage('rws', 'deck_arcana_rws');
+    const rwsWithDeck = await getTraditionCoverage('rws', 'deck_arcana_rws');
     expect(rwsWithDeck.fullCount).toBe(78);
     expect(rwsWithDeck.partialCount).toBe(0);
     expect(rwsWithDeck.missingCount).toBe(0);
   });
 
-  it('21. Task 1 — Prevents deck_specific symbolism leakage when deckId is omitted or mismatched', () => {
-    const withoutDeck = getSymbolism('major_01_magician');
+  it('21. Task 1 — Prevents deck_specific symbolism leakage when deckId is omitted or mismatched', async () => {
+    const withoutDeck = await getSymbolism('major_01_magician');
     expect(withoutDeck.some((s) => s.scope === 'editorial_general')).toBe(true);
     expect(withoutDeck.some((s) => s.scope === 'deck_specific')).toBe(false);
 
-    const rwsNoDeckInterp = getInterpretation({
+    const rwsNoDeckInterp = await getInterpretation({
       cardId: 'major_01_magician',
       traditionId: 'rws',
       orientation: 'upright',
@@ -710,7 +725,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(rwsNoDeckInterp.status).toBe('full');
     expect(rwsNoDeckInterp.hasContent).toBe(true);
 
-    const rwsWithMatchingDeck = getInterpretation({
+    const rwsWithMatchingDeck = await getInterpretation({
       cardId: 'major_01_magician',
       traditionId: 'rws',
       orientation: 'upright',
@@ -719,10 +734,10 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(rwsWithMatchingDeck.symbolism.some((s) => s.deckId === 'deck_arcana_rws')).toBe(true);
     expect(rwsWithMatchingDeck.status).toBe('full');
 
-    const otherDeck = getSymbolism('major_01_magician', 'deck_marseille_conver');
+    const otherDeck = await getSymbolism('major_01_magician', 'deck_marseille_conver');
     expect(otherDeck.some((s) => s.deckId === 'deck_arcana_rws')).toBe(false);
     expect(otherDeck.some((s) => s.deckId === 'deck_rws_1909')).toBe(false);
-    const marseilleStrict = getSymbolism('major_01_magician', 'deck_marseille_conver', {
+    const marseilleStrict = await getSymbolism('major_01_magician', 'deck_marseille_conver', {
       includeGeneral: false,
     });
     expect(marseilleStrict.length).toBeGreaterThan(0);
@@ -730,14 +745,15 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       marseilleStrict.every((s) => s.scope === 'deck_specific' && s.deckId === 'deck_marseille_conver')
     ).toBe(true);
     expect(
-      getSymbolism('major_01_magician', 'deck_unknown_test', { includeGeneral: false })
+      await getSymbolism('major_01_magician', 'deck_unknown_test', { includeGeneral: false })
     ).toEqual([]);
   });
 
-  it('22. Task 2 — Verifies full 78 vs 78 separation of arcana_editorial and jungian_lens psychology profiles', () => {
+  it('22. Task 2 — Verifies full 78 vs 78 separation of arcana_editorial and jungian_lens psychology profiles', async () => {
+    const ALL_CARDS = await loadAllCards();
     for (const card of ALL_CARDS) {
-      const editorial = getPsychologyProfile(card.id, 'arcana_editorial');
-      const jungian = getPsychologyProfile(card.id, 'jungian_lens');
+      const editorial = await getPsychologyProfile(card.id, 'arcana_editorial');
+      const jungian = await getPsychologyProfile(card.id, 'jungian_lens');
       expect(editorial).toBeDefined();
       expect(editorial?.traditionId).toBe('arcana_editorial');
       expect(jungian).toBeDefined();
@@ -753,17 +769,18 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       if (card.arcanaType === 'minor') {
         expect(jungian?.editorialStatus).toBe('review');
       }
-      expect(getPsychologyProfile(card.id, 'rws')).toBeUndefined();
-      expect(getPsychologyProfile(card.id, 'marseille')).toBeUndefined();
+      expect(await getPsychologyProfile(card.id, 'rws')).toBeUndefined();
+      expect(await getPsychologyProfile(card.id, 'marseille')).toBeUndefined();
     }
   });
 
-  it('23. Task 3 — Guarantees English UI never leaks Russian fallback text while keeping RU/UK aligned', () => {
+  it('23. Task 3 — Guarantees English UI never leaks Russian fallback text while keeping RU/UK aligned', async () => {
     const cyrillicPattern = /[а-яА-ЯёЁіїєґІЇЄҐ]/;
+    const { allCards: ALL_CARDS, cardsById: CARDS_BY_ID } = await loadCardsCatalog();
 
     for (const card of ALL_CARDS) {
       for (const orientation of ['upright', 'reversed'] as const) {
-        const entry = getCardInterpretationEntry(
+        const entry = await getCardInterpretationEntry(
           card,
           orientation,
           undefined,
@@ -786,7 +803,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     const rwsCard =
       CARDS_BY_ID['swords-03-three'] ??
       ALL_CARDS.find((c) => c.suit === 'swords' && c.number === 3)!;
-    const snap = buildCardInterpretationSnapshots(rwsCard, 'upright', {
+    const snap = await buildCardInterpretationSnapshots(rwsCard, 'upright', {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: ['golden_dawn', 'thoth', 'jungian_lens'],
       interpretationDisplayMode: 'comparison',
@@ -1068,9 +1085,10 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       standaloneTraditionId: 'etteilla',
     });
 
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
     const globalConfig = extractInterpretationConfig(await loadSettings());
     const fool = CARDS_BY_ID['major-00-fool'];
-    const snap = buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'general');
+    const snap = await buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'general');
 
     const todayReading: ReadingRecord = {
       id: 'daily-isolation-check',
@@ -1140,11 +1158,12 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       standaloneTraditionId: 'jungian_lens',
     });
 
+    const { allCards: ALL_CARDS, cardsById: CARDS_BY_ID } = await loadCardsCatalog();
     const globalConfig = extractInterpretationConfig(await loadSettings());
     const swords3 = CARDS_BY_ID['swords-03-three'] ?? ALL_CARDS.find((c) => c.suit === 'swords' && c.number === 3)!;
     const fool = CARDS_BY_ID['major-00-fool'];
-    const snap = buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'month_1');
-    const synthesis = synthesizeReading(
+    const snap = await buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'month_1');
+    const synthesis = await synthesizeReading(
       [
         { cardId: fool.id, orientation: 'upright', revealOrder: 1 },
         { cardId: swords3.id, orientation: 'upright', revealOrder: 2 },
@@ -1158,6 +1177,13 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     expect(snap.interpretationStatuses.thoth).toBe('full');
     expect(snap.interpretationStatuses.jungian_lens).toBeUndefined();
 
+    await warmCardInterpretationBlocks({
+      locale: 'ru',
+      config: globalConfig,
+      orientation: 'upright',
+      card: fool,
+      cardId: fool.id,
+    });
     const html = renderToStaticMarkup(
       React.createElement(CardInterpretationBlocks, {
         locale: 'ru',
@@ -1186,11 +1212,19 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'comparison',
     });
 
+    const CARDS_BY_ID = await loadCardsById();
     const globalConfig = extractInterpretationConfig(await loadSettings());
     const magician = CARDS_BY_ID['major-01-magician'];
-    const snap = buildCardInterpretationSnapshots(magician, 'upright', globalConfig, 'present');
+    const snap = await buildCardInterpretationSnapshots(magician, 'upright', globalConfig, 'present');
 
     expect(snap.interpretationSnapshot.ru).toContain('Le Bateleur');
+    await warmCardInterpretationBlocks({
+      locale: 'ru',
+      config: globalConfig,
+      orientation: 'upright',
+      card: magician,
+      cardId: magician.id,
+    });
     const html = renderToStaticMarkup(
       React.createElement(CardInterpretationBlocks, {
         locale: 'ru',
@@ -1213,6 +1247,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       standaloneTraditionId: 'thoth',
     });
     const beforeSnapshot = extractInterpretationConfig(await loadSettings());
+    await loadCardsCatalog();
 
     // Render EncyclopediaView, mutate review state, then exit/unmount
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1273,7 +1308,8 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     expect(exported.settings.enabledAdditionalTraditions).toEqual([]);
   });
 
-  it('10. CardInterpretationBlocks is pure display with compact empty notice and zero embedded controls across RU/UK/EN', () => {
+  it('10. CardInterpretationBlocks is pure display with compact empty notice and zero embedded controls across RU/UK/EN', async () => {
+    const CARDS_BY_ID = await loadCardsById();
     const fool = CARDS_BY_ID['major-00-fool'];
     const emptyComparisonConfig: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'arcana_editorial',
@@ -1304,6 +1340,13 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       );
 
       for (const cfg of [emptyComparisonConfig, primaryWithAdditionalsConfig, standaloneConfig]) {
+        await warmCardInterpretationBlocks({
+          locale: loc,
+          config: cfg,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+        });
         const html = renderToStaticMarkup(
           React.createElement(CardInterpretationBlocks, {
             locale: loc,
@@ -1336,7 +1379,8 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     }
   });
 
-  it('11. Encyclopedia catalog exposes only compact Gear settings button while Profile & Encyclopedia settings share the same panel structure cleanly', () => {
+  it('11. Encyclopedia catalog exposes only compact Gear settings button while Profile & Encyclopedia settings share the same panel structure cleanly', async () => {
+    await Promise.all([loadCardsCatalog(), getAllTraditionCoveragesCache().load()]);
     const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     for (const loc of ['ru', 'uk', 'en'] as const) {
@@ -1464,18 +1508,39 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     });
   });
 
-  it('14. Opened card detail header exposes compact Settings gear button in RU/UK/EN and preserves backToCardCta', () => {
+  it('14. Opened card detail header exposes compact Settings gear button in RU/UK/EN and preserves backToCardCta', async () => {
     const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    saveEncyclopediaReviewConfig({
+    const reviewConfig = saveEncyclopediaReviewConfig({
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: ['golden_dawn', 'thoth'],
       interpretationDisplayMode: 'comparison',
     });
 
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const detailCard = CARDS_BY_ID['major-02-high-priestess'];
+    await warmEncyclopediaCardDetail('major-02-high-priestess', reviewConfig);
+
     for (const loc of ['ru', 'uk', 'en'] as const) {
       expect(UI_COPY[loc].encyclopedia.backToCardCta.length).toBeGreaterThan(3);
+
+      await Promise.all([
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: reviewConfig,
+          orientation: 'upright',
+          card: detailCard,
+          cardId: detailCard.id,
+        }),
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: reviewConfig,
+          orientation: 'reversed',
+          card: detailCard,
+          cardId: detailCard.id,
+        }),
+      ]);
 
       const cardDetailHtml = decodeEntities(
         renderToStaticMarkup(
@@ -1501,6 +1566,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
   const originalWindow = globalThis.window;
 
   beforeEach(() => {
+    resetAllKnowledgeCaches();
     const mockStorage = createMemoryStorage();
     vi.stubGlobal('window', {
       localStorage: mockStorage,
@@ -1514,7 +1580,8 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     }
   });
 
-  it('1. CardInterpretationBlocks renders active thematic context and typographic provenance attribution without extra controls', () => {
+  it('1. CardInterpretationBlocks renders active thematic context and typographic provenance attribution without extra controls', async () => {
+    const CARDS_BY_ID = await loadCardsById();
     const fool = CARDS_BY_ID['major-00-fool'];
     const rwsConfig: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'rws',
@@ -1525,6 +1592,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
 
     for (const loc of ['ru', 'uk', 'en'] as const) {
+      await warmCardInterpretationBlocks({
+        locale: loc,
+        config: rwsConfig,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+        contextKey: 'career',
+      });
       const html = decodeEntities(
         renderToStaticMarkup(
           React.createElement(CardInterpretationBlocks, {
@@ -1546,6 +1621,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       expect(html).not.toContain('<button');
     }
 
+    await warmCardInterpretationBlocks({
+      locale: 'en',
+      config: rwsConfig,
+      orientation: 'upright',
+      card: fool,
+      cardId: fool.id,
+      contextKey: 'general',
+    });
     const generalHtml = renderToStaticMarkup(
       React.createElement(CardInterpretationBlocks, {
         locale: 'en',
@@ -1561,13 +1644,35 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(generalHtml).not.toContain(UI_COPY.en.encyclopedia.contextLabels.career);
   });
 
-  it('2. EncyclopediaView dynamically renders populated v4.2 contexts and guards strict EN/UK hygiene', () => {
+  it('2. EncyclopediaView dynamically renders populated v4.2 contexts and guards strict EN/UK hygiene', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    saveEncyclopediaReviewConfig({
+    const reviewConfig = saveEncyclopediaReviewConfig({
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'primary',
     });
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const magician = CARDS_BY_ID['major-01-magician'];
+    await warmEncyclopediaCardDetail('major-01-magician', reviewConfig);
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      await Promise.all([
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: reviewConfig,
+          orientation: 'upright',
+          card: magician,
+          cardId: magician.id,
+        }),
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: reviewConfig,
+          orientation: 'reversed',
+          card: magician,
+          cardId: magician.id,
+        }),
+      ]);
+    }
 
     const ruHtml = renderToStaticMarkup(
       React.createElement(EncyclopediaView, {
@@ -1605,20 +1710,35 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     consoleErrorSpy.mockRestore();
   });
 
-  it('3. EncyclopediaView scopes symbolism by deck, localizes correspondence kinds, and supports Jungian Minors without clinical or false reversal notices', () => {
+  it('3. EncyclopediaView scopes symbolism by deck, localizes correspondence kinds, and supports Jungian Minors without clinical or false reversal notices', async () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const magician = CARDS_BY_ID['major-01-magician'];
+    const swords3 = CARDS_BY_ID['swords-03-three'];
 
     // Marseille Magician -> deck_marseille_conver symbolism count & non-reversed banner
-    saveEncyclopediaReviewConfig({
+    const marseilleCfg = saveEncyclopediaReviewConfig({
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['marseille'],
       interpretationDisplayMode: 'additional_only',
       standaloneTraditionId: 'marseille',
     });
-    const marseilleCount = getSymbolism('major_01_magician', 'deck_marseille_conver', {
-      traditionId: 'marseille',
-      includeGeneral: false,
-    }).length;
+    const marseilleCount = (
+      await getSymbolism('major_01_magician', 'deck_marseille_conver', {
+        traditionId: 'marseille',
+        includeGeneral: false,
+      })
+    ).length;
+    await Promise.all([
+      warmEncyclopediaCardDetail('major-01-magician', marseilleCfg),
+      warmCardInterpretationBlocks({
+        locale: 'ru',
+        config: marseilleCfg,
+        orientation: 'upright',
+        card: magician,
+        cardId: magician.id,
+      }),
+    ]);
     const marseilleHtml = renderToStaticMarkup(
       React.createElement(EncyclopediaView, {
         locale: 'ru',
@@ -1633,12 +1753,22 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(marseilleHtml).not.toContain(UI_COPY.ru.encyclopedia.contextLabels.finance);
 
     // Thoth Magician -> localized correspondence kinds (no raw snake_case keys) + Book of Thoth provenance
-    saveEncyclopediaReviewConfig({
+    const thothCfg = saveEncyclopediaReviewConfig({
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['thoth'],
       interpretationDisplayMode: 'additional_only',
       standaloneTraditionId: 'thoth',
     });
+    await Promise.all([
+      warmEncyclopediaCardDetail('major-01-magician', thothCfg),
+      warmCardInterpretationBlocks({
+        locale: 'en',
+        config: thothCfg,
+        orientation: 'upright',
+        card: magician,
+        cardId: magician.id,
+      }),
+    ]);
     const thothHtml = renderToStaticMarkup(
       React.createElement(EncyclopediaView, {
         locale: 'en',
@@ -1651,12 +1781,29 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(thothHtml).not.toMatch(/[\u0400-\u04FF]/);
 
     // Jungian Minor (3 of Swords) -> psychology accordion + 4 reflective contexts + reversal supported
-    saveEncyclopediaReviewConfig({
+    const jungianCfg = saveEncyclopediaReviewConfig({
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['jungian_lens'],
       interpretationDisplayMode: 'additional_only',
       standaloneTraditionId: 'jungian_lens',
     });
+    await Promise.all([
+      warmEncyclopediaCardDetail('swords-03-three', jungianCfg),
+      warmCardInterpretationBlocks({
+        locale: 'en',
+        config: jungianCfg,
+        orientation: 'upright',
+        card: swords3,
+        cardId: swords3.id,
+      }),
+      warmCardInterpretationBlocks({
+        locale: 'en',
+        config: jungianCfg,
+        orientation: 'reversed',
+        card: swords3,
+        cardId: swords3.id,
+      }),
+    ]);
     const jungianMinorHtml = renderToStaticMarkup(
       React.createElement(EncyclopediaView, {
         locale: 'en',
@@ -1672,7 +1819,8 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     consoleErrorSpy.mockRestore();
   });
 
-  it('4. ReadingSynthesisPanel excludes Thoth-only combinations in RWS and renders RWS-compatible interactionType and provenance in RU/EN', () => {
+  it('4. ReadingSynthesisPanel excludes Thoth-only combinations in RWS and renders RWS-compatible interactionType and provenance in RU/EN', async () => {
+    const CARDS_BY_ID = await loadCardsById();
     const rwsConfig: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
@@ -1703,6 +1851,11 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       },
     ];
 
+    await warmReadingSynthesisPanel({
+      cards: thothOnlyPair,
+      interpretationConfig: rwsConfig,
+      contextKey: 'choices',
+    });
     const leakedCheckHtml = renderToStaticMarkup(
       React.createElement(ReadingSynthesisPanel, {
         cards: thothOnlyPair,
@@ -1728,6 +1881,11 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       },
     ];
 
+    await warmReadingSynthesisPanel({
+      cards: rwsPair,
+      interpretationConfig: rwsConfig,
+      contextKey: 'choices',
+    });
     const ruHtml = renderToStaticMarkup(
       React.createElement(ReadingSynthesisPanel, {
         cards: rwsPair,
@@ -1753,7 +1911,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(enHtml).not.toMatch(/[\u0400-\u04FF]/);
 
     // Defense-in-depth: even if a legacy synthesisSnapshot carries a Thoth combo, ReadingSynthesisPanel filters it out under RWS
-    const baseSynth = synthesizeReading(thothOnlyPair, { traditionId: 'rws', contextKey: 'choices' })!;
+    const baseSynth = (await synthesizeReading(thothOnlyPair, { traditionId: 'rws', contextKey: 'choices' }))!;
     const poisonedSynth = {
       ...baseSynth,
       keyCombinations: [
@@ -1777,6 +1935,12 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
         },
       ],
     };
+    await warmReadingSynthesisPanel({
+      cards: thothOnlyPair,
+      synthesis: poisonedSynth,
+      interpretationConfig: rwsConfig,
+      contextKey: 'choices',
+    });
     const filteredHtml = renderToStaticMarkup(
       React.createElement(ReadingSynthesisPanel, {
         cards: thothOnlyPair,
@@ -1790,8 +1954,10 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(filteredHtml).toContain(UI_COPY.en.spreads.noKeyCombinations);
   });
 
-  it('5. Renders per-context confidence levels and expandable full sourceRefs list across CardInterpretationBlocks, ReadingSynthesisPanel, and EncyclopediaView in RU/UK/EN', () => {
+  it('5. Renders per-context confidence levels and expandable full sourceRefs list across CardInterpretationBlocks, ReadingSynthesisPanel, and EncyclopediaView in RU/UK/EN', async () => {
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
     const fool = CARDS_BY_ID['major-00-fool'];
+    const hierophant = CARDS_BY_ID['major-05-hierophant'];
     const rwsConfig: InterpretationConfigSnapshot = {
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
@@ -1808,6 +1974,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
 
     // (A) RWS Fool in 'career' has 2 sourceRefs (Waite 1910 + ARCANA v4) rendered as plain text with zero <a> links and zero license lines
     for (const loc of ['ru', 'uk', 'en'] as const) {
+      await warmCardInterpretationBlocks({
+        locale: loc,
+        config: rwsConfig,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+        contextKey: 'career',
+      });
       const html = decodeEntities(
         renderToStaticMarkup(
           React.createElement(CardInterpretationBlocks, {
@@ -1842,6 +2016,24 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
 
     // (B) Per-context confidence differs between 'general' (high) and 'spirituality' (medium) in Marseille Fool
     for (const loc of ['ru', 'uk', 'en'] as const) {
+      await Promise.all([
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: marseilleConfig,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+          contextKey: 'general',
+        }),
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: marseilleConfig,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+          contextKey: 'spirituality',
+        }),
+      ]);
       const marseilleGeneralHtml = decodeEntities(
         renderToStaticMarkup(
           React.createElement(CardInterpretationBlocks, {
@@ -1901,6 +2093,12 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       },
     ];
 
+    await warmReadingSynthesisPanel({
+      cards: rwsComboCards,
+      interpretationConfig: rwsConfig,
+      contextKey: 'choices',
+    });
+
     for (const loc of ['ru', 'uk', 'en'] as const) {
       const synthHtml = decodeEntities(
         renderToStaticMarkup(
@@ -1928,13 +2126,21 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
 
     // (D) EncyclopediaView French Occult Hierophant displays medium confidence & dual Levi/Papus expandable source list
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    saveEncyclopediaReviewConfig({
+    const frenchCfg = saveEncyclopediaReviewConfig({
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['french_occult'],
       interpretationDisplayMode: 'additional_only',
       standaloneTraditionId: 'french_occult',
     });
+    await warmEncyclopediaCardDetail('major-05-hierophant', frenchCfg);
     for (const loc of ['ru', 'uk', 'en'] as const) {
+      await warmCardInterpretationBlocks({
+        locale: loc,
+        config: frenchCfg,
+        orientation: 'upright',
+        card: hierophant,
+        cardId: hierophant.id,
+      });
       const encHtml = decodeEntities(
         renderToStaticMarkup(
           React.createElement(EncyclopediaView, {

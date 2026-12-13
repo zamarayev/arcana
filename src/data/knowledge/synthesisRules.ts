@@ -1,6 +1,7 @@
-import rawLibrary from '../../../public/assets/aistudio/tarot-library-arcana_dfde446d.json';
 import type { SynthesisRule } from '../../domain/types/knowledge';
-import { resolveCardIdToV4 } from './cardsV4';
+import { loadRawTarotLibrary } from '../tarotLibrary';
+import { createAsyncCache } from './asyncCache';
+import { loadCardsV4, resolveCardIdFromLoaded } from './cardsV4';
 import { makeLocalizedV4 } from './localization';
 import { buildV42SynthesisRules } from './v42Loaders';
 
@@ -9,8 +10,6 @@ interface RawKeyCombination {
   theme: { ru: string; uk: string };
   meaning: { ru: string; uk: string };
 }
-
-const rawCombos = (rawLibrary as unknown as { keyCombinations: RawKeyCombination[] }).keyCombinations;
 
 const DYNAMIC_RULES: SynthesisRule[] = [
   {
@@ -340,33 +339,42 @@ const DYNAMIC_RULES: SynthesisRule[] = [
   },
 ];
 
-const CURATED_COMBO_RULES: SynthesisRule[] = rawCombos.map((combo, index) => {
-  const cardA = resolveCardIdToV4(combo.cards[0]) ?? combo.cards[0];
-  const cardB = resolveCardIdToV4(combo.cards[1]) ?? combo.cards[1];
-  return {
-    id: `rule-combo-${index + 1}`,
-    kind: 'curated_combination',
-    interactionType: index % 2 === 0 ? 'reinforcement' : 'complement',
-    priority: 98,
-    applicableTraditions: ['arcana_editorial', 'rws'],
-    applicableContexts: 'all',
-    condition: {
-      op: 'has_pair',
-      cardA,
-      cardB,
-    },
-    theme: makeLocalizedV4({ ru: combo.theme.ru, uk: combo.theme.uk }),
-    explanation: makeLocalizedV4({ ru: combo.meaning.ru, uk: combo.meaning.uk }),
-    advice: makeLocalizedV4({
-      ru: 'Учитывайте связку этих двух карт как ключевой смысловой узел всего расклада.',
-      uk: 'Враховуйте зв’язку цих двох карт як ключовий смисловий вузол усього розкладу.',
-      en: 'Read this pair as a primary anchor shaping the surrounding positions.',
-    }),
-    claimRefs: ['claim-editorial-core'],
-  };
+const synthesisRulesCache = createAsyncCache<SynthesisRule[]>(async () => {
+  const [rawLibrary, cardsData] = await Promise.all([
+    loadRawTarotLibrary(),
+    loadCardsV4(),
+  ]);
+
+  const rawCombos = rawLibrary.keyCombinations as unknown as RawKeyCombination[];
+  const curatedComboRules: SynthesisRule[] = rawCombos.map((combo, index) => {
+    const cardA = resolveCardIdFromLoaded(cardsData, combo.cards[0]) ?? combo.cards[0];
+    const cardB = resolveCardIdFromLoaded(cardsData, combo.cards[1]) ?? combo.cards[1];
+    return {
+      id: `rule-combo-${index + 1}`,
+      kind: 'curated_combination',
+      interactionType: index % 2 === 0 ? 'reinforcement' : 'complement',
+      priority: 98,
+      applicableTraditions: ['arcana_editorial', 'rws'],
+      applicableContexts: 'all',
+      condition: {
+        op: 'has_pair',
+        cardA,
+        cardB,
+      },
+      theme: makeLocalizedV4({ ru: combo.theme.ru, uk: combo.theme.uk }),
+      explanation: makeLocalizedV4({ ru: combo.meaning.ru, uk: combo.meaning.uk }),
+      advice: makeLocalizedV4({
+        ru: 'Учитывайте связку этих двух карт как ключевой смысловой узел всего расклада.',
+        uk: 'Враховуйте зв’язку цих двох карт як ключовий смисловий вузол усього розкладу.',
+        en: 'Read this pair as a primary anchor shaping the surrounding positions.',
+      }),
+      claimRefs: ['claim-editorial-core'],
+    };
+  });
+
+  return buildV42SynthesisRules([...curatedComboRules, ...DYNAMIC_RULES]);
 });
 
-export const SYNTHESIS_RULES_V4: SynthesisRule[] = buildV42SynthesisRules([
-  ...CURATED_COMBO_RULES,
-  ...DYNAMIC_RULES,
-]);
+export function loadSynthesisRulesV4(): Promise<SynthesisRule[]> {
+  return synthesisRulesCache.load();
+}

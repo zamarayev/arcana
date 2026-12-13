@@ -794,11 +794,11 @@ function loadSettingsFromFallback(): UserSettings {
   return readFallback().settings ?? DEFAULT_SETTINGS;
 }
 
-function loadReadingsFromFallback(): ReadingRecord[] {
+async function loadReadingsFromFallback(): Promise<ReadingRecord[]> {
   const raw = readFallback()
     .readings.filter((r) => !r.deletedAt)
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-  return migrateLegacyReadings(raw).migrated;
+  return (await migrateLegacyReadings(raw)).migrated;
 }
 
 function loadSyncQueueCountFromFallback(): number {
@@ -933,11 +933,14 @@ export async function loadReadings(): Promise<ReadingRecord[]> {
 
   return new Promise((resolve) => {
     let settled = false;
+    let idbDataReady = false;
     const resolveFallback = (reason: unknown) => {
-      if (settled) return;
+      if (settled || idbDataReady) return;
       settled = true;
       console.warn('[arcana/storage] Failed to read readings from IndexedDB, using fallback:', reason);
-      resolve(loadReadingsFromFallback());
+      void loadReadingsFromFallback()
+        .then(resolve)
+        .catch(() => resolve([]));
     };
 
     try {
@@ -945,21 +948,27 @@ export async function loadReadings(): Promise<ReadingRecord[]> {
       const req = tx.objectStore(STORE_READINGS).getAll();
       req.onsuccess = () => {
         if (settled) return;
-        try {
-          const rawList = Array.isArray(req.result) ? req.result : [];
-          const idbReadings = rawList.filter(isValidStoredReading);
-          const mergedAll = hasRawFallbackEntry()
-            ? mergeReadingLists(idbReadings, readFallback().readings)
-            : idbReadings;
-          const active = mergedAll
-            .filter((r) => !r.deletedAt)
-            .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-          const migrated = migrateLegacyReadings(active).migrated;
-          settled = true;
-          resolve(migrated);
-        } catch (err) {
-          resolveFallback(err);
-        }
+        idbDataReady = true;
+        void (async () => {
+          try {
+            const rawList = Array.isArray(req.result) ? req.result : [];
+            const idbReadings = rawList.filter(isValidStoredReading);
+            const mergedAll = hasRawFallbackEntry()
+              ? mergeReadingLists(idbReadings, readFallback().readings)
+              : idbReadings;
+            const active = mergedAll
+              .filter((r) => !r.deletedAt)
+              .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+            const migrated = (await migrateLegacyReadings(active)).migrated;
+            if (!settled) {
+              settled = true;
+              resolve(migrated);
+            }
+          } catch (err) {
+            idbDataReady = false;
+            resolveFallback(err);
+          }
+        })();
       };
       req.onerror = () => resolveFallback(req.error);
       tx.onerror = () => resolveFallback(tx.error);
@@ -1239,7 +1248,7 @@ export async function importLocalData(jsonText: string): Promise<ImportLocalData
       continue;
     }
 
-    const { migrated } = migrateLegacyReadings([rawItem]);
+    const { migrated } = await migrateLegacyReadings([rawItem]);
     const migratedItem = migrated[0];
     if (!migratedItem || !isValidImportReading(migratedItem)) {
       failedCount += 1;

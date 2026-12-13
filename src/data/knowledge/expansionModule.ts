@@ -1,4 +1,4 @@
-import rawExpansionMd from '../../../public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md?raw';
+import { createAsyncCache } from './asyncCache';
 
 export interface ExpansionSpreadPosition {
   index: number;
@@ -64,14 +64,35 @@ export interface TarotExpansionModuleShape {
   };
 }
 
-export const EXPANSION_MODULE = JSON.parse(rawExpansionMd) as TarotExpansionModuleShape;
+export interface LoadedExpansionModule {
+  raw: TarotExpansionModuleShape;
+  meta: TarotExpansionModuleShape['meta'];
+  spreads: ExpansionSpreadEntry[];
+  numerology: Record<string, ExpansionNumerologyEntry>;
+  courtMatrix: TarotExpansionModuleShape['deepInterpretationLayers']['courtCardsMatrix'];
+  majorEsoteric: ExpansionMajorEsotericEntry[];
+  majorEsotericByJsonId: Record<string, ExpansionMajorEsotericEntry>;
+  analysisRules: ExpansionSpreadAnalysisRules;
+}
 
-export const EXPANSION_META = EXPANSION_MODULE.meta;
-export const EXPANSION_SPREADS = EXPANSION_MODULE.spreads;
-export const EXPANSION_NUMEROLOGY = EXPANSION_MODULE.deepInterpretationLayers.numerology;
-export const EXPANSION_COURT_MATRIX = EXPANSION_MODULE.deepInterpretationLayers.courtCardsMatrix;
-export const EXPANSION_MAJOR_ESOTERIC = EXPANSION_MODULE.deepInterpretationLayers.majorArcanaEsoteric;
-export const EXPANSION_ANALYSIS_RULES = EXPANSION_MODULE.deepInterpretationLayers.spreadAnalysisRules;
+const expansionModuleCache = createAsyncCache<LoadedExpansionModule>(async () => {
+  const mod = await import('../../../public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md?raw');
+  const rawMd = typeof mod.default === 'string' ? mod.default : String(mod);
+  const parsed = JSON.parse(rawMd) as TarotExpansionModuleShape;
+  const majorEsoteric = parsed.deepInterpretationLayers.majorArcanaEsoteric;
 
-export const MAJOR_ESOTERIC_BY_JSON_ID: Record<string, ExpansionMajorEsotericEntry> =
-  Object.fromEntries(EXPANSION_MAJOR_ESOTERIC.map((entry) => [entry.id, entry]));
+  return {
+    raw: parsed,
+    meta: parsed.meta,
+    spreads: parsed.spreads,
+    numerology: parsed.deepInterpretationLayers.numerology,
+    courtMatrix: parsed.deepInterpretationLayers.courtCardsMatrix,
+    majorEsoteric,
+    majorEsotericByJsonId: Object.fromEntries(majorEsoteric.map((entry) => [entry.id, entry])),
+    analysisRules: parsed.deepInterpretationLayers.spreadAnalysisRules,
+  };
+});
+
+export function loadExpansionModule(): Promise<LoadedExpansionModule> {
+  return expansionModuleCache.load();
+}
