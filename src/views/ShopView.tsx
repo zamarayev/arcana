@@ -94,7 +94,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                 key={product.id}
                 className="flex flex-col overflow-hidden rounded-2xl border border-[#77718D]/25 bg-[#303044]"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#171923]">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#171923]">
                   {!brokenImages[product.id] ? (
                     <img
                       src={product.imageUrl}
@@ -111,6 +111,14 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                         {prodName}
                       </span>
                     </div>
+                  )}
+                  {product.isDemoItem && (
+                    <span
+                      data-testid="shop-demo-badge"
+                      className="absolute top-3 left-3 rounded-md border border-[#D2B982]/65 bg-[#171923]/92 px-2.5 py-1 text-xs font-semibold tracking-wide text-[#D2B982] shadow-sm backdrop-blur-sm"
+                    >
+                      {t.shop.demoBadge}
+                    </span>
                   )}
                 </div>
 
@@ -132,7 +140,9 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
 
                   <div className="mt-5 space-y-3 border-t border-[#77718D]/20 pt-4">
                     <div className="text-xs text-[#C9C5D0]">
-                      <span className="font-semibold text-[#F5F1F5]">{t.shop.seller}: </span>
+                      <span className="font-semibold text-[#F5F1F5]">
+                        {product.isDemoItem ? t.shop.demoSellerLabel : t.shop.seller}:{' '}
+                      </span>
                       {pickLocalized(product.sellerName, locale)} · {pickLocalized(product.sellerLocation, locale)}
                     </div>
                     {hasVerifiedUrl && product.externalUrl ? (

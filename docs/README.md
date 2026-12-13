@@ -7,30 +7,33 @@
 ### Продукт
 
 - [CONCEPT.md](CONCEPT.md) — видение, аудитория, функциональность и границы MVP.
-- [CONTENT_MODEL.md](CONTENT_MODEL.md) — структура контента, карт, раскладов и Knowledge Package v4.0.
+- [CONTENT_MODEL.md](CONTENT_MODEL.md) — структура контента, карт, раскладов и Knowledge Package v4.2.
 - [METHODOLOGY.md](METHODOLOGY.md) — 8 традиций Таро, политика переворотов, Соляр ARCANA и AST-синтез.
-- [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) — источники, атрибуция, уровни уверенности и лицензии.
-- [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — контракты сущностей v4 и JSON Schema Draft 2020-12.
+- [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) — 20 источников, 12 утверждений, атрибуция, D-004 и политика UI.
+- [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — контракты сущностей v4.2 и JSON Schema Draft 2020-12.
 - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) — таблица соответствия legacy ID и неразрушающая миграция записей.
-- [VALIDATION_REPORT.md](VALIDATION_REPORT.md) — результаты схемы, целостности, 7 сценариев и 14 негативных тестов.
-- [CHANGELOG.md](CHANGELOG.md) — хронология внедрения ARCANA Expansion и Knowledge Package v4.0.
+- [VALIDATION_REPORT.md](VALIDATION_REPORT.md) — результаты схемы, целостности v4.2 и 13 наборов тестов Vitest.
+- [CHANGELOG.md](CHANGELOG.md) — хронология внедрения v4.0–v4.2 и исправлений v2.
+- [KNOWLEDGE_V4_2_FINAL_AUDIT.md](KNOWLEDGE_V4_2_FINAL_AUDIT.md) — финальный аудит Knowledge Package v4.2.
+- [ARCANA_CORRECTION_PROGRESS.md](ARCANA_CORRECTION_PROGRESS.md) — живой журнал верификации (`MASTER CORRECTION TASK v2`) и открытых решений владельца.
 
 ### UX и дизайн
 
 - [UX_DESIGN.md](UX_DESIGN.md) — навигация, экраны и пользовательские сценарии.
-- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — визуальное направление, палитра, типографика и контрастность.
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — визуальное направление, палитра, типографика и контрастность WCAG AA.
 
 ### Техническая часть
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — архитектурные слои, хранение, синхронизация и инфраструктура.
-- [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md) — функциональные и нефункциональные требования.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — архитектурные слои, хранение, PWA Workbox, синхронизация и инфраструктура.
+- [TECHNICAL_SPEC.md](TECHNICAL_SPEC.md) — функциональные и нефункциональные требования и статус готовности.
 
 ### Исследование и эксплуатация
 
 - [RESEARCH.md](RESEARCH.md) — аналоги, технологии, источники и ограничения исследования.
 - [SECURITY.md](SECURITY.md) — безопасность, приватность, роли и резервирование.
 - [COSTS.md](COSTS.md) — бесплатный запуск, тарифные ограничения и масштабирование.
-- [ROADMAP.md](ROADMAP.md) — этапы и статус проекта.
+- [DECISIONS.md](DECISIONS.md) — зафиксированные решения и открытые вопросы (`D-001`..`D-005`).
+- [ROADMAP.md](ROADMAP.md) — этапы и фактический статус проекта.
 
 ## Правила актуальности
 
@@ -40,4 +43,4 @@
 4. Не считать загрузку документа в GitHub выполненной до проверки содержимого в репозитории.
 5. Платные сервисы и коммерческие функции подключать только после отдельного согласования.
 
-Статус: проектирование и подготовка к реализации. Наличие документации не означает, что соответствующие функции уже реализованы в приложении.
+Статус: активный локальный offline-first прототип (см. `ROADMAP.md`, `DECISIONS.md` и `ARCANA_CORRECTION_PROGRESS.md`); серверная часть (`D-003`) и юридическая финализация лицензий (`D-004`) ожидают решений владельца.

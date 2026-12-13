@@ -1,34 +1,29 @@
-# ARCANA — модель контента и данных (Knowledge Package v4.0)
+# ARCANA — модель контента и данных (Knowledge Package v4.2)
 
 ## 1. Назначение
 
-Документ описывает модель контента ARCANA, реализованную в модулях `src/domain/types/knowledge.ts`, `src/domain/schemas/knowledgeSchemas.ts` и `src/data/knowledge/*` (Knowledge Package v4.0) поверх offline-first хранилища `src/infrastructure/storage.ts`.
+Документ описывает модель контента ARCANA, реализованную в модулях `src/domain/types/knowledge.ts`, `src/domain/schemas/knowledgeSchemas.ts`, `src/data/knowledge/*` и `public/assets/aistudio/*.json` (**Knowledge Package v4.2**) с асинхронной подгрузкой и кешированием в памяти (`src/data/knowledge/asyncCache.ts`) поверх offline-first хранилища `src/infrastructure/storage.ts`.
 
 Реализованная модель:
 
-- Разделяет публичную базу знаний (78 карт, 8 традиций, 4 колоды, расклады, правила синтеза, источники/утверждения) и приватные записи пользователя в IndexedDB.
+- Разделяет публичную базу знаний (78 карт, 8 традиций, 4 колоды, 39 раскладов, 94 правила синтеза, 20 источников и 12 утверждений) и приватные записи пользователя в IndexedDB.
 - Поддерживает три локали BCP 47 (`ru`, `uk`, `en`) с явным метаданным перевода `LocalizedTextV4` (`originalLocale`, `originalText`, `translations` со статусами `draft | review | approved`).
-- Хранит 33 расклада в 13 категориях, 11 независимых категорий ежедневной карты (`DailyCategorySlug`) и отдельную 13-карточную модель `SOLAR_MODEL_V4`.
+- Хранит 39 раскладов в 13 категориях (32 в `spreadsV4.ts` + 7 в модуле расширения), 11 независимых категорий ежедневной карты (`DailyCategorySlug`) и отдельную 13-карточную модель `SOLAR_MODEL_V4`.
 - Поддерживает 8 традиций (`arcana_editorial`, `rws`, `golden_dawn`, `marseille`, `thoth`, `etteilla`, `french_occult`, `jungian_lens`) без фабрикации перевёрнутых значений для систем с `supportsReversed = false`.
-- Интегрирует декларативный AST-движок синтеза (`src/engine/synthesis/astSynthesis.ts`) и клиентский шаблон системного синтез-промпта из `public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md` без платных внешних AI-API.
+- Интегрирует слои v4.2: `3 424` тематических контекста с `contextProvenance`, `416` записей символики, `156` психологических профилей, `501` соответствие и декларативный AST-движок синтеза (`src/engine/synthesis/astSynthesis.ts`) с клиентским шаблоном промпта из `public/assets/aistudio/ARCANA_Module_Data_8415bd0e.md` без платных внешних AI-API.
 
 ## 2. Локализация
 
 Локализуемые сущности должны хранить языковые версии отдельно от основной структуры.
 
-Предварительный подход:
+Реализованный подход:
 
 - Стабильный ID сущности.
-- Код языка.
+- Код языка (`ru`, `uk`, `en`; обязательный базис `ru`/`uk` + полная реализация `en` по D-002).
 - Название.
 - Краткое описание.
 - Полный текст.
 - SEO-поля, если понадобятся.
-
-Основные языки MVP:
-
-- `ru`.
-- `uk`.
 
 Не дублировать одну и ту же сущность целиком ради каждого языка.
 

@@ -1,33 +1,35 @@
-# ARCANA — Отчёт валидации Knowledge Package v4.0
+# ARCANA — Отчёт валидации Knowledge Package v4.2
 
 ## 1. Проверка схем и целостности
 
-Валидаторы реализованы в `src/validation/schemaValidator.ts` (JSON Schema Draft 2020-12: `oneOf`, `if/then/else`, `$defs/$ref`, `enum`, `const`, `pattern`, `minimum`/`maximum`, `minItems`/`maxItems`) и `src/validation/integrityValidator.ts`.
+Валидаторы реализованы в `src/validation/schemaValidator.ts` (JSON Schema Draft 2020-12: `oneOf`, `if/then/else`, `$defs/$ref`, `enum`, `const`, `pattern`, `minimum`/`maximum`, `minItems`/`maxItems`) и `src/validation/integrityValidator.ts` (включая строгий двусторонний паритет источников `validateSourcesRegistryParity` и проверки v4.2 `provenance` / `contextProvenance`).
 
-Запуск живого пакета `KNOWLEDGE_PACKAGE_V4` через `validateKnowledgePackageIntegrity` (`src/validation/knowledgePackage.test.ts`):
+Запуск живого пакета `KNOWLEDGE_PACKAGE_V4` (`packageVersion: "4.2.0"`) через `validateKnowledgePackageIntegrity` (`src/validation/knowledgePackage.test.ts`):
 
 - **Статус**: `valid: true`, `errors: []` (0 ошибок).
 - **Карты**: 78 (22 Старших Аркана, 40 числовых Младших Арканов, 16 Придворных карт).
 - **Традиции**: 8 (`arcana_editorial`, `rws`, `golden_dawn`, `marseille`, `thoth`, `etteilla`, `french_occult`, `jungian_lens`).
-- **Колоды**: 4 (`deck_arcana_rws`, `deck_marseille_classic`, `deck_thoth_reference`, `deck_etteilla_reference`).
-- **Расклады**: 33 уникальных расклада (`SPREADS_V4`), покрывающих все 13 категорий (`universal`, `love`, `career`, `finance`, `family`, `friendship`, `creativity`, `self_discovery`, `psychology`, `spirituality`, `choices`, `life_changes`, `wellbeing`) + 7 раскладов из модуля расширения (`EXPANSION_SPREADS`).
-- **Соляр**: `SOLAR_MODEL_V4` (строго 13 позиций, от дня рождения к следующему дню рождения).
+- **Колоды**: 4 (`deck_arcana_rws`, `deck_rws_1909`, `deck_marseille_conver`, `deck_thoth_harris`).
+- **Источники и утверждения**: 20 источников (`0` битых URL) и 12 утверждений.
+- **Расклады**: 39 раскладов (`loadSpreadsV4`: 32 базовых + 7 из модуля расширения), покрывающих все 13 категорий.
+- **Слои v4.2**: `3 424` тематических контекста, `416` символов, `156` психопрофилей, `501` соответствие и `94` правила синтеза (`60` комбинаций v4.2 + базовые/AST-правила).
+- **Соляр**: `SOLAR_MODEL_V4` (строго 13 позиций, от дня рождения к следующему дню рождения, локальная календарная граница).
 
-## 2. Покрытие тестами (`npx vitest run`)
+## 2. Покрытие тестами (`npm test` / `vitest run`)
 
-Выполнены 5 наборов тестов (39/39 пройдены успешно):
+Выполнены все **13 наборов тестов (150/150 тестов пройдены)**:
 
-- `src/domain/solar.test.ts` — 5 тестов.
-- `src/domain/synthesis.test.ts` — 4 теста.
-- `src/domain/swipe.test.ts` — 5 тестов.
-- `src/domain/pinchZoom.test.ts` — 2 теста.
-- `src/validation/knowledgePackage.test.ts` — 23 теста:
-  - Валидация полного датасета по схемам и инвариантам.
-  - **7 контрольных сценариев** (Шут/Маг по традициям и запрет переворотов; Тройка Мечей/Королева Кубков; различия Golden Dawn vs Thoth vs French Occult; символика по колодам; нумерология; связи позиций в Кельтском кресте; синтез расклада из 3 карт).
-  - **14 негативных тестов** (Старший с `suit`; Младший без `rank`; неверный номер карты; дублирующийся ID; несуществующие `claimRefs`/`traditionId`; `deck_specific` без `deckId`; `hebrew_letter` на Младшем Аркане; несовместимый `NumerologyProfile`; битые `relationships`; дубль `drawingOrder`; пустые `and`/`or` в AST; глубина AST > 5; невалидный `Claim`; `SolarModel` с 12 позициями).
-  - **Тест миграции legacy-записей** (сохранение заметок, тегов, снимков, разрешение `major-0` и `pentacles-king`, логирование неизвестного ID через `MigrationIssue`).
+- `src/validation/knowledgePackage.test.ts` — 35 тестов (схемы, целостность v4.2, двусторонний паритет 20 источников, 7 контрольных сценариев, 14 негативных тестов, миграция legacy-записей).
+- `src/domain/interpretationSystem.test.ts` — 44 теста (двухуровневая система трактований, изоляция RU/UK/EN, `ProvenanceFooter` со скрытыми `license`/ссылками).
+- `src/infrastructure/storage.test.ts` — 15 тестов (IndexedDB на `fake-indexeddb`, fallback-реконсиляция, conflict-safe импорт, деградированная миграция).
+- `src/domain/synthesis.test.ts` — 11 тестов (аудит 60 комбинаций, изоляция традиций, AST).
+- `src/domain/solar.test.ts` — 7 тестов (границы 00:15/23:45, DST, 29 февраля; также прогон в `TZ=Pacific/Kiritimati` и `TZ=America/Los_Angeles`).
+- `src/domain/pwaAssets.test.ts` — 7 тестов (локальные шрифты, PNG-иконки, Workbox config, `vite-plugin-pwa` в `devDependencies`, очистка `arcana-shell-v3`).
+- `src/domain/lazyViews.test.ts` — 6 тестов (`React.lazy`, `lazyWithRetry`, RU/UK/EN fallback и перезагрузка).
+- `src/domain/swipe.test.ts` — 6 тестов; `src/data/knowledge/asyncCache.test.ts` — 5 тестов; `src/domain/phase7Ui.test.ts` — 5 тестов; `src/domain/backgrounds.test.ts` — 4 теста; `src/domain/historyDelete.test.ts` — 3 теста; `src/domain/pinchZoom.test.ts` — 2 теста.
 
 ## 3. Проверка сборки и типов
 
 - `npm run lint` (`tsc --noEmit`): завершён успешно, 0 ошибок.
-- `compile_applet` / `vite build`: сборка успешна.
+- `npm run build` / `compile_applet`: production-сборка успешна (`dist/` — `27.37 MB`, стартовый JS-чанк `~743 kB`, `50` прекеш-записей Workbox `sw.js`).
+- См. также актуальный отчёт: `docs/KNOWLEDGE_V4_2_FINAL_AUDIT.md` и `docs/ARCANA_CORRECTION_PROGRESS.md`.

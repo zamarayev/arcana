@@ -88,4 +88,14 @@ ARCANA Knowledge Package v4.2 has been implemented and integrated additively acr
 - **Production Bundle (`npm run build` / `vite build`)**: **Succeeded cleanly in `5.30s`**, bundling all `78` card images, JSON/TS knowledge datasets, styles, and UI into static `dist/` assets.
 - **Offline & Zero Runtime API Audit**:
   - Static scan of `src/` (`fetch(`, `axios`, `XMLHttpRequest`, `WebSocket`): **`0` runtime network/LLM calls**.
-  - PWA shell (`public/manifest.webmanifest`, `public/sw.js`) intact and offline-ready; all v4.2 data is bundled statically at build time.
+  - At v4.2 release time (`2026-12-11`), PWA used `public/sw.js` and static bundle imports.
+
+---
+
+## 8. Post-Audit Hardening Addendum (`MASTER CORRECTION TASK v2`, `2026-12-13`)
+
+Subsequent engineering phases (`PHASE 0–8`, tracked in `docs/ARCANA_CORRECTION_PROGRESS.md`) refined runtime delivery and verification while keeping the `v4.2.0` dataset counts intact:
+- **Code Splitting & Async Knowledge Modules**: Replaced synchronous heavy knowledge imports with cached async chunk loaders (`src/data/knowledge/asyncCache.ts`) and `React.lazy` + `lazyWithRetry` for 7 secondary views, reducing the initial JS chunk from `~8.05 MB` to `~743 kB` (`~194 kB` gzip).
+- **WebP & Offline-First Workbox PWA**: Generated `83` WebP card/media copies (`-89.8%`, originals intact), bundled `@fontsource` fonts locally, generated PNG PWA icons (`192/512/maskable/apple-touch-icon`), replaced `public/sw.js` with `vite-plugin-pwa` Workbox precaching (`50` shell/JS/CSS/woff2 entries) + bounded `.webp` runtime caching, and pruned duplicate `.json`/`.md` copies from `dist/assets/aistudio/` (`dist/` `106.36 -> 27.37 MB`).
+- **Provenance & Legal Caution (`D-004`)**: Added `ProvenanceFooter.tsx` for per-context `confidence` & source disclosure while hiding unconfirmed `license` strings and unverified `<a href>` source links in UI pending owner confirmation.
+- **Expanded Verification**: `13/13` Vitest suites (`150` tests including `fake-indexeddb`, multi-timezone Solar boundaries, Workbox/PWA checks, honest non-clickable `ShopView`, and WCAG AA contrast checks) + GitHub Actions CI.

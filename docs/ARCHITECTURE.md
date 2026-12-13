@@ -18,28 +18,29 @@ ARCANA проектируется как:
 Frontend и UI (подтверждено `package.json` и кодом):
 
 - React 19 (`react`, `react-dom`).
-- TypeScript.
+- TypeScript (`^5.7.3`).
 - Vite и `@vitejs/plugin-react`.
 - Tailwind CSS 4 (`tailwindcss`, `@tailwindcss/vite`).
+- Локальные шрифты `@fontsource/cormorant-garamond` и `@fontsource/manrope` (без внешних запросов к Google Fonts).
 - `lucide-react`.
-- Типизированный словарь переводов RU/UK (`src/i18n/translations.ts`, `UI_COPY`; см. `docs/DECISIONS.md` D-001, D-002).
+- Code splitting: `HomeView` загружается синхронно, 7 вторичных экранов — через `React.lazy()` + `lazyWithRetry` (`src/components/LazyViewBoundary.tsx`); модули базы знаний (`src/data/knowledge/*`) подгружаются асинхронно по требованию с кешем в памяти (`src/data/knowledge/asyncCache.ts`).
+- Типизированный словарь переводов RU/UK/EN (`src/i18n/translations.ts`, `UI_COPY`; `ru`/`uk` обязательны, `en` также реализован — см. `docs/DECISIONS.md` D-001, D-002).
 
 Локальное хранение, медиа и PWA:
 
-- IndexedDB через самописную обёртку с резервным `localStorage` (`src/infrastructure/storage.ts`; см. D-001).
-- Ручной Service Worker (`public/sw.js`) + Cache Storage (`arcana-shell-v2`).
-- Web App Manifest (`public/manifest.webmanifest`, на текущий момент с одной SVG-иконкой).
-- Фоновое аудио: виртуальный модуль `virtual:arcana-audio` (`arcanaAudioPlugin` в `vite.config.ts`) + `useAmbientAudio` (`src/hooks/useAmbientAudio.ts`); главный трек — `public/audio/reiki.mp3`, прежний трек `public/audio/app_music3.mp3` отключён (`DISABLED_AMBIENT_TRACK_FILES`).
+- IndexedDB через самописную обёртку с управляемым singleton-соединением, резервным `localStorage`, автосверкой при восстановлении (`reconcileFallbackToIdb`) и облегчённой синхронной таблицей legacy-ID (`src/data/knowledge/legacyCardIdMap.ts`) в `src/infrastructure/storage.ts` (см. D-001).
+- Offline-first Service Worker на базе `vite-plugin-pwa` / Workbox (`vite.config.ts`): прекеш оболочки, `.js`, `.css` и `.woff2`; runtime `CacheFirst` с ограничением записей для `.webp`-изображений карт (`arcana-card-art-v1`) и фонов; очистка устаревшего кеша `arcana-shell-v3` в `src/main.tsx`.
+- Web App Manifest (`public/manifest.webmanifest`) с растровыми PNG-иконками (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`) и UI-кнопкой установки (`PWAInstallButton.tsx`).
+- Медиа: `83` оптимизированных `.webp` в `src/assets/images-webp/` (при сохранённых оригиналах в `src/assets/images/`) и фоновое аудио через `virtual:arcana-audio` (`public/audio/reiki.mp3`; `app_music3.mp3` отключён).
 
-Тестирование:
+Тестирование и CI:
 
-- Vitest (`src/domain/*.test.ts`).
+- Vitest (`src/**/*.test.ts`, в т.ч. интеграционные тесты хранения на `fake-indexeddb`, тесты часовых поясов для Соляра, тесты async-кеша/PWA/контрастности) и GitHub Actions workflow (`.github/workflows/ci.yml`: `npm ci`, `tsc --noEmit`, `vitest run` в разных часовых поясах, `vite build`).
 
 ### Отложено / не принято
 
 - `Dexie.js` (отложено в рамках MVP — D-001).
 - `i18next / react-i18next` (отложено в рамках MVP — D-001).
-- `vite-plugin-pwa / Workbox` (отложено в рамках MVP — D-001).
 - `Supabase` (PostgreSQL, Auth, Storage, Row Level Security, Edge Functions, Studio) и `PostgreSQL Full Text Search` (не начаты, решение по включению в MVP открыто — D-003).
 - `Cloudflare Pages` (хостинг frontend — отложено).
 - `Playwright` (E2E-тестирование — не подключён).
@@ -51,11 +52,11 @@ Frontend и UI (подтверждено `package.json` и кодом):
 
 ### Presentation
 
-Экраны, компоненты, навигация, формы, отображение карт и результатов.
+Экраны, компоненты, навигация, формы, отображение карт, трактовок с прослеживаемостью (`ProvenanceFooter.tsx`) и состояний загрузки/ошибки (`LazyViewBoundary`, `KnowledgeStateNotice`).
 
 ### Localization
 
-Переводы, локализованные названия, описания и трактовки RU/UK.
+Переводы, локализованные названия, описания и трактовки RU/UK/EN.
 
 ### Application
 

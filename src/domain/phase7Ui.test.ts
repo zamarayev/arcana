@@ -40,6 +40,35 @@ describe('Phase 7 — Honest Demo Showcase, WCAG Contrast & Mobile 360px Layout 
     expect(enShopText).not.toMatch(/[\u0400-\u04FF]/);
   });
 
+  it('shows visible Demo badge and Example seller prefix on every isDemoItem card across RU/UK/EN', () => {
+    const demoProducts = SHOP_PRODUCTS.filter((p) => p.isDemoItem);
+    expect(demoProducts.length).toBe(SHOP_PRODUCTS.length);
+
+    const expectedBadges = { ru: 'Демо', uk: 'Демо', en: 'Demo' } as const;
+    const expectedSellers = {
+      ru: 'Пример продавца',
+      uk: 'Приклад продавця',
+      en: 'Example seller',
+    } as const;
+
+    for (const locale of ['ru', 'uk', 'en'] as const) {
+      const html = renderToStaticMarkup(React.createElement(ShopView, { locale }));
+      const cardBlocks = html.match(/<article[\s\S]*?<\/article>/g) ?? [];
+      expect(cardBlocks).toHaveLength(demoProducts.length);
+
+      for (const product of demoProducts) {
+        const cardHtml = cardBlocks.find((block) => block.includes(`>${product.priceAmount} ${product.currency}<`));
+        expect(cardHtml, `Missing card HTML for ${product.id} in ${locale}`).toBeDefined();
+        if (!cardHtml) {
+          throw new Error(`Missing card HTML for ${product.id} in ${locale}`);
+        }
+        expect(cardHtml).toContain('data-testid="shop-demo-badge"');
+        expect(cardHtml).toContain(`>${expectedBadges[locale]}<`);
+        expect(cardHtml).toContain(`${expectedSellers[locale]}:`);
+      }
+    }
+  });
+
   it('eliminates low-contrast #77718D and #8E89A2 text/placeholder tokens across all components and views', () => {
     const entries = Object.entries(uiRawModules).filter(
       ([file]) => !file.endsWith('.test.tsx')

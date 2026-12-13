@@ -1,5 +1,20 @@
 # ARCANA — Журнал изменений (CHANGELOG)
 
+## [4.2.1 — Corrections v2] — Надёжность, оптимизация бандла, PWA и UI/Docs синхронизация
+
+### Добавлено и исправлено
+- **CI и зависимости**: добавлен GitHub Actions workflow (`.github/workflows/ci.yml`) с проверками в нескольких часовых поясах (`Pacific/Kiritimati`, `America/Los_Angeles`); синхронизирован `package-lock.json` для `npm ci` (`bun.lock` сохранён как `NEEDS_OWNER_DECISION`).
+- **Надёжность хранилища (`src/infrastructure/storage.ts`, `src/data/knowledge/legacyCardIdMap.ts`)**: managed singleton IndexedDB, `localStorage` fallback-реконсиляция, безопасный batch-импорт JSON и синхронная таблица legacy-ID с защитой от сбоев миграции.
+- **Прослеживаемость и Соляр**: компонент `ProvenanceFooter.tsx` с локализованной уверенностью и списком источников (вывод `license` и неподтверждённых URL временно скрыт в UI до решения владельца по `D-004`); локальная календарная граница в `src/domain/solar.ts`.
+- **Оптимизация и PWA (`PHASE 6B`)**: 83 WebP-копии карт (`src/assets/images-webp/`, `-89.8%`, оригиналы сохранены), `React.lazy` + `lazyWithRetry` для 7 экранов, асинхронные чанки знаний с кешем (`asyncCache.ts`), локальные шрифты `@fontsource/*`, растровые PNG-иконки (`192/512/maskable/apple-touch-icon`), Workbox `vite-plugin-pwa` с очисткой `arcana-shell-v3` и удалением дублирующих JSON/MD из `dist/assets/aistudio/` (`dist/` `106.36 -> 27.37 MB`, стартовый JS `8.05 MB -> 743 kB`).
+- **Витрина, доступность и документация (`PHASE 7–8`)**: некликабельная демо-витрина в `ShopView.tsx` с бейджем «Демо» и подписью «Пример продавца» (ссылки `example.org` удалены), контрастность WCAG AA (`#AAA5B8`/`#9D97B0`), мобильная эргономика `360–390px` (`>= 44px`), синхронизация `README.md`, `CLAUDE.md` и `docs/*`.
+
+## [4.2.0] — Knowledge Expansion v4.1 & Knowledge Package v4.2
+
+### Добавлено
+- Расширение трактовок v4.1 (`490` записей) и тематических контекстов, символики, психопрофилей, соответствий и комбинаций v4.2 (`3 424` контекста с `contextProvenance`, `334` символа, `134` психопрофиля, `262` соответствия, `60` комбинаций; `20` источников и `12` утверждений).
+- Независимые настройки трактований для Энциклопедии и Профиля (`InterpretationSettingsPanel.tsx`, `CardInterpretationBlocks.tsx`) и расширенный аудит `docs/KNOWLEDGE_V4_2_FINAL_AUDIT.md`.
+
 ## [4.0.0] — Knowledge Package v4.0 + Expansion Module Integration
 
 ### Добавлено
