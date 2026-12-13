@@ -28,8 +28,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     },
     sellerName: { ru: 'Мастерская «Лунный Шрифт»', uk: 'Майстерня «Місячний Шрифт»', en: 'Lunar Script Workshop' },
     sellerLocation: { ru: 'Киев · Отправка по Европе', uk: 'Київ · Відправлення Європою', en: 'Kyiv · EU Shipping' },
-    externalUrl: 'https://example.org/arcana-catalog/obsidian-deck',
-    contactLabel: { ru: 'Перейти к продавцу', uk: 'Перейти до продавця', en: 'Visit Seller' },
+    isDemoItem: true,
   },
   {
     id: 'prod-velvet-cloth',
@@ -50,8 +49,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     },
     sellerName: { ru: 'Ателье «Тихий Свод»', uk: 'Ательє «Тихе Склепіння»', en: 'Quiet Vault Atelier' },
     sellerLocation: { ru: 'Львов', uk: 'Львів', en: 'Lviv' },
-    externalUrl: 'https://example.org/arcana-catalog/velvet-cloth',
-    contactLabel: { ru: 'Связаться с мастерской', uk: 'Зв’язатися з майстернею', en: 'Contact Workshop' },
+    isDemoItem: true,
   },
   {
     id: 'prod-solar-astrolabe-journal',
@@ -72,8 +70,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     },
     sellerName: { ru: 'Издательство «Тихий Лист»', uk: 'Видавництво «Тихий Аркуш»', en: 'Quiet Leaf Press' },
     sellerLocation: { ru: 'Одесса', uk: 'Одеса', en: 'Odesa' },
-    externalUrl: 'https://example.org/arcana-catalog/solar-journal',
-    contactLabel: { ru: 'Открыть страницу товара', uk: 'Відкрити сторінку товару', en: 'Open Product Page' },
+    isDemoItem: true,
   },
   {
     id: 'prod-beeswax-candles',
@@ -94,7 +91,6 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     },
     sellerName: { ru: 'Пасека «Светлый Воск»', uk: 'Пасіка «Світлий Віск»', en: 'Bright Wax Apiary' },
     sellerLocation: { ru: 'Карпаты', uk: 'Карпати', en: 'Carpathians' },
-    externalUrl: 'https://example.org/arcana-catalog/beeswax-candles',
-    contactLabel: { ru: 'Заказать у пасеки', uk: 'Замовити у пасіки', en: 'Order from Apiary' },
+    isDemoItem: true,
   },
 ];

@@ -558,7 +558,7 @@ export function App() {
         }}
         className="relative z-10 w-full flex-1 overflow-x-clip touch-pan-y overscroll-x-none"
       >
-        <div className="mx-auto max-w-6xl px-6 pt-7 pb-28 sm:px-10 sm:pt-9 md:px-12 md:pt-10 md:pb-16">
+        <div className="mx-auto max-w-6xl px-4 pt-5 pb-28 sm:px-8 sm:pt-9 md:px-12 md:pt-10 md:pb-16">
           {storageError && (
             <div
               role="alert"

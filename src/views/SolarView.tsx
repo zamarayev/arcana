@@ -544,15 +544,15 @@ export const SolarView: React.FC<SolarViewProps> = ({
                       ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
                       : drawn
                         ? 'border-[#77718D]/35 bg-[#303044] text-[#F5F1F5] hover:border-[#D2B982]/60'
-                        : 'cursor-not-allowed border-[#77718D]/15 bg-[#171923]/50 text-[#77718D]'
+                        : 'cursor-not-allowed border-[#77718D]/20 bg-[#171923]/55 text-[#9D97B0]'
                   }`}
                 >
                   <span className="text-xs font-semibold tabular-nums">
                     {idx === 0 ? t.solar.centralTheme : `${t.solar.monthShort} ${idx}`}
                   </span>
                   <span
-                    className={`mt-0.5 line-clamp-1 text-[10px] tabular-nums ${
-                      isSelected && drawn ? 'text-[#171923]/80' : 'text-[#C9C5D0]'
+                    className={`mt-0.5 line-clamp-1 text-[11px] tabular-nums ${
+                      isSelected && drawn ? 'text-[#171923]' : drawn ? 'text-[#C9C5D0]' : 'text-[#9D97B0]'
                     }`}
                   >
                     {item.dateRangeLabel}
@@ -655,7 +655,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t.spreads.notePlaceholder}
-                className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+                className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
               />
               <button
                 type="button"

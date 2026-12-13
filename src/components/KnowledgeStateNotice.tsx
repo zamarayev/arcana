@@ -61,7 +61,7 @@ export const KnowledgeErrorNotice: React.FC<KnowledgeErrorNoticeProps> = ({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex min-h-[38px] items-center rounded-xl bg-[#D2B982] px-4 py-1.5 text-xs font-semibold text-[#171923] transition-opacity hover:opacity-90"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-[#D2B982] px-4 py-2 text-xs font-semibold text-[#171923] transition-opacity hover:opacity-90 sm:min-h-[38px] sm:py-1.5"
           >
             {t.retry}
           </button>

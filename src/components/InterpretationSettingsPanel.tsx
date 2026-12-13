@@ -133,7 +133,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     onClick={() =>
                       setExpandedInfo((prev) => ({ ...prev, [tr.id]: !prev[tr.id] }))
                     }
-                    className="inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-[#D2B982] hover:underline"
+                    className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-[#D2B982] hover:underline sm:min-h-[32px] sm:text-[11px]"
                   >
                     <span>{copy.limitationsHeading}</span>
                     {infoOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -317,7 +317,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     onClick={() =>
                       setExpandedInfo((prev) => ({ ...prev, [tr.id]: !prev[tr.id] }))
                     }
-                    className="inline-flex min-h-[32px] items-center gap-1 text-[11px] font-medium text-[#D2B982] hover:underline"
+                    className="inline-flex min-h-[44px] items-center gap-1 text-xs font-medium text-[#D2B982] hover:underline sm:min-h-[32px] sm:text-[11px]"
                   >
                     <span>{copy.differenceToggle}</span>
                     {infoOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}

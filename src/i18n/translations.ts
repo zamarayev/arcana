@@ -357,10 +357,11 @@ export const UI_COPY = {
     },
     shop: {
       title: 'Магазин-каталог',
-      subtitle: 'Подборка колод и атрибутики от независимых мастерских. В MVP доступна только витрина с переходом к продавцу — без корзины и встроенной оплаты.',
+      subtitle: 'Ознакомительная демо-витрина колод и атрибутики. Внешние ссылки на магазины, корзина и оплата пока не подключены.',
       searchPlaceholder: 'Поиск товаров...',
       seller: 'Продавец',
-      externalNotice: 'Покупка оформляется напрямую на внешнем сайте или через контакт продавца.',
+      demoShowcaseLabel: 'Демо-экспонат витрины · внешняя ссылка ожидает подтверждения',
+      externalNotice: 'Раздел представлен в ознакомительном демо-режиме до добавления проверенных контактов и адресов мастерских.',
     },
     history: {
       title: 'История и дневник',
@@ -762,10 +763,11 @@ export const UI_COPY = {
     },
     shop: {
       title: 'Крамниця-каталог',
-      subtitle: 'Добірка колод і атрибутики від незалежних майстерень. У MVP доступна лише вітрина з переходом до продавця — без кошика та вбудованої оплати.',
+      subtitle: 'Ознайомча демо-вітрина колод і атрибутики. Зовнішні посилання на крамниці, кошик та оплата поки не підключені.',
       searchPlaceholder: 'Пошук товарів...',
       seller: 'Продавець',
-      externalNotice: 'Купівля оформлюється безпосередньо на зовнішньому сайті або через контакт продавця.',
+      demoShowcaseLabel: 'Демо-експонат вітрини · зовнішнє посилання очікує підтвердження',
+      externalNotice: 'Розділ подано в ознайомчому демо-режимі до додавання перевірених контактів і адрес майстерень.',
     },
     history: {
       title: 'Історія та щоденник',
@@ -1167,10 +1169,11 @@ export const UI_COPY = {
     },
     shop: {
       title: 'Catalog Shop',
-      subtitle: 'Curated decks and practice items from independent workshops. External links only — no built-in cart or payments.',
+      subtitle: 'Preview catalog showcase of decks and ritual tools. External store links, cart, and checkout are not connected yet.',
       searchPlaceholder: 'Search catalog...',
       seller: 'Seller',
-      externalNotice: 'Purchases are completed directly on the seller’s external page.',
+      demoShowcaseLabel: 'Demo showcase item · external seller link pending',
+      externalNotice: 'This catalog is displayed as a non-transactional preview until verified workshop URLs are added.',
     },
     history: {
       title: 'History & Journal',

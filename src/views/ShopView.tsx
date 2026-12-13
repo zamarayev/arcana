@@ -37,7 +37,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
       </div>
 
       {/* Category & search filters */}
-      <div className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-5">
+      <div className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-4 sm:p-5">
         <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#AAA5B8]" />
           <input
@@ -45,14 +45,14 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.shop.searchPlaceholder}
-            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
           />
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => setSelectedCategory('all')}
-            className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+            className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[40px] sm:py-1.5 ${
               selectedCategory === 'all'
                 ? 'bg-[#D2B982] text-[#171923]'
                 : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -65,7 +65,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
               key={cat.slug}
               type="button"
               onClick={() => setSelectedCategory(cat.slug)}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[40px] sm:py-1.5 ${
                 selectedCategory === cat.slug
                   ? 'bg-[#D2B982] text-[#171923]'
                   : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -77,7 +77,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
         </div>
       </div>
 
-      {/* Products Grid — catalog only, NO cart/checkout/payments */}
+      {/* Products Grid — honest demo showcase when external links are pending */}
       {filteredProducts.length === 0 ? (
         <div className="rounded-2xl border border-[#77718D]/20 bg-[#222438] p-8 text-center text-sm text-[#C9C5D0]">
           {t.common.noResults}
@@ -88,6 +88,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
             const catLabel =
               PRODUCT_CATEGORIES.find((c) => c.slug === product.category)?.label[locale] ?? '';
             const prodName = pickLocalized(product.name, locale);
+            const hasVerifiedUrl = Boolean(product.externalUrl && !product.isDemoItem);
             return (
               <article
                 key={product.id}
@@ -113,7 +114,7 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                   )}
                 </div>
 
-                <div className="flex flex-1 flex-col justify-between p-5 sm:p-6">
+                <div className="flex flex-1 flex-col justify-between p-4 sm:p-6">
                   <div>
                     <div className="flex items-center justify-between gap-2 text-xs text-[#C9C5D0]">
                       <span>{catLabel}</span>
@@ -134,15 +135,21 @@ export const ShopView: React.FC<ShopViewProps> = ({ locale }) => {
                       <span className="font-semibold text-[#F5F1F5]">{t.shop.seller}: </span>
                       {pickLocalized(product.sellerName, locale)} · {pickLocalized(product.sellerLocation, locale)}
                     </div>
-                    <a
-                      href={product.externalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D2B982]/55 bg-[#222438] px-4 py-2.5 text-sm font-medium text-[#D2B982] transition-colors hover:bg-[#D2B982] hover:text-[#171923]"
-                    >
-                      <span>{pickLocalized(product.contactLabel, locale)}</span>
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
+                    {hasVerifiedUrl && product.externalUrl ? (
+                      <a
+                        href={product.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#D2B982]/55 bg-[#222438] px-4 py-2.5 text-sm font-medium text-[#D2B982] transition-colors hover:bg-[#D2B982] hover:text-[#171923]"
+                      >
+                        <span>{pickLocalized(product.contactLabel, locale)}</span>
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
+                    ) : (
+                      <p className="rounded-xl border border-[#77718D]/25 bg-[#222438] px-3.5 py-2.5 text-xs leading-relaxed text-[#AAA5B8]">
+                        {t.shop.demoShowcaseLabel}
+                      </p>
+                    )}
                   </div>
                 </div>
               </article>

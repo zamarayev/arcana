@@ -272,7 +272,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`min-h-[38px] rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:min-h-[38px] sm:py-1.5 ${
                     isSelected
                       ? 'border-[#D2B982] bg-[#D2B982] text-[#171923]'
                       : hasReading
@@ -397,7 +397,7 @@ export const DailyView: React.FC<DailyViewProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t.spreads.notePlaceholder}
-                className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+                className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button

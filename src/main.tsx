@@ -22,26 +22,48 @@ import { registerSW } from 'virtual:pwa-register';
 import './index.css';
 import App from './App';
 
-if (import.meta.env.PROD) {
-  registerSW({
-    immediate: true,
-    onRegisteredSW(_swUrl, registration) {
-      if (registration) {
-        void registration.update();
-      }
-    },
-  });
-} else if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .getRegistrations()
-      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
-      .catch(() => undefined);
-  });
+export async function clearLegacyServiceWorkerCaches(): Promise<void> {
+  try {
+    if (typeof caches !== 'undefined') {
+      await caches.delete('arcana-shell-v3');
+    }
+  } catch {
+    // Ignore Cache Storage failures in restricted or non-browser environments
+  }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>
-);
+export function initAppServiceWorker(): void {
+  if (import.meta.env.PROD) {
+    void clearLegacyServiceWorkerCaches();
+    registerSW({
+      immediate: true,
+      onRegisteredSW(_swUrl, registration) {
+        void clearLegacyServiceWorkerCaches();
+        if (registration) {
+          void registration.update();
+        }
+      },
+    });
+  } else if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof window !== 'undefined') {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .catch(() => undefined);
+    });
+  }
+}
+
+if (typeof window !== 'undefined') {
+  initAppServiceWorker();
+}
+
+const rootElement = typeof document !== 'undefined' ? document.getElementById('root') : null;
+if (rootElement) {
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+}
+

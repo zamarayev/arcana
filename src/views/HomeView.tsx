@@ -83,20 +83,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div className="space-y-10">
       {/* Hero & Standalone Daily Ritual Split */}
       <section className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-        <div className="relative overflow-hidden rounded-2xl border border-[#77718D]/25 bg-[#222438] lg:col-span-7">
+        <div className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-2xl border border-[#77718D]/25 bg-[#222438] lg:col-span-7">
           {!heroError ? (
             <img
               src={HERO_IMAGE_URL}
               alt="ARCANA Tarot Altar"
               referrerPolicy="no-referrer"
               onError={() => setHeroError(true)}
-              className="h-56 w-full object-cover sm:h-64 lg:h-full lg:min-h-[340px]"
+              className="absolute inset-0 h-full w-full object-cover"
             />
           ) : (
-            <div className="h-56 w-full bg-gradient-to-br from-[#222438] via-[#1B1D2E] to-[#171923] lg:h-full lg:min-h-[340px]" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#222438] via-[#1B1D2E] to-[#171923]" />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#171923] via-[#171923]/75 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
+          <div className="absolute inset-0 bg-gradient-to-t from-[#171923] via-[#171923]/80 to-[#171923]/25" />
+          <div className="relative z-10 p-5 pt-24 sm:p-8 sm:pt-28">
             <h1 className="font-display text-3xl leading-tight font-semibold text-[#F5F1F5] sm:text-4xl">
               {greetingHeading}
             </h1>
@@ -115,7 +115,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenCatalog}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#77718D]/40 bg-[#171923]/80 px-4 py-2.5 text-sm font-medium text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#77718D]/40 bg-[#171923]/85 px-4 py-2.5 text-sm font-medium text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982]"
               >
                 <span>{t.home.catalogTitle}</span>
                 <ArrowRight className="h-4 w-4 text-[#D2B982]" />
@@ -125,7 +125,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
 
         {/* Standalone Daily Quick Reading Card */}
-        <div className="flex flex-col justify-between rounded-2xl border border-[#77718D]/25 bg-[#303044]/70 p-6 lg:col-span-5">
+        <div className="flex flex-col justify-between rounded-2xl border border-[#77718D]/25 bg-[#303044]/70 p-5 sm:p-6 lg:col-span-5">
           <div>
             <p className="text-xs font-medium text-[#D2B982]">{t.daily.todayLabel}</p>
             <h2 className="font-display mt-1 text-2xl font-semibold text-[#F5F1F5]">
@@ -172,7 +172,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
             </div>
           ) : (
-            <div className="mt-6 flex items-center justify-between gap-4 border-t border-[#77718D]/25 pt-5">
+            <div className="mt-6 flex flex-col items-start gap-4 border-t border-[#77718D]/25 pt-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-xs leading-relaxed text-[#C9C5D0]">
                 {t.daily.subtitle}
               </div>

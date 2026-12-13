@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import indexHtml from '../../index.html?raw';
+import packageJsonRaw from '../../package.json?raw';
 import mainSource from '../main.tsx?raw';
 import viteConfigSource from '../../vite.config.ts?raw';
 import manifestJson from '../../public/manifest.webmanifest?raw';
@@ -10,6 +11,12 @@ import pwaMaskable512Url from '../../public/pwa-maskable-512x512.png?inline';
 import arcanaIconSvg from '../../public/arcana-icon.svg?raw';
 import { UI_COPY } from '../i18n/translations';
 
+vi.mock('virtual:pwa-register', () => ({
+  registerSW: vi.fn(),
+}));
+
+import { clearLegacyServiceWorkerCaches } from '../main';
+
 const ICON_DATA_BY_SRC: Record<string, string> = {
   '/pwa-192x192.png': pwa192Url,
   '/pwa-512x512.png': pwa512Url,
@@ -17,7 +24,11 @@ const ICON_DATA_BY_SRC: Record<string, string> = {
   '/arcana-icon.svg': arcanaIconSvg,
 };
 
-describe('Batch 6B.4 — Local Fonts, PNG PWA Icons, Manifest & Offline-First SW Config', () => {
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('Batch 6B.4 & 6B.4a — Local Fonts, PNG PWA Icons, Manifest & Offline-First SW Config', () => {
   it('removes external Google Fonts CDN links and includes apple-touch-icon & iOS PWA meta tags in index.html', () => {
     expect(indexHtml).not.toMatch(/fonts\.googleapis\.com/i);
     expect(indexHtml).not.toMatch(/fonts\.gstatic\.com/i);
@@ -89,7 +100,7 @@ describe('Batch 6B.4 — Local Fonts, PNG PWA Icons, Manifest & Offline-First SW
     expect(enValues).not.toMatch(/[\u0400-\u04FF]/);
   });
 
-  it('configures Workbox precache for shell/JS/CSS/woff2 only and bounded runtime cache for viewed card WebPs', () => {
+  it('configures Workbox precache for shell/JS/CSS/woff2 only, bounded runtime cache, and disables devOptions', () => {
     expect(viteConfigSource).toContain('VitePWA(');
     expect(viteConfigSource).toContain('assets/*.{js,css,woff2}');
     expect(viteConfigSource).toContain("'assets/*.webp'");
@@ -97,5 +108,28 @@ describe('Batch 6B.4 — Local Fonts, PNG PWA Icons, Manifest & Offline-First SW
     expect(viteConfigSource).toContain("cacheName: 'arcana-card-art-v1'");
     expect(viteConfigSource).toContain('maxEntries: 40');
     expect(viteConfigSource).toContain('arcanaPruneDistAistudioDuplicatesPlugin');
+    expect(viteConfigSource).not.toMatch(/devOptions\s*:\s*\{[^}]*enabled\s*:\s*true/s);
+  });
+
+  it('places vite-plugin-pwa in devDependencies (not dependencies) in package.json', () => {
+    const pkg = JSON.parse(packageJsonRaw) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    expect(pkg.dependencies?.['vite-plugin-pwa']).toBeUndefined();
+    expect(pkg.devDependencies?.['vite-plugin-pwa']).toBeDefined();
+  });
+
+  it('deletes stale arcana-shell-v3 cache in try/catch during SW registration without throwing on errors', async () => {
+    const deleteMock = vi.fn().mockResolvedValue(true);
+    vi.stubGlobal('caches', { delete: deleteMock });
+
+    await clearLegacyServiceWorkerCaches();
+    expect(deleteMock).toHaveBeenCalledWith('arcana-shell-v3');
+
+    const failingDelete = vi.fn().mockRejectedValue(new Error('CacheStorage restricted'));
+    vi.stubGlobal('caches', { delete: failingDelete });
+    await expect(clearLegacyServiceWorkerCaches()).resolves.toBeUndefined();
+    expect(mainSource).toContain("caches.delete('arcana-shell-v3')");
   });
 });

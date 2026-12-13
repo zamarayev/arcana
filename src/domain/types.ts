@@ -335,6 +335,7 @@ export interface ShopProduct {
   description: LocalizedText;
   sellerName: LocalizedText;
   sellerLocation: LocalizedText;
-  externalUrl: string;
-  contactLabel: LocalizedText;
+  externalUrl?: string;
+  contactLabel?: LocalizedText;
+  isDemoItem?: boolean;
 }

@@ -920,7 +920,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                           {t.encyclopedia.correspondenceKinds[corr.kind]}
                         </p>
                         {corrTrad && (
-                          <span className="text-[10px] text-[#AAA5B8]">
+                          <span className="text-[11px] text-[#AAA5B8]">
                             {resolveText(corrTrad.name, locale).text}
                           </span>
                         )}
@@ -961,7 +961,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setSymbolismOpen((prev) => !prev)}
-                    className="flex min-h-[42px] w-full items-center justify-between px-4 py-2 text-left text-xs font-semibold text-[#D2B982]"
+                    className="flex min-h-[44px] w-full items-center justify-between px-4 py-2 text-left text-xs font-semibold text-[#D2B982]"
                   >
                     <span>
                       {t.encyclopedia.atomicSymbolismTitle} ({symbolismList.length})
@@ -1126,7 +1126,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSphereOrientation('upright')}
-                      className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                      className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] sm:py-1 ${
                         effectiveSphereOrientation === 'upright'
                           ? 'bg-[#D2B982] text-[#171923]'
                           : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -1137,7 +1137,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setSphereOrientation('reversed')}
-                      className={`min-h-[34px] rounded-lg px-3 py-1 text-xs font-medium transition-colors ${
+                      className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors sm:min-h-[36px] sm:py-1 ${
                         effectiveSphereOrientation === 'reversed'
                           ? 'bg-[#B8A6A0] text-[#171923]'
                           : 'text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -1207,7 +1207,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSourcesOpen((prev) => !prev)}
-                  className="flex min-h-[40px] w-full items-center justify-between px-3.5 py-2 text-left text-xs font-medium text-[#D2B982]"
+                  className="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left text-xs font-medium text-[#D2B982]"
                 >
                   <span>
                     {t.encyclopedia.sourcesAndClaimsBtn} ({provenance.sources.length})
@@ -1304,7 +1304,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.encyclopedia.searchPlaceholder}
-            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
           />
         </div>
 
@@ -1317,7 +1317,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 setArcanaFilter(type);
                 if (type === 'major') setSuitFilter('all');
               }}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium sm:min-h-[40px] sm:py-1.5 ${
                 arcanaFilter === type
                   ? 'bg-[#D2B982] text-[#171923]'
                   : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -1342,7 +1342,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                   setSuitFilter(suit);
                   if (suit !== 'all') setArcanaFilter('minor');
                 }}
-                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium ${
+                className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium sm:min-h-[40px] sm:py-1.5 ${
                   suitFilter === suit
                     ? 'border border-[#D2B982] bg-[#303044] text-[#D2B982]'
                     : 'bg-[#171923]/70 text-[#C9C5D0] hover:text-[#F5F1F5]'

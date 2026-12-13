@@ -456,7 +456,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
               <button
                 type="button"
                 onClick={handleCopyPrompt}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#D2B982]/40 bg-[#171923] px-3 py-1.5 text-xs font-medium text-[#D2B982] hover:bg-[#D2B982]/10"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D2B982]/40 bg-[#171923] px-3.5 py-2 text-xs font-medium text-[#D2B982] hover:bg-[#D2B982]/10 sm:min-h-[38px] sm:px-3 sm:py-1.5"
               >
                 {copiedPrompt ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copiedPrompt ? t.spreads.aiPromptCopied : t.spreads.aiPromptCopy}</span>

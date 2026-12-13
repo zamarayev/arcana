@@ -369,7 +369,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 value={editNote}
                 onChange={(e) => setEditNote(e.target.value)}
                 placeholder={t.spreads.notePlaceholder}
-                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
               />
             </div>
 
@@ -383,7 +383,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                 value={editTags}
                 onChange={(e) => setEditTags(e.target.value)}
                 placeholder={t.spreads.tagsPlaceholder}
-                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
               />
             </div>
 
@@ -421,7 +421,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.history.searchPlaceholder}
-            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
           />
         </div>
 
@@ -438,7 +438,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               key={item.id}
               type="button"
               onClick={() => setFilter(item.id)}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[40px] sm:py-1.5 ${
                 filter === item.id
                   ? 'bg-[#D2B982] text-[#171923]'
                   : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'

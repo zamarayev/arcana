@@ -92,7 +92,7 @@ export const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
         <p
           className={
             compact
-              ? 'text-[10px] leading-relaxed text-[#AAA5B8]'
+              ? 'text-[11px] leading-relaxed text-[#AAA5B8]'
               : 'text-[11px] leading-relaxed text-[#AAA5B8]'
           }
         >

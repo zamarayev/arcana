@@ -30,7 +30,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       onClick={() => void install()}
       className={
         compact
-          ? 'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-[#D2B982]/50 bg-[#222438] px-2.5 text-xs font-semibold text-[#D2B982] transition-colors hover:border-[#D2B982] focus-visible:outline-2 focus-visible:outline-[#D2B982]'
+          ? 'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#D2B982]/50 bg-[#222438] px-2.5 text-xs font-semibold text-[#D2B982] transition-colors hover:border-[#D2B982] focus-visible:outline-2 focus-visible:outline-[#D2B982] md:min-h-[40px]'
           : 'inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D2B982] px-4 py-2.5 text-sm font-semibold text-[#171923] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-[#F5F1F5]'
       }
     >
@@ -43,7 +43,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       onClick={() => setShowIOSGuide(true)}
       className={
         compact
-          ? 'inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-[#77718D]/40 bg-[#222438] px-2.5 text-xs font-semibold text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982]'
+          ? 'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#77718D]/40 bg-[#222438] px-2.5 text-xs font-semibold text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982] md:min-h-[40px]'
           : 'inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#77718D]/40 bg-[#303044] px-4 py-2.5 text-sm font-semibold text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982]'
       }
     >

@@ -191,7 +191,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
             value={settings.displayName}
             onChange={(e) => onUpdateSettings({ ...settings, displayName: e.target.value })}
             placeholder={t.profile.namePlaceholder}
-            className="mt-1.5 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-4 py-3 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+            className="mt-1.5 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-4 py-3 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
           />
         </div>
 

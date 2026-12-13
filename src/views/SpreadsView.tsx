@@ -509,7 +509,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder={t.spreads.questionPlaceholder}
-              className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-4 py-3 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+              className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-4 py-3 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
             />
           </div>
 
@@ -753,7 +753,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={t.spreads.notePlaceholder}
-                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
               />
             </div>
 
@@ -767,7 +767,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                 value={tagsInput}
                 onChange={(e) => setTagsInput(e.target.value)}
                 placeholder={t.spreads.tagsPlaceholder}
-                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+                className="mt-2 w-full rounded-xl border border-[#77718D]/35 bg-[#171923] px-3.5 py-2.5 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
               />
             </div>
 
@@ -846,7 +846,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={t.spreads.searchPlaceholder}
-            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#77718D] focus:border-[#D2B982] focus:outline-none"
+            className="w-full rounded-xl border border-[#77718D]/35 bg-[#171923] py-3 pr-4 pl-10 text-sm text-[#F5F1F5] placeholder-[#AAA5B8] focus:border-[#D2B982] focus:outline-none"
           />
         </div>
 
@@ -857,7 +857,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+              className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[40px] sm:py-1.5 ${
                 selectedCategory === 'all'
                   ? 'bg-[#D2B982] text-[#171923]'
                   : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -870,7 +870,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.slug)}
-                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[40px] sm:py-1.5 ${
                   selectedCategory === cat.slug
                     ? 'bg-[#D2B982] text-[#171923]'
                     : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'
@@ -891,7 +891,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                 key={period}
                 type="button"
                 onClick={() => setSelectedPeriodFilter(period)}
-                className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-medium transition-colors sm:min-h-[40px] sm:py-1.5 ${
                   selectedPeriodFilter === period
                     ? 'bg-[#D2B982] text-[#171923]'
                     : 'bg-[#303044] text-[#C9C5D0] hover:text-[#F5F1F5]'

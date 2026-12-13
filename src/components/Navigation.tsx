@@ -41,7 +41,7 @@ export const Navigation: React.FC<NavigationProps> = ({
     <>
       {/* Desktop Top Bar — 3-zone contract */}
       <header className="sticky top-0 z-30 border-b border-[#77718D]/20 bg-[#171923]/98 [transform:translate3d(0,0,0)]">
-        <div className="mx-auto flex h-12 max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 md:h-16">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:gap-6 sm:px-6 md:h-16 md:gap-8">
           {/* Zone 1: Brand Wordmark */}
           <button
             type="button"
@@ -81,7 +81,7 @@ export const Navigation: React.FC<NavigationProps> = ({
               aria-pressed={isSoundOn}
               aria-label={isSoundOn ? t.common.soundOn : t.common.soundOff}
               title={isSoundOn ? t.common.soundOn : t.common.soundOff}
-              className={`inline-flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-[#D2B982] ${
+              className={`inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-[#D2B982] md:min-h-[40px] md:min-w-[40px] ${
                 isSoundOn
                   ? 'border-[#D2B982]/70 bg-[#D2B982]/15 text-[#D2B982]'
                   : 'border-[#77718D]/35 bg-[#222438] text-[#C9C5D0] hover:border-[#D2B982]/60 hover:text-[#F5F1F5]'
@@ -101,7 +101,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             <button
               type="button"
               onClick={onToggleLocale}
-              className="inline-flex min-h-[40px] min-w-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[#77718D]/35 bg-[#222438] px-2.5 text-xs font-semibold text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982] md:hidden"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg border border-[#77718D]/35 bg-[#222438] px-2.5 text-xs font-semibold text-[#F5F1F5] transition-colors hover:border-[#D2B982]/60 focus-visible:outline-2 focus-visible:outline-[#D2B982] md:hidden"
               aria-label="Switch language"
             >
               {locale.toUpperCase()}
@@ -136,7 +136,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 }`}
               >
                 <Icon className="h-5 w-5" />
-                <span className="max-w-full truncate text-[10px] font-medium tracking-tight">
+                <span className="max-w-full truncate px-0.5 text-[11px] leading-tight font-medium tracking-tight">
                   {label}
                 </span>
                 <span
