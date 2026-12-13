@@ -1,4 +1,4 @@
-import React, { Component, Suspense, createContext, lazy, useContext, useMemo } from 'react';
+import React, { Component, Suspense, createContext, lazy, useContext } from 'react';
 import { RefreshCw, RotateCcw } from 'lucide-react';
 import type { Locale } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
@@ -69,19 +69,25 @@ export function lazyWithRetry<T extends React.ComponentType<any>>(
   const retryDelayMs = options?.retryDelayMs ?? 20;
   const createLazy = options?.lazyImpl ?? lazy;
 
+  const lazyByGeneration = new Map<number, ReturnType<typeof lazy>>();
+  const getLazy = (generation: number) => {
+    let c = lazyByGeneration.get(generation);
+    if (!c) {
+      c = createLazy(() =>
+        loadWithAutoRetry(loader, {
+          maxAutoRetries,
+          retryDelayMs,
+          generation,
+        })
+      );
+      lazyByGeneration.set(generation, c);
+    }
+    return c;
+  };
+
   const RetryableLazyComponent: React.FC<React.ComponentProps<T>> = (props) => {
     const generation = useContext(LazyRetryContext);
-    const LazyComponent = useMemo(
-      () =>
-        createLazy(() =>
-          loadWithAutoRetry(loader, {
-            maxAutoRetries,
-            retryDelayMs,
-            generation,
-          })
-        ),
-      [generation]
-    );
+    const LazyComponent = getLazy(generation);
     return <LazyComponent {...props} />;
   };
 

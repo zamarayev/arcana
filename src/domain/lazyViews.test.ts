@@ -1,5 +1,5 @@
 import React, { lazy } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import appSource from '../App.tsx?raw';
 import {
@@ -176,5 +176,76 @@ describe('Secondary screen code splitting & LazyViewBoundary', () => {
 
     boundary.handleReload();
     expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls lazyImpl only once across repeated renders with the same generation and recreates only on a new generation', () => {
+    const mockLazy = vi.fn(() => {
+      const MockComp: React.FC<{ marker: string }> = ({ marker }) =>
+        React.createElement('div', null, marker);
+      return MockComp;
+    }) as unknown as typeof lazy;
+
+    const RetryableComp = lazyWithRetry(
+      async () => ({
+        default: ({ marker }: { marker: string }) => React.createElement('div', null, marker),
+      }),
+      { lazyImpl: mockLazy, retryDelayMs: 0 }
+    );
+
+    const firstRender = renderToStaticMarkup(
+      React.createElement(
+        LazyRetryContext.Provider,
+        { value: 0 },
+        React.createElement(RetryableComp, { marker: 'render-1' })
+      )
+    );
+    const secondRender = renderToStaticMarkup(
+      React.createElement(
+        LazyRetryContext.Provider,
+        { value: 0 },
+        React.createElement(RetryableComp, { marker: 'render-2' })
+      )
+    );
+
+    expect(firstRender).toContain('render-1');
+    expect(secondRender).toContain('render-2');
+    expect(mockLazy).toHaveBeenCalledTimes(1);
+
+    const nextGenRender = renderToStaticMarkup(
+      React.createElement(
+        LazyRetryContext.Provider,
+        { value: 1 },
+        React.createElement(RetryableComp, { marker: 'render-3' })
+      )
+    );
+    expect(nextGenRender).toContain('render-3');
+    expect(mockLazy).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders a lazy screen to completion using real React.lazy and an immediately resolving import() without infinite loading', async () => {
+    const LazyShopView = lazyWithRetry(
+      () => import('../views/ShopView').then((m) => ({ default: m.ShopView })),
+      { maxAutoRetries: 0, retryDelayMs: 0 }
+    );
+
+    const streamErrors: unknown[] = [];
+    const stream = await renderToReadableStream(
+      React.createElement(LazyViewBoundary, {
+        locale: 'ru',
+        resetKey: 'none:shop',
+        children: React.createElement(LazyShopView, { locale: 'ru' }),
+      }),
+      {
+        onError(error) {
+          streamErrors.push(error);
+        },
+      }
+    );
+    await stream.allReady;
+    const html = await new Response(stream).text();
+
+    expect(streamErrors).toEqual([]);
+    expect(html).toContain(UI_COPY.ru.shop.title);
+    expect(html).not.toContain(UI_COPY.ru.common.chunkLoadErrorTitle);
   });
 });
