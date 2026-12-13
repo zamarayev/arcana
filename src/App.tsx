@@ -1,5 +1,5 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LazyViewBoundary } from './components/LazyViewBoundary';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LazyViewBoundary, lazyWithRetry } from './components/LazyViewBoundary';
 import { Navigation, type MainTab } from './components/Navigation';
 import { ScreenBackdrop } from './components/ScreenBackdrop';
 import { resolveActiveScreenKey } from './data/backgrounds';
@@ -27,25 +27,25 @@ import {
 import { HomeView } from './views/HomeView';
 import { useAmbientAudio } from './hooks/useAmbientAudio';
 
-const SpreadsView = lazy(() =>
+const SpreadsView = lazyWithRetry(() =>
   import('./views/SpreadsView').then((m) => ({ default: m.SpreadsView }))
 );
-const DailyView = lazy(() =>
+const DailyView = lazyWithRetry(() =>
   import('./views/DailyView').then((m) => ({ default: m.DailyView }))
 );
-const SolarView = lazy(() =>
+const SolarView = lazyWithRetry(() =>
   import('./views/SolarView').then((m) => ({ default: m.SolarView }))
 );
-const EncyclopediaView = lazy(() =>
+const EncyclopediaView = lazyWithRetry(() =>
   import('./views/EncyclopediaView').then((m) => ({ default: m.EncyclopediaView }))
 );
-const ShopView = lazy(() =>
+const ShopView = lazyWithRetry(() =>
   import('./views/ShopView').then((m) => ({ default: m.ShopView }))
 );
-const HistoryView = lazy(() =>
+const HistoryView = lazyWithRetry(() =>
   import('./views/HistoryView').then((m) => ({ default: m.HistoryView }))
 );
-const ProfileView = lazy(() =>
+const ProfileView = lazyWithRetry(() =>
   import('./views/ProfileView').then((m) => ({ default: m.ProfileView }))
 );
 

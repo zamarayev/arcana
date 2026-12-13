@@ -2,6 +2,7 @@ import React from 'react';
 import { BookOpen, Clock, Compass, Home, ShoppingBag, User, Volume2, VolumeX } from 'lucide-react';
 import type { Locale } from '../domain/types';
 import { UI_COPY } from '../i18n/translations';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export type MainTab = 'home' | 'spreads' | 'shop' | 'history' | 'profile';
 
@@ -88,6 +89,7 @@ export const Navigation: React.FC<NavigationProps> = ({
             >
               {isSoundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
             </button>
+            <PWAInstallButton locale={locale} compact />
             <button
               type="button"
               onClick={onOpenDaily}

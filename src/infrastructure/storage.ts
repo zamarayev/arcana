@@ -1,4 +1,4 @@
-import { migrateLegacyReadings } from '../data/knowledge/cardsV4';
+import { needsLegacyReadingMigration } from '../data/knowledge/legacyCardIdMap';
 import type {
   InterpretationConfigSnapshot,
   ReadingRecord,
@@ -794,11 +794,27 @@ function loadSettingsFromFallback(): UserSettings {
   return readFallback().settings ?? DEFAULT_SETTINGS;
 }
 
+async function safeMigrateReadings(readings: ReadingRecord[]): Promise<ReadingRecord[]> {
+  if (readings.length === 0 || !needsLegacyReadingMigration(readings)) {
+    return readings;
+  }
+  try {
+    const { migrateLegacyReadings } = await import('../data/knowledge/cardsV4');
+    return (await migrateLegacyReadings(readings)).migrated;
+  } catch (err) {
+    console.warn(
+      '[arcana/storage] Failed to migrate legacy readings; returning unmigrated readings:',
+      err
+    );
+    return readings;
+  }
+}
+
 async function loadReadingsFromFallback(): Promise<ReadingRecord[]> {
   const raw = readFallback()
     .readings.filter((r) => !r.deletedAt)
     .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-  return (await migrateLegacyReadings(raw)).migrated;
+  return safeMigrateReadings(raw);
 }
 
 function loadSyncQueueCountFromFallback(): number {
@@ -959,7 +975,7 @@ export async function loadReadings(): Promise<ReadingRecord[]> {
             const active = mergedAll
               .filter((r) => !r.deletedAt)
               .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
-            const migrated = (await migrateLegacyReadings(active)).migrated;
+            const migrated = await safeMigrateReadings(active);
             if (!settled) {
               settled = true;
               resolve(migrated);
@@ -1248,8 +1264,18 @@ export async function importLocalData(jsonText: string): Promise<ImportLocalData
       continue;
     }
 
-    const { migrated } = await migrateLegacyReadings([rawItem]);
-    const migratedItem = migrated[0];
+    let migratedItem: ReadingRecord | undefined = rawItem;
+    if (needsLegacyReadingMigration([rawItem])) {
+      try {
+        const { migrateLegacyReadings } = await import('../data/knowledge/cardsV4');
+        const { migrated } = await migrateLegacyReadings([rawItem]);
+        migratedItem = migrated[0];
+      } catch (err) {
+        console.warn('[arcana/storage] Failed to migrate imported reading:', err);
+        failedCount += 1;
+        continue;
+      }
+    }
     if (!migratedItem || !isValidImportReading(migratedItem)) {
       failedCount += 1;
       continue;

@@ -1,18 +1,38 @@
 {
+  "id": "/",
   "name": "ARCANA — Таро и практики",
   "short_name": "ARCANA",
   "description": "Mobile-first PWA-платформа Таро: расклады, соляр 13 карт, энциклопедия 78 карт и офлайн-дневник.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#171923",
   "theme_color": "#171923",
   "orientation": "portrait-primary",
   "icons": [
     {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "/arcana-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

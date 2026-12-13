@@ -814,4 +814,132 @@ describe('Local Storage Reliability (IndexedDB + Fallback)', () => {
     expect(toggled.baseInterpretationSystem).toBe('arcana_editorial');
     expect(toggled.enabledAdditionalTraditions).toEqual(['thoth', 'jungian_lens']);
   });
+
+  it('(a) returns unmigrated readings with console.warn when migrateLegacyReadings rejects in loadReadings (IDB and fallback)', async () => {
+    const cardsV4Module = await import('../data/knowledge/cardsV4');
+    const migrateSpy = vi
+      .spyOn(cardsV4Module, 'migrateLegacyReadings')
+      .mockRejectedValue(new Error('Chunk load failed'));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const legacyReading = makeReading('legacy-idb-1', '2026-12-01T10:00:00.000Z', {
+      cards: [
+        {
+          positionId: 'pos-1',
+          positionKey: 'general',
+          positionName: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          positionDescription: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          cardId: 'major-0',
+          cardName: { ru: 'Шут', uk: 'Блазень', en: 'The Fool' },
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: { ru: 'Текст', uk: 'Текст', en: 'Text' },
+        },
+      ],
+    });
+
+    // 1. IndexedDB path
+    const mock = createMockIndexedDB({ initialReadings: [legacyReading] });
+    vi.stubGlobal('window', {
+      localStorage: createMemoryStorage(),
+      indexedDB: mock.indexedDB,
+    });
+
+    const idbLoaded = await loadReadings();
+    expect(idbLoaded).toHaveLength(1);
+    expect(idbLoaded[0].id).toBe('legacy-idb-1');
+    expect(idbLoaded[0].cards[0].cardId).toBe('major-0');
+    expect(migrateSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalled();
+
+    // 2. localStorage fallback path (no IndexedDB)
+    closeDatabaseConnection();
+    const ls = createMemoryStorage();
+    ls.setItem(FALLBACK_KEY, JSON.stringify({ readings: [legacyReading], syncQueue: [] }));
+    vi.stubGlobal('window', { localStorage: ls });
+
+    const fbLoaded = await loadReadings();
+    expect(fbLoaded).toHaveLength(1);
+    expect(fbLoaded[0].id).toBe('legacy-idb-1');
+    expect(migrateSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('(b) still exports unmigrated readings in exportAllLocalData when migrateLegacyReadings rejects', async () => {
+    const cardsV4Module = await import('../data/knowledge/cardsV4');
+    vi.spyOn(cardsV4Module, 'migrateLegacyReadings').mockRejectedValue(
+      new Error('Failed to fetch dynamic knowledge chunk')
+    );
+
+    const legacyReading = makeReading('legacy-export-1', '2026-12-02T10:00:00.000Z', {
+      cards: [
+        {
+          positionId: 'pos-1',
+          positionKey: 'general',
+          positionName: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          positionDescription: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          cardId: 'wands-ace',
+          cardName: { ru: 'Туз Жезлов', uk: 'Туз Жезлів', en: 'Ace of Wands' },
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: { ru: 'Импульс', uk: 'Імпульс', en: 'Spark' },
+        },
+      ],
+    });
+
+    const mock = createMockIndexedDB({ initialReadings: [legacyReading] });
+    vi.stubGlobal('window', {
+      localStorage: createMemoryStorage(),
+      indexedDB: mock.indexedDB,
+    });
+
+    const exportedJson = await exportAllLocalData();
+    const parsed = JSON.parse(exportedJson) as { readings: ReadingRecord[] };
+    expect(parsed.readings).toHaveLength(1);
+    expect(parsed.readings[0].id).toBe('legacy-export-1');
+    expect(parsed.readings[0].cards[0].cardId).toBe('wands-ace');
+  });
+
+  it('(c) counts failedCount per record without aborting importLocalData when migration rejects', async () => {
+    const cardsV4Module = await import('../data/knowledge/cardsV4');
+    const migrateSpy = vi
+      .spyOn(cardsV4Module, 'migrateLegacyReadings')
+      .mockRejectedValueOnce(new Error('Chunk import failure for legacy item'));
+
+    const mock = createMockIndexedDB();
+    vi.stubGlobal('window', {
+      localStorage: createMemoryStorage(),
+      indexedDB: mock.indexedDB,
+    });
+
+    const legacyImportItem = makeReading('import-legacy-fail', '2026-12-03T10:00:00.000Z', {
+      cards: [
+        {
+          positionId: 'pos-1',
+          positionKey: 'general',
+          positionName: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          positionDescription: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          cardId: 'major-1',
+          cardName: { ru: 'Маг', uk: 'Маг', en: 'The Magician' },
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: { ru: 'Воля', uk: 'Воля', en: 'Will' },
+        },
+      ],
+    });
+    const canonicalImportItem = makeReading('import-canonical-ok', '2026-12-04T10:00:00.000Z');
+
+    const result = await importLocalData(
+      JSON.stringify({
+        app: 'ARCANA',
+        schemaVersion: 2,
+        readings: [legacyImportItem, canonicalImportItem],
+      })
+    );
+
+    expect(migrateSpy).toHaveBeenCalledTimes(1);
+    expect(result.failedCount).toBe(1);
+    expect(result.importedCount).toBe(1);
+    const stored = await loadReadings();
+    expect(stored.map((r) => r.id)).toEqual(['import-canonical-ok']);
+  });
 });

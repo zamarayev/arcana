@@ -11,6 +11,7 @@ import type {
 import type { ReadingRecord } from '../../domain/types';
 import { loadRawTarotLibrary } from '../tarotLibrary';
 import { createAsyncCache } from './asyncCache';
+import { resolveLegacyCardIdSync } from './legacyCardIdMap';
 import { makeLocalizedV4 } from './localization';
 
 interface RawLibraryCardV4 {
@@ -232,12 +233,11 @@ export async function migrateLegacyReadings(readings: ReadingRecord[]): Promise<
     return { migrated: [], issues: [] };
   }
 
-  const data = await cardsV4Cache.load();
   const issues: MigrationIssue[] = [];
   const migrated = readings.map((reading) => {
     let changed = false;
     const nextCards = reading.cards.map((card) => {
-      const resolved = resolveCardIdFromLoaded(data, card.cardId);
+      const resolved = resolveLegacyCardIdSync(card.cardId);
       if (!resolved) {
         issues.push({
           id: `mig-${reading.id}-${card.cardId}`,
@@ -250,7 +250,7 @@ export async function migrateLegacyReadings(readings: ReadingRecord[]): Promise<
         return card;
       }
       // Keep canonical json ID for runtime UI compatibility while recording mapping cleanly
-      const canonicalJsonId = data.v4IdToJsonId[resolved];
+      const { canonicalJsonId, v4Id } = resolved;
       if (card.cardId !== canonicalJsonId) {
         changed = true;
         issues.push({
@@ -258,7 +258,7 @@ export async function migrateLegacyReadings(readings: ReadingRecord[]): Promise<
           severity: 'info',
           entityType: 'reading',
           legacyId: card.cardId,
-          message: `Mapped legacy cardId "${card.cardId}" -> "${canonicalJsonId}" (v4: "${resolved}")`,
+          message: `Mapped legacy cardId "${card.cardId}" -> "${canonicalJsonId}" (v4: "${v4Id}")`,
           resolution: 'Migrated in-place while retaining interpretationSnapshot.',
         });
         return { ...card, cardId: canonicalJsonId };

@@ -9,6 +9,7 @@ import type {
 import { UI_COPY } from '../i18n/translations';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
 import { Modal } from '../components/Modal';
+import { PWAInstallButton } from '../components/PWAInstallButton';
 import {
   exportAllLocalData,
   importLocalData,
@@ -117,6 +118,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         </h1>
         <p className="mt-2 text-sm text-[#C9C5D0]">{t.profile.subtitle}</p>
       </div>
+
+      <PWAInstallButton locale={locale} variant="card" />
 
       {/* Language switcher */}
       <section className="rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">

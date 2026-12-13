@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/client" />
 
 declare module 'virtual:arcana-audio' {
   export const PRIMARY_AMBIENT_TRACK: string | null;
