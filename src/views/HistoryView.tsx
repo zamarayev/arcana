@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Download, Search, Trash2 } from 'lucide-react';
 import { getTradition, resolveText } from '../adapters/knowledgeAdapter';
 import { getCardsCatalogCache } from '../data/cards';
+import { resolveReadingContextKey } from '../domain/synthesis';
 import type { Locale, ReadingRecord } from '../domain/types';
 import type { TraditionId } from '../domain/types/knowledge';
 import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
@@ -354,6 +355,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             cards={selectedReading.cards}
             synthesis={selectedReading.synthesisSnapshot}
             interpretationConfig={selectedReading.interpretationConfig}
+            contextKey={resolveReadingContextKey(selectedReading.tags)}
             locale={locale}
           />
 

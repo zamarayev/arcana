@@ -5,6 +5,7 @@ import type {
   InterpretationDisplayMode,
   RecordProvenanceV42,
   SynthesisInteractionType,
+  TraditionId,
 } from './types/knowledge';
 
 export type Locale = 'ru' | 'uk' | 'en';
@@ -185,6 +186,8 @@ export interface TarotCard {
 
 export interface MatchedCardCombination {
   ruleId?: string;
+  traditionId?: TraditionId;
+  traditionName?: LocalizedText;
   cards: [string, string];
   cardNames: [LocalizedText, LocalizedText];
   positionOrders: [number, number];
@@ -209,6 +212,7 @@ export interface OrientationInteractionInsight {
 
 export interface ReadingSynthesis {
   keyCombinations: MatchedCardCombination[];
+  additionalCombinations?: MatchedCardCombination[];
   arcanaRule: {
     kind: 'major + major' | 'major + minor' | 'minor + minor';
     majorCount: number;

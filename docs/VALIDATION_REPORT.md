@@ -17,10 +17,10 @@
 
 ## 2. Покрытие тестами (`npm test` / `vitest run`)
 
-Выполнены все **13 наборов тестов (154/154 тестов пройдены)**:
+Выполнены все **13 наборов тестов (155/155 тестов пройдены)**:
 
 - `src/validation/knowledgePackage.test.ts` — 35 тестов (схемы, целостность v4.2, двусторонний паритет 17 источников по `id`/`sourceType`/`title`/`author`/`year`/`url`, 7 контрольных сценариев, 14 негативных тестов, миграция legacy-записей).
-- `src/domain/interpretationSystem.test.ts` — 46 тестов (двухуровневая система трактований, изоляция RU/UK/EN, `SHOW_PROVENANCE_UI = false` в UI-экранах и проверка `ProvenanceFooter` при включённом флаге).
+- `src/domain/interpretationSystem.test.ts` — 47 тестов (двухуровневая система трактований, изоляция RU/UK/EN, синтез во всех 8 традициях и режиме сравнения, `SHOW_PROVENANCE_UI = false` в UI-экранах и проверка `ProvenanceFooter` при включённом флаге).
 - `src/infrastructure/storage.test.ts` — 15 тестов (IndexedDB на `fake-indexeddb`, fallback-реконсиляция, conflict-safe импорт, деградированная миграция).
 - `src/domain/synthesis.test.ts` — 11 тестов (аудит 60 комбинаций, изоляция традиций, AST).
 - `src/domain/lazyViews.test.ts` — 8 тестов (`React.lazy`, кэширование `lazyByGeneration` по `generation`, SSR `Suspense` smoke test, `lazyWithRetry`, RU/UK/EN fallback и перезагрузка).

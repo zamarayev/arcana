@@ -187,9 +187,19 @@ export const SolarView: React.FC<SolarViewProps> = ({
 
       const synthesisSnapshot =
         effectiveConfig.interpretationDisplayMode === 'additional_only'
-          ? undefined
+          ? effectiveConfig.standaloneTraditionId
+            ? await synthesizeReading(cardsList, {
+                traditionId: effectiveConfig.standaloneTraditionId,
+                contextKey: 'general',
+                spreadName: SOLAR_METHOD_CONFIG.name,
+              })
+            : undefined
           : await synthesizeReading(cardsList, {
               traditionId: effectiveConfig.baseInterpretationSystem,
+              additionalTraditions:
+                effectiveConfig.interpretationDisplayMode === 'comparison'
+                  ? effectiveConfig.enabledAdditionalTraditions
+                  : [],
               contextKey: 'general',
               spreadName: SOLAR_METHOD_CONFIG.name,
             });
@@ -640,6 +650,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
               cards={drawnCards}
               synthesis={savedRecord?.synthesisSnapshot}
               interpretationConfig={savedRecord?.interpretationConfig ?? effectiveConfig}
+              contextKey="general"
               locale={locale}
             />
           )}

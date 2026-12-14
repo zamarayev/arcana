@@ -7,7 +7,7 @@ import {
   shuffleCards,
   type ShuffledDrawItem,
 } from '../domain/deck';
-import { synthesizeReading } from '../domain/synthesis';
+import { resolveReadingContextKey, synthesizeReading } from '../domain/synthesis';
 import type {
   DrawnCardRecord,
   InterpretationConfigSnapshot,
@@ -19,7 +19,7 @@ import type {
   SpreadPeriod,
 } from '../domain/types';
 import { resolveText } from '../adapters/knowledgeAdapter';
-import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
+import type { TraditionId } from '../domain/types/knowledge';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
@@ -193,21 +193,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
     setSessionError(false);
     try {
       const now = new Date().toISOString();
-      const contextSlug = activeSpread.categorySlugs[0];
-      const mappedContext: InterpretationContextKey =
-        contextSlug === 'self'
-          ? 'self_discovery'
-          : contextSlug === 'love' ||
-              contextSlug === 'career' ||
-              contextSlug === 'finance' ||
-              contextSlug === 'family' ||
-              contextSlug === 'friendship' ||
-              contextSlug === 'creativity' ||
-              contextSlug === 'wellbeing' ||
-              contextSlug === 'spirituality' ||
-              contextSlug === 'choices'
-            ? contextSlug
-            : 'general';
+      const mappedContext = resolveReadingContextKey(activeSpread.categorySlugs);
 
       const activeTraditionForReading: TraditionId =
         effectiveConfig.interpretationDisplayMode === 'additional_only'
@@ -216,9 +202,20 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
 
       const synthesisSnapshot =
         effectiveConfig.interpretationDisplayMode === 'additional_only'
-          ? undefined
+          ? effectiveConfig.standaloneTraditionId
+            ? await synthesizeReading(finalCards, {
+                traditionId: effectiveConfig.standaloneTraditionId,
+                contextKey: mappedContext,
+                spreadName: activeSpread.name,
+                question: question.trim() || undefined,
+              })
+            : undefined
           : await synthesizeReading(finalCards, {
               traditionId: effectiveConfig.baseInterpretationSystem,
+              additionalTraditions:
+                effectiveConfig.interpretationDisplayMode === 'comparison'
+                  ? effectiveConfig.enabledAdditionalTraditions
+                  : [],
               contextKey: mappedContext,
               spreadName: activeSpread.name,
               question: question.trim() || undefined,
@@ -742,6 +739,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             cards={savedReading.cards}
             synthesis={savedReading.synthesisSnapshot}
             interpretationConfig={savedReading.interpretationConfig ?? effectiveConfig}
+            contextKey={resolveReadingContextKey(savedReading.tags)}
             locale={locale}
           />
 

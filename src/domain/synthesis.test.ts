@@ -263,12 +263,14 @@ describe('tradition & context isolation in card combinations', () => {
   it('audits all 60 v4.2 curated combinations for card validity, duplicate pairs, AST reachability, and zero cross-tradition leakage', async () => {
     const {
       loadV42CombinationRecords,
+      loadCardsV4,
       loadCardsV4ById,
       TRADITIONS,
     } = await import('../data/knowledge');
 
-    const [combinationRecords, cardsV4ById, synthesisRules] = await Promise.all([
+    const [combinationRecords, cardsV4Bundle, cardsV4ById, synthesisRules] = await Promise.all([
       loadV42CombinationRecords(),
+      loadCardsV4(),
       loadCardsV4ById(),
       loadSynthesisRulesV4(),
     ]);
@@ -330,18 +332,86 @@ describe('tradition & context isolation in card combinations', () => {
       }
     }
 
-    // Current scope gate remains explicit (pending owner decision for additional traditions)
-    expect(isSynthesisSupportedForTradition('arcana_editorial')).toBe(true);
-    expect(isSynthesisSupportedForTradition('rws')).toBe(true);
-    for (const addTid of [
-      'thoth',
-      'etteilla',
-      'golden_dawn',
-      'marseille',
-      'french_occult',
-      'jungian_lens',
-    ] as const) {
-      expect(isSynthesisSupportedForTradition(addTid)).toBe(false);
+    // BATCH 10.3: All 8 traditions (base + 6 additional) are supported by reading synthesis
+    for (const tid of allTraditionIds) {
+      expect(isSynthesisSupportedForTradition(tid)).toBe(true);
     }
+
+    const additionalOnlyCombos = combinationRecords.filter(
+      (rec) => !rec.traditionIds.includes('arcana_editorial') && !rec.traditionIds.includes('rws')
+    );
+    expect(additionalOnlyCombos).toHaveLength(21);
+
+    for (const rec of additionalOnlyCombos) {
+      const addTradId = rec.traditionIds[0] as
+        | 'thoth'
+        | 'etteilla'
+        | 'golden_dawn'
+        | 'marseille'
+        | 'french_occult'
+        | 'jungian_lens';
+      const ctx = rec.contexts[0];
+      const inputCards = [
+        {
+          cardId: cardsV4Bundle.v4IdToJsonId[rec.cardA] ?? rec.cardA,
+          orientation: 'reversed' as const,
+          revealOrder: 1,
+        },
+        {
+          cardId: cardsV4Bundle.v4IdToJsonId[rec.cardB] ?? rec.cardB,
+          orientation: 'upright' as const,
+          revealOrder: 2,
+        },
+      ];
+
+      // (a) Standalone additional tradition mode matches the rule with explicit traditionId/Name
+      const standaloneSynth = await synthesizeReading(inputCards, {
+        traditionId: addTradId,
+        contextKey: ctx,
+      });
+      expect(standaloneSynth).toBeDefined();
+      const matchedStandalone = standaloneSynth!.keyCombinations.find((c) => c.ruleId === rec.id);
+      expect(matchedStandalone).toBeDefined();
+      expect(matchedStandalone?.traditionId).toBe(addTradId);
+      expect(matchedStandalone?.traditionName?.ru).toBeTruthy();
+      expect(matchedStandalone?.traditionName?.uk).toBeTruthy();
+      expect(matchedStandalone?.traditionName?.en).toBeTruthy();
+
+      // supportsReversed=false traditions omit orientationInteractions and reversed orientation prompts
+      if (addTradId === 'etteilla' || addTradId === 'jungian_lens') {
+        expect(standaloneSynth!.orientationInteractions.length).toBeGreaterThan(0);
+      } else {
+        expect(standaloneSynth!.orientationInteractions).toEqual([]);
+      }
+
+      // (b) Comparison mode against RWS keeps primary keyCombinations pure & surfaces rule in additionalCombinations
+      const comparisonSynth = await synthesizeReading(inputCards, {
+        traditionId: 'rws',
+        additionalTraditions: [addTradId],
+        contextKey: ctx,
+      });
+      expect(comparisonSynth).toBeDefined();
+      expect(comparisonSynth!.keyCombinations.some((c) => c.ruleId === rec.id)).toBe(false);
+      const matchedAdditional = comparisonSynth!.additionalCombinations?.find(
+        (c) => c.ruleId === rec.id
+      );
+      expect(matchedAdditional).toBeDefined();
+      expect(matchedAdditional?.traditionId).toBe(addTradId);
+      expect(matchedAdditional?.traditionName?.en).toBeTruthy();
+    }
+
+    // Non-editorial traditions with missing card coverage (e.g. Marseille Minors) never invent ARCANA editorial advice
+    const marseilleMinorSynth = await synthesizeReading(
+      [
+        { cardId: 'wands-02-two', orientation: 'reversed', revealOrder: 1 },
+        { cardId: 'cups-03-three', orientation: 'upright', revealOrder: 2 },
+      ],
+      { traditionId: 'marseille', contextKey: 'general' }
+    );
+    expect(marseilleMinorSynth).toBeDefined();
+    expect(marseilleMinorSynth?.orientationInteractions).toEqual([]);
+    expect(marseilleMinorSynth?.summary.ru).not.toContain('Ключевой совет финала');
+    expect(marseilleMinorSynth?.summary.en).not.toContain('Closing guidance');
   });
 });
+

@@ -3,14 +3,24 @@ import { Check, ChevronDown, ChevronUp, Copy, Flame, Layers, Sparkles } from 'lu
 import { createKeyedAsyncCache } from '../data/knowledge/asyncCache';
 import { loadSynthesisRulesV4 } from '../data/knowledge/synthesisRules';
 import { TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
-import { isSynthesisSupportedForTradition, synthesizeReading } from '../domain/synthesis';
+import {
+  computeAdditionalTraditionCombinations,
+  isSynthesisSupportedForTradition,
+  synthesizeReading,
+} from '../domain/synthesis';
 import type {
   DrawnCardRecord,
   InterpretationConfigSnapshot,
   Locale,
+  LocalizedText,
+  MatchedCardCombination,
   ReadingSynthesis,
 } from '../domain/types';
-import type { InterpretationContextKey, TraditionId } from '../domain/types/knowledge';
+import type {
+  AdditionalTraditionId,
+  InterpretationContextKey,
+  TraditionId,
+} from '../domain/types/knowledge';
 import { useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
@@ -24,41 +34,98 @@ interface ReadingSynthesisPanelProps {
   locale: Locale;
 }
 
+function toLocalizedTraditionName(traditionId: TraditionId): LocalizedText | undefined {
+  const trad = TRADITIONS_BY_ID[traditionId];
+  if (!trad) return undefined;
+  return {
+    ru: trad.name.translations.ru?.text ?? trad.name.originalText,
+    uk: trad.name.translations.uk?.text ?? trad.name.originalText,
+    en: trad.name.translations.en?.text ?? trad.name.originalText,
+  };
+}
+
+function getTraditionDisplayName(
+  traditionId: TraditionId | undefined,
+  explicitName: LocalizedText | undefined,
+  locale: Locale
+): string | undefined {
+  if (explicitName) {
+    return pickLocalized(explicitName, locale);
+  }
+  if (!traditionId) return undefined;
+  const localized = toLocalizedTraditionName(traditionId);
+  return localized ? pickLocalized(localized, locale) : undefined;
+}
+
 export const readingSynthesisPanelCache = createKeyedAsyncCache<
   [
     {
       cards: DrawnCardRecord[];
       synthesis?: ReadingSynthesis;
       targetTradition?: TraditionId;
+      additionalTraditions?: AdditionalTraditionId[];
       contextKey?: InterpretationContextKey;
     },
   ],
   ReadingSynthesis | null
->(async ({ cards, synthesis, targetTradition, contextKey }) => {
+>(async ({ cards, synthesis, targetTradition, additionalTraditions, contextKey }) => {
+  const normalizedAdditionals = additionalTraditions ?? [];
+
   if (synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand) {
-    if (!targetTradition) {
+    if (!targetTradition && normalizedAdditionals.length === 0) {
       return synthesis;
     }
+
     const rules = await loadSynthesisRulesV4();
     const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
-    const filteredCombos = synthesis.keyCombinations.filter((combo) => {
-      if (!combo.ruleId) return true;
-      const rule = rulesById.get(combo.ruleId);
-      if (!rule) return true;
-      return (
-        rule.applicableTraditions === 'all' ||
-        rule.applicableTraditions.includes(targetTradition)
-      );
+    const filteredCombos = (
+      targetTradition
+        ? synthesis.keyCombinations.filter((combo) => {
+            if (!combo.ruleId) return true;
+            const rule = rulesById.get(combo.ruleId);
+            if (!rule) return true;
+            return (
+              rule.applicableTraditions === 'all' ||
+              rule.applicableTraditions.includes(targetTradition)
+            );
+          })
+        : synthesis.keyCombinations
+    ).map((combo) => {
+      if (combo.traditionId || !targetTradition) return combo;
+      const tradName = toLocalizedTraditionName(targetTradition);
+      return {
+        ...combo,
+        traditionId: targetTradition,
+        ...(tradName ? { traditionName: tradName } : {}),
+      };
     });
-    return filteredCombos.length === synthesis.keyCombinations.length
-      ? synthesis
-      : { ...synthesis, keyCombinations: filteredCombos };
+
+    const excludeRuleIds = new Set(
+      filteredCombos.map((c) => c.ruleId).filter((id): id is string => Boolean(id))
+    );
+    const computedAdditionals =
+      normalizedAdditionals.length > 0
+        ? await computeAdditionalTraditionCombinations(cards, {
+            baseTraditionId: targetTradition,
+            additionalTraditions: normalizedAdditionals,
+            contextKey,
+            excludeRuleIds,
+          })
+        : [];
+
+    const { additionalCombinations: _ignoredAdditional, ...synthesisWithoutAdditional } = synthesis;
+    return {
+      ...synthesisWithoutAdditional,
+      keyCombinations: filteredCombos,
+      ...(computedAdditionals.length > 0 ? { additionalCombinations: computedAdditionals } : {}),
+    };
   }
 
-  const computed = await synthesizeReading(
-    cards,
-    targetTradition ? { traditionId: targetTradition, contextKey } : { contextKey }
-  );
+  const computed = await synthesizeReading(cards, {
+    ...(targetTradition ? { traditionId: targetTradition } : {}),
+    ...(normalizedAdditionals.length > 0 ? { additionalTraditions: normalizedAdditionals } : {}),
+    contextKey,
+  });
   return computed ?? null;
 });
 
@@ -69,9 +136,13 @@ function resolvePanelSynthesisArgs(params: {
   contextKey?: InterpretationContextKey;
 }) {
   const { cards, synthesis, interpretationConfig, contextKey } = params;
+  const additionalTraditions: AdditionalTraditionId[] =
+    interpretationConfig?.interpretationDisplayMode === 'comparison'
+      ? interpretationConfig.enabledAdditionalTraditions
+      : [];
+
   const targetTradition: TraditionId | undefined = interpretationConfig
-    ? interpretationConfig.interpretationDisplayMode === 'additional_only' &&
-      interpretationConfig.standaloneTraditionId
+    ? interpretationConfig.interpretationDisplayMode === 'additional_only'
       ? interpretationConfig.standaloneTraditionId
       : interpretationConfig.baseInterpretationSystem
     : undefined;
@@ -84,23 +155,26 @@ function resolvePanelSynthesisArgs(params: {
   const hasSavedFullSynthesis = Boolean(
     synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand
   );
-  const canRenderSavedDirectly = hasSavedFullSynthesis && !targetTradition;
+  const canRenderSavedDirectly =
+    hasSavedFullSynthesis && !targetTradition && additionalTraditions.length === 0;
 
+  const addSig = [...additionalTraditions].sort().join(',');
   let cacheKey: string | null = null;
   if (cards.length >= 2 && !isAdditionalOnlyUnsupported && !canRenderSavedDirectly) {
     if (hasSavedFullSynthesis && synthesis) {
       const comboSig = synthesis.keyCombinations.map((c) => c.ruleId ?? '').join(',');
-      cacheKey = `saved::${targetTradition ?? 'none'}::${comboSig}`;
+      cacheKey = `saved::${targetTradition ?? 'none'}::${addSig}::${contextKey ?? 'general'}::${comboSig}`;
     } else {
       const cardsSig = cards
         .map((c) => `${c.cardId}:${c.orientation}:${c.revealOrder}`)
         .join('|');
-      cacheKey = `live::${targetTradition ?? 'default'}::${contextKey ?? 'general'}::${cardsSig}`;
+      cacheKey = `live::${targetTradition ?? 'default'}::${addSig}::${contextKey ?? 'general'}::${cardsSig}`;
     }
   }
 
   return {
     targetTradition,
+    additionalTraditions,
     isAdditionalOnlyUnsupported,
     canRenderSavedDirectly,
     cacheKey,
@@ -113,12 +187,13 @@ export async function warmReadingSynthesisPanel(params: {
   interpretationConfig?: InterpretationConfigSnapshot;
   contextKey?: InterpretationContextKey;
 }): Promise<void> {
-  const { targetTradition, cacheKey } = resolvePanelSynthesisArgs(params);
+  const { targetTradition, additionalTraditions, cacheKey } = resolvePanelSynthesisArgs(params);
   if (!cacheKey) return;
   await readingSynthesisPanelCache.load(cacheKey, {
     cards: params.cards,
     synthesis: params.synthesis,
     targetTradition,
+    additionalTraditions,
     contextKey: params.contextKey,
   });
 }
@@ -137,6 +212,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
 
   const {
     targetTradition,
+    additionalTraditions,
     isAdditionalOnlyUnsupported,
     canRenderSavedDirectly,
     cacheKey,
@@ -156,6 +232,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
       cards,
       synthesis,
       targetTradition,
+      additionalTraditions,
       contextKey,
     },
   ]);
@@ -168,7 +245,9 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     return (
       <section className="rounded-2xl border border-[#77718D]/25 bg-[#171923]/75 p-5 sm:p-6">
         <p className="font-display text-xl font-semibold text-[#F5F1F5]">
-          {t.interpretationSystem.synthesisUnsupportedTitle}
+          {!interpretationConfig?.standaloneTraditionId
+            ? t.interpretationSystem.standaloneNoSelection
+            : t.interpretationSystem.synthesisUnsupportedTitle}
         </p>
         <p className="mt-1.5 text-xs leading-relaxed text-[#C9C5D0]">
           {t.interpretationSystem.synthesisUnsupportedBody}
@@ -189,6 +268,15 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   if (!data) {
     return null;
   }
+
+  const additionalCombos = data.additionalCombinations ?? [];
+  const activeTraditionDef = targetTradition ? TRADITIONS_BY_ID[targetTradition] : undefined;
+  const activeTraditionName = getTraditionDisplayName(targetTradition, undefined, locale);
+  const isStandaloneAdditionalTarget = activeTraditionDef?.role === 'additional';
+  const showTraditionOnBaseCombos =
+    isStandaloneAdditionalTarget ||
+    (interpretationConfig?.interpretationDisplayMode === 'comparison' &&
+      additionalCombos.length > 0);
 
   const getSynergyBadge = (synergy: 'high' | 'tension' | 'moderate') => {
     if (synergy === 'high') {
@@ -221,6 +309,66 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     }
   };
 
+  const renderCombinationCard = (
+    combo: MatchedCardCombination,
+    options: { keyPrefix: string; showTraditionBadge: boolean }
+  ) => {
+    const interactionLabel = combo.interactionType
+      ? t.spreads.interactionTypes[combo.interactionType]
+      : undefined;
+    const comboTraditionId = combo.traditionId ?? targetTradition;
+    const comboTraditionName = getTraditionDisplayName(
+      comboTraditionId,
+      combo.traditionName,
+      locale
+    );
+    const shouldShowBadge =
+      Boolean(comboTraditionName) &&
+      (options.showTraditionBadge ||
+        (comboTraditionId ? TRADITIONS_BY_ID[comboTraditionId]?.role === 'additional' : false));
+    const preferredSourceIds = comboTraditionId
+      ? TRADITIONS_BY_ID[comboTraditionId]?.sourceRefs ?? []
+      : [];
+
+    return (
+      <div
+        key={`${options.keyPrefix}-${combo.ruleId ?? ''}-${combo.cards[0]}-${combo.cards[1]}-${combo.positionOrders.join('-')}`}
+        className="rounded-xl border border-[#D2B982]/30 bg-[#303044]/65 p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-display text-lg font-semibold text-[#F5F1F5]">
+            {pickLocalized(combo.theme, locale)}
+          </p>
+          <span className="text-xs text-[#D2B982] tabular-nums">
+            {combo.positionOrders[0]}. {pickLocalized(combo.cardNames[0], locale)} +{' '}
+            {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
+          </span>
+        </div>
+        {shouldShowBadge && comboTraditionName && (
+          <p
+            data-testid="combination-tradition-label"
+            className="mt-1 text-[11px] font-semibold text-[#D2B982]"
+          >
+            {t.spreads.traditionBadgePrefix}: {comboTraditionName}
+          </p>
+        )}
+        {!showProvenance && interactionLabel && (
+          <p className="mt-0.5 text-[11px] text-[#AAA5B8]">{interactionLabel}</p>
+        )}
+        <ProvenanceFooter
+          locale={locale}
+          provenance={combo.provenance}
+          prefixLabel={interactionLabel}
+          sourceOrderRefIds={preferredSourceIds}
+          className="mt-1"
+        />
+        <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5D0]">
+          {pickLocalized(combo.meaning, locale)}
+        </p>
+      </div>
+    );
+  };
+
   return (
     <section className="space-y-5 rounded-2xl border border-[#D2B982]/30 bg-[#171923]/80 p-5 sm:p-6">
       <div className="flex items-start gap-3">
@@ -232,6 +380,14 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
             {t.spreads.synthesisTitle}
           </h2>
           <p className="mt-0.5 text-xs text-[#C9C5D0]">{t.spreads.synthesisSubtitle}</p>
+          {isStandaloneAdditionalTarget && activeTraditionName && (
+            <p
+              data-testid="active-tradition-synthesis-label"
+              className="mt-1 text-xs font-semibold text-[#D2B982]"
+            >
+              {t.spreads.activeTraditionSynthesisLabel}: {activeTraditionName}
+            </p>
+          )}
         </div>
       </div>
 
@@ -250,48 +406,38 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
         </h3>
         {data.keyCombinations.length > 0 ? (
           <div className="space-y-2.5">
-            {data.keyCombinations.map((combo) => {
-              const interactionLabel = combo.interactionType
-                ? t.spreads.interactionTypes[combo.interactionType]
-                : undefined;
-              const preferredSourceIds = targetTradition
-                ? TRADITIONS_BY_ID[targetTradition]?.sourceRefs ?? []
-                : [];
-              return (
-                <div
-                  key={`${combo.cards[0]}-${combo.cards[1]}-${combo.positionOrders.join('-')}`}
-                  className="rounded-xl border border-[#D2B982]/30 bg-[#303044]/65 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="font-display text-lg font-semibold text-[#F5F1F5]">
-                      {pickLocalized(combo.theme, locale)}
-                    </p>
-                    <span className="text-xs text-[#D2B982] tabular-nums">
-                      {combo.positionOrders[0]}. {pickLocalized(combo.cardNames[0], locale)} +{' '}
-                      {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
-                    </span>
-                  </div>
-                  {!showProvenance && interactionLabel && (
-                    <p className="mt-0.5 text-[11px] text-[#AAA5B8]">{interactionLabel}</p>
-                  )}
-                  <ProvenanceFooter
-                    locale={locale}
-                    provenance={combo.provenance}
-                    prefixLabel={interactionLabel}
-                    sourceOrderRefIds={preferredSourceIds}
-                    className="mt-1"
-                  />
-                  <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5D0]">
-                    {pickLocalized(combo.meaning, locale)}
-                  </p>
-                </div>
-              );
-            })}
+            {data.keyCombinations.map((combo) =>
+              renderCombinationCard(combo, {
+                keyPrefix: `base-${combo.traditionId ?? targetTradition ?? 'primary'}`,
+                showTraditionBadge: showTraditionOnBaseCombos,
+              })
+            )}
           </div>
         ) : (
           <p className="rounded-xl border border-[#77718D]/20 bg-[#222438]/60 p-3.5 text-xs leading-relaxed text-[#C9C5D0]">
-            {t.spreads.noKeyCombinations}
+            {additionalCombos.length > 0
+              ? t.spreads.noBaseKeyCombinations
+              : t.spreads.noKeyCombinations}
           </p>
+        )}
+
+        {additionalCombos.length > 0 && (
+          <div
+            data-testid="additional-combinations-section"
+            className="space-y-2.5 border-t border-[#77718D]/20 pt-3"
+          >
+            <h4 className="text-xs font-semibold tracking-wide text-[#D2B982] uppercase">
+              {t.spreads.additionalCombinationsTitle}
+            </h4>
+            <div className="space-y-2.5">
+              {additionalCombos.map((combo) =>
+                renderCombinationCard(combo, {
+                  keyPrefix: `add-${combo.traditionId ?? 'trad'}`,
+                  showTraditionBadge: true,
+                })
+              )}
+            </div>
+          </div>
         )}
       </div>
 

@@ -657,7 +657,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(restoredReadings[0].cards[0].interpretationStatuses?.jungian_lens).toBe('partial');
   });
 
-  it('19. Restricts reading synthesis strictly to base systems (arcana_editorial and rws)', async () => {
+  it('19. Supports reading synthesis across all 8 traditions with supportsReversed rules and comparison isolation', async () => {
     expect(isSynthesisSupportedForTradition('arcana_editorial')).toBe(true);
     expect(isSynthesisSupportedForTradition('rws')).toBe(true);
 
@@ -670,14 +670,37 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       'jungian_lens',
     ];
     const sampleCards = [
-      { cardId: 'major-00-fool', orientation: 'upright' as const, revealOrder: 1 },
-      { cardId: 'major-01-magician', orientation: 'upright' as const, revealOrder: 2 },
+      { cardId: 'major-00-fool', orientation: 'reversed' as const, revealOrder: 1 },
+      { cardId: 'major-11-justice', orientation: 'upright' as const, revealOrder: 2 },
     ];
 
     for (const tradId of additionals) {
-      expect(isSynthesisSupportedForTradition(tradId)).toBe(false);
-      expect(await synthesizeReading(sampleCards, { traditionId: tradId })).toBeUndefined();
+      expect(isSynthesisSupportedForTradition(tradId)).toBe(true);
+      const synth = await synthesizeReading(sampleCards, {
+        traditionId: tradId,
+        contextKey: 'choices',
+      });
+      expect(synth).toBeDefined();
+      expect(synth?.summary.ru.length).toBeGreaterThan(10);
+      expect(synth?.summary.uk.length).toBeGreaterThan(10);
+      expect(synth?.summary.en && synth.summary.en.length).toBeGreaterThan(10);
+      if (tradId === 'etteilla' || tradId === 'jungian_lens') {
+        expect(synth?.orientationInteractions.length).toBeGreaterThan(0);
+      } else {
+        expect(synth?.orientationInteractions).toEqual([]);
+      }
     }
+
+    const rwsComparison = await synthesizeReading(sampleCards, {
+      traditionId: 'rws',
+      additionalTraditions: ['thoth'],
+      contextKey: 'choices',
+    });
+    expect(rwsComparison?.keyCombinations).toHaveLength(0);
+    expect(rwsComparison?.additionalCombinations?.map((c) => c.ruleId)).toContain(
+      'combo-v42-01-fool-justice'
+    );
+    expect(rwsComparison?.summary.ru).not.toContain('Особое сочетание расклада');
 
     expect(await synthesizeReading(sampleCards, { traditionId: 'arcana_editorial' })).toBeDefined();
     expect(await synthesizeReading(sampleCards, { traditionId: 'rws' })).toBeDefined();
@@ -2426,4 +2449,197 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(spreadsViewSource).toMatch(/\{showProvenance\s*&&\s*\([\s\S]{0,120}activeSpread\.sourceAttribution/);
     consoleErrorSpy.mockRestore();
   });
+
+  it('8. BATCH 10.3 — ReadingSynthesisPanel exposes additional-tradition combinations only in comparison/additional_only modes with explicit labels across RU/UK/EN', async () => {
+    const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const pairByTradition: Array<{
+      traditionId: AdditionalTraditionId;
+      cards: [string, string];
+      contextKey: 'choices' | 'career' | 'spirituality' | 'self_discovery' | 'general';
+    }> = [
+      { traditionId: 'thoth', cards: ['major-00-fool', 'major-11-justice'], contextKey: 'choices' },
+      {
+        traditionId: 'golden_dawn',
+        cards: ['major-01-magician', 'wands-01-ace'],
+        contextKey: 'career',
+      },
+      {
+        traditionId: 'french_occult',
+        cards: ['major-01-magician', 'major-02-high-priestess'],
+        contextKey: 'spirituality',
+      },
+      {
+        traditionId: 'jungian_lens',
+        cards: ['major-05-hierophant', 'major-15-devil'],
+        contextKey: 'self_discovery',
+      },
+      {
+        traditionId: 'marseille',
+        cards: ['major-10-wheel-of-fortune', 'major-11-justice'],
+        contextKey: 'general',
+      },
+      {
+        traditionId: 'etteilla',
+        cards: ['major-12-hanged-man', 'major-19-sun'],
+        contextKey: 'general',
+      },
+    ];
+
+    const makeCards = (pair: [string, string]) => [
+      {
+        positionId: 'p1',
+        positionKey: 'situation',
+        positionName: { ru: 'Позиция 1', uk: 'Позиція 1', en: 'Position 1' },
+        positionDescription: { ru: 'Позиция 1', uk: 'Позиція 1', en: 'Position 1' },
+        cardId: pair[0],
+        cardName: CARDS_BY_ID[pair[0]].name,
+        orientation: 'upright' as const,
+        revealOrder: 1,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+      {
+        positionId: 'p2',
+        positionKey: 'advice',
+        positionName: { ru: 'Позиция 2', uk: 'Позиція 2', en: 'Position 2' },
+        positionDescription: { ru: 'Позиция 2', uk: 'Позиція 2', en: 'Position 2' },
+        cardId: pair[1],
+        cardName: CARDS_BY_ID[pair[1]].name,
+        orientation: 'upright' as const,
+        revealOrder: 2,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+    ];
+
+    // (A) primary mode ignores enabledAdditionalTraditions; comparison shows enabled additionals & hides disabled ones
+    const thothPairCards = makeCards(['major-00-fool', 'major-11-justice']);
+    const primaryCfg: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth', 'etteilla'],
+      interpretationDisplayMode: 'primary',
+    };
+    const comparisonCfg: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth'],
+      interpretationDisplayMode: 'comparison',
+    };
+    const frenchVsDisabledEtteillaCards = makeCards(['major-12-hanged-man', 'major-19-sun']);
+
+    await Promise.all([
+      warmReadingSynthesisPanel({
+        cards: thothPairCards,
+        interpretationConfig: primaryCfg,
+        contextKey: 'choices',
+      }),
+      warmReadingSynthesisPanel({
+        cards: thothPairCards,
+        interpretationConfig: comparisonCfg,
+        contextKey: 'choices',
+      }),
+      warmReadingSynthesisPanel({
+        cards: frenchVsDisabledEtteillaCards,
+        interpretationConfig: comparisonCfg,
+        contextKey: 'general',
+      }),
+    ]);
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const primaryHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(ReadingSynthesisPanel, {
+            cards: thothPairCards,
+            interpretationConfig: primaryCfg,
+            contextKey: 'choices',
+            locale: loc,
+          })
+        )
+      );
+      expect(primaryHtml).not.toContain('additional-combinations-section');
+      expect(primaryHtml).not.toContain('combination-tradition-label');
+      expect(primaryHtml).toContain(UI_COPY[loc].spreads.noKeyCombinations);
+
+      const comparisonHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(ReadingSynthesisPanel, {
+            cards: thothPairCards,
+            interpretationConfig: comparisonCfg,
+            contextKey: 'choices',
+            locale: loc,
+          })
+        )
+      );
+      expect(comparisonHtml).toContain('additional-combinations-section');
+      expect(comparisonHtml).toContain('combination-tradition-label');
+      expect(comparisonHtml).toContain(UI_COPY[loc].spreads.additionalCombinationsTitle);
+      expect(comparisonHtml).toContain(UI_COPY[loc].spreads.noBaseKeyCombinations);
+      expect(comparisonHtml).toContain(
+        `${UI_COPY[loc].spreads.traditionBadgePrefix}: ${
+          loc === 'en' ? 'Thoth' : 'Таро Тота (Thoth)'
+        }`
+      );
+      // Primary summary stays free of additional combination prose
+      expect(comparisonHtml).not.toContain('Особое сочетание расклада');
+      expect(comparisonHtml).not.toContain('Key combination:');
+
+      const disabledHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(ReadingSynthesisPanel, {
+            cards: frenchVsDisabledEtteillaCards,
+            interpretationConfig: comparisonCfg,
+            contextKey: 'general',
+            locale: loc,
+          })
+        )
+      );
+      expect(disabledHtml).not.toContain('additional-combinations-section');
+      expect(disabledHtml).not.toContain('Etteilla');
+
+      if (loc === 'en') {
+        expect(comparisonHtml).not.toMatch(/[\u0400-\u04FF]/);
+      }
+      if (loc === 'uk') {
+        expect(comparisonHtml).not.toMatch(/[ыэёъЫЭЁЪ]/);
+      }
+    }
+
+    // (B) additional_only mode works for all 6 additional traditions across RU/UK/EN
+    for (const item of pairByTradition) {
+      const cards = makeCards(item.cards);
+      const standaloneCfg: InterpretationConfigSnapshot = {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: [item.traditionId],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: item.traditionId,
+      };
+      await warmReadingSynthesisPanel({
+        cards,
+        interpretationConfig: standaloneCfg,
+        contextKey: item.contextKey,
+      });
+
+      for (const loc of ['ru', 'uk', 'en'] as const) {
+        const html = decodeEntities(
+          renderToStaticMarkup(
+            React.createElement(ReadingSynthesisPanel, {
+              cards,
+              interpretationConfig: standaloneCfg,
+              contextKey: item.contextKey,
+              locale: loc,
+            })
+          )
+        );
+        expect(html).toContain('active-tradition-synthesis-label');
+        expect(html).toContain('combination-tradition-label');
+        expect(html).toContain(UI_COPY[loc].spreads.activeTraditionSynthesisLabel);
+        expect(html).not.toContain(UI_COPY[loc].interpretationSystem.synthesisUnsupportedTitle);
+        if (loc === 'en') {
+          expect(html).not.toMatch(/[\u0400-\u04FF]/);
+        }
+        if (loc === 'uk') {
+          expect(html).not.toMatch(/[ыэёъЫЭЁЪ]/);
+        }
+      }
+    }
+  });
 });
+

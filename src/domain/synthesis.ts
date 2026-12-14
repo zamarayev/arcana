@@ -2,6 +2,7 @@ import { getCard, getInterpretation, resolveText } from '../adapters/knowledgeAd
 import { loadCardsById } from '../data/cards';
 import { loadExpansionModule } from '../data/knowledge/expansionModule';
 import { loadSynthesisRulesV4 } from '../data/knowledge/synthesisRules';
+import { TRADITIONS_BY_ID } from '../data/knowledge/traditionsAndDecks';
 import {
   ELEMENT_LABELS,
   loadTarotLibrary,
@@ -18,9 +19,15 @@ import type {
   TarotCard,
   TarotElement,
 } from './types';
-import type { InterpretationContextKey, TraditionId } from './types/knowledge';
+import type {
+  AdditionalTraditionId,
+  InterpretationContextKey,
+  LocalizedTextV4,
+  SynthesisRule,
+  TraditionId,
+} from './types/knowledge';
 
-interface SynthesisInputItem {
+export interface SynthesisInputItem {
   cardId: string;
   orientation: DrawnCardRecord['orientation'];
   revealOrder: number;
@@ -29,6 +36,7 @@ interface SynthesisInputItem {
 
 export interface SynthesizeReadingOptions {
   traditionId?: TraditionId;
+  additionalTraditions?: AdditionalTraditionId[];
   contextKey?: InterpretationContextKey;
   spreadName?: LocalizedText;
   question?: string;
@@ -71,8 +79,194 @@ const EN_ELEMENT_SYNERGY_NOTE: Record<'high' | 'tension' | 'moderate', string> =
   moderate: 'Measured interplay balances complementary tempos and perspectives.',
 };
 
+function toLocalizedTraditionName(name: LocalizedTextV4): LocalizedText {
+  return {
+    ru: name.translations.ru?.text ?? name.originalText,
+    uk: name.translations.uk?.text ?? name.originalText,
+    en: name.translations.en?.text ?? name.originalText,
+  };
+}
+
+function extractMatchedCombinations(
+  matchedAstRules: SynthesisRule[],
+  itemByV4Id: Map<string, ResolvedDrawItem>,
+  traditionId: TraditionId,
+  excludeRuleIds?: Set<string>
+): MatchedCardCombination[] {
+  const result: MatchedCardCombination[] = [];
+  const seenCombos = new Set<string>();
+  const tradition = TRADITIONS_BY_ID[traditionId];
+  const traditionName = tradition ? toLocalizedTraditionName(tradition.name) : undefined;
+
+  for (const rule of matchedAstRules) {
+    if (rule.kind !== 'curated_combination' || rule.condition.op !== 'has_pair') continue;
+    if (excludeRuleIds?.has(rule.id)) continue;
+    const itemA = itemByV4Id.get(rule.condition.cardA);
+    const itemB = itemByV4Id.get(rule.condition.cardB);
+    if (!itemA || !itemB) continue;
+
+    const first = itemA.revealOrder <= itemB.revealOrder ? itemA : itemB;
+    const second = itemA.revealOrder <= itemB.revealOrder ? itemB : itemA;
+    const comboKey = [first.card.id, second.card.id].sort().join('+');
+    if (seenCombos.has(comboKey)) continue;
+    seenCombos.add(comboKey);
+
+    result.push({
+      ruleId: rule.id,
+      traditionId,
+      ...(traditionName ? { traditionName } : {}),
+      cards: [first.card.id, second.card.id],
+      cardNames: [first.card.name, second.card.name],
+      positionOrders: [first.revealOrder, second.revealOrder],
+      interactionType: rule.interactionType,
+      theme: {
+        ru: resolveText(rule.theme, 'ru').text,
+        uk: resolveText(rule.theme, 'uk').text,
+        en: resolveText(rule.theme, 'en').text,
+      },
+      meaning: {
+        ru: resolveText(rule.explanation, 'ru').text,
+        uk: resolveText(rule.explanation, 'uk').text,
+        en: resolveText(rule.explanation, 'en').text,
+      },
+      ...(rule.provenance ? { provenance: rule.provenance } : {}),
+    });
+  }
+
+  return result;
+}
+
+function collectAdditionalCombinations(params: {
+  ordered: ResolvedDrawItem[];
+  resolvedCardsV4: Array<Awaited<ReturnType<typeof getCard>>>;
+  itemByV4Id: Map<string, ResolvedDrawItem>;
+  synthesisRulesV4: SynthesisRule[];
+  baseTraditionId?: TraditionId;
+  additionalTraditions: AdditionalTraditionId[];
+  contextKey: InterpretationContextKey;
+  excludeRuleIds?: Set<string>;
+}): MatchedCardCombination[] {
+  const {
+    ordered,
+    resolvedCardsV4,
+    itemByV4Id,
+    synthesisRulesV4,
+    baseTraditionId,
+    additionalTraditions,
+    contextKey,
+    excludeRuleIds,
+  } = params;
+
+  const uniqueAdditionals = Array.from(new Set(additionalTraditions)).filter(
+    (tid) => tid !== baseTraditionId && Boolean(TRADITIONS_BY_ID[tid])
+  );
+  if (uniqueAdditionals.length === 0) return [];
+
+  const collected: MatchedCardCombination[] = [];
+  for (const addTradId of uniqueAdditionals) {
+    const addTrad = TRADITIONS_BY_ID[addTradId];
+    if (!addTrad) continue;
+    const addSupportsReversed = addTrad.supportsReversed;
+    const astItems: SynthesisEvalItem[] = ordered
+      .map((item, idx) => {
+        const cardV4 = resolvedCardsV4[idx];
+        if (!cardV4) return null;
+        return {
+          card: cardV4,
+          orientation: addSupportsReversed ? item.orientation : 'upright',
+          revealOrder: item.revealOrder,
+        };
+      })
+      .filter((entry): entry is SynthesisEvalItem => entry !== null);
+
+    const matched = evaluateSynthesisRules(synthesisRulesV4, {
+      items: astItems,
+      traditionId: addTradId,
+      contextKey,
+    });
+    collected.push(
+      ...extractMatchedCombinations(matched, itemByV4Id, addTradId, excludeRuleIds)
+    );
+  }
+  return collected;
+}
+
+export async function computeAdditionalTraditionCombinations(
+  drawnCards: SynthesisInputItem[],
+  params: {
+    baseTraditionId?: TraditionId;
+    additionalTraditions: AdditionalTraditionId[];
+    contextKey?: InterpretationContextKey;
+    excludeRuleIds?: Set<string>;
+  }
+): Promise<MatchedCardCombination[]> {
+  if (drawnCards.length < 2 || params.additionalTraditions.length === 0) {
+    return [];
+  }
+  const [cardsById, synthesisRulesV4] = await Promise.all([
+    loadCardsById(),
+    loadSynthesisRulesV4(),
+  ]);
+  const ordered: ResolvedDrawItem[] = [...drawnCards]
+    .sort((a, b) => a.revealOrder - b.revealOrder)
+    .map((item): ResolvedDrawItem | null => {
+      const card = cardsById[item.cardId];
+      if (!card) return null;
+      return {
+        card,
+        orientation: item.orientation,
+        revealOrder: item.revealOrder,
+        positionName: item.positionName,
+      };
+    })
+    .filter((entry): entry is ResolvedDrawItem => entry !== null);
+
+  if (ordered.length < 2) return [];
+
+  const resolvedCardsV4 = await Promise.all(ordered.map((item) => getCard(item.card.id)));
+  const itemByV4Id = new Map<string, ResolvedDrawItem>();
+  ordered.forEach((item, idx) => {
+    const cardV4 = resolvedCardsV4[idx];
+    if (cardV4 && !itemByV4Id.has(cardV4.id)) {
+      itemByV4Id.set(cardV4.id, item);
+    }
+  });
+
+  return collectAdditionalCombinations({
+    ordered,
+    resolvedCardsV4,
+    itemByV4Id,
+    synthesisRulesV4,
+    baseTraditionId: params.baseTraditionId,
+    additionalTraditions: params.additionalTraditions,
+    contextKey: params.contextKey ?? 'general',
+    excludeRuleIds: params.excludeRuleIds,
+  });
+}
+
 export function isSynthesisSupportedForTradition(traditionId: TraditionId): boolean {
-  return traditionId === 'arcana_editorial' || traditionId === 'rws';
+  return Boolean(TRADITIONS_BY_ID[traditionId]);
+}
+
+export function resolveReadingContextKey(slugs?: string[]): InterpretationContextKey {
+  const contextSlug = slugs?.[0];
+  if (contextSlug === 'self' || contextSlug === 'self_discovery') {
+    return 'self_discovery';
+  }
+  if (
+    contextSlug === 'love' ||
+    contextSlug === 'career' ||
+    contextSlug === 'finance' ||
+    contextSlug === 'family' ||
+    contextSlug === 'friendship' ||
+    contextSlug === 'creativity' ||
+    contextSlug === 'wellbeing' ||
+    contextSlug === 'spirituality' ||
+    contextSlug === 'choices'
+  ) {
+    return contextSlug;
+  }
+  return 'general';
 }
 
 export async function synthesizeReading(
@@ -80,9 +274,12 @@ export async function synthesizeReading(
   options: SynthesizeReadingOptions = {}
 ): Promise<ReadingSynthesis | undefined> {
   const traditionId: TraditionId = options.traditionId ?? 'arcana_editorial';
-  if (!isSynthesisSupportedForTradition(traditionId) || drawnCards.length < 2) {
+  const tradition = TRADITIONS_BY_ID[traditionId];
+  if (!tradition || drawnCards.length < 2) {
     return undefined;
   }
+
+  const supportsReversed = tradition.supportsReversed;
 
   const [cardsById, library, expansion, synthesisRulesV4] = await Promise.all([
     loadCardsById(),
@@ -119,7 +316,7 @@ export async function synthesizeReading(
       if (!cardV4) return null;
       return {
         card: cardV4,
-        orientation: item.orientation,
+        orientation: supportsReversed ? item.orientation : 'upright',
         revealOrder: item.revealOrder,
       };
     })
@@ -131,9 +328,7 @@ export async function synthesizeReading(
     contextKey,
   });
 
-  // 1. Match curated_combination rules (legacy 16 EN-enriched + v4.2 60 multi-tradition pairs)
-  const keyCombinations: MatchedCardCombination[] = [];
-  const seenCombos = new Set<string>();
+  // 1. Match curated_combination rules for the primary/standalone tradition
   const itemByV4Id = new Map<string, ResolvedDrawItem>();
   ordered.forEach((item, idx) => {
     const cardV4 = resolvedCardsV4[idx];
@@ -142,37 +337,24 @@ export async function synthesizeReading(
     }
   });
 
-  for (const rule of matchedAstRules) {
-    if (rule.kind !== 'curated_combination' || rule.condition.op !== 'has_pair') continue;
-    const itemA = itemByV4Id.get(rule.condition.cardA);
-    const itemB = itemByV4Id.get(rule.condition.cardB);
-    if (!itemA || !itemB) continue;
+  const keyCombinations = extractMatchedCombinations(matchedAstRules, itemByV4Id, traditionId);
+  const baseRuleIds = new Set(
+    keyCombinations.map((combo) => combo.ruleId).filter((id): id is string => Boolean(id))
+  );
 
-    const first = itemA.revealOrder <= itemB.revealOrder ? itemA : itemB;
-    const second = itemA.revealOrder <= itemB.revealOrder ? itemB : itemA;
-    const comboKey = [first.card.id, second.card.id].sort().join('+');
-    if (seenCombos.has(comboKey)) continue;
-    seenCombos.add(comboKey);
-
-    keyCombinations.push({
-      ruleId: rule.id,
-      cards: [first.card.id, second.card.id],
-      cardNames: [first.card.name, second.card.name],
-      positionOrders: [first.revealOrder, second.revealOrder],
-      interactionType: rule.interactionType,
-      theme: {
-        ru: resolveText(rule.theme, 'ru').text,
-        uk: resolveText(rule.theme, 'uk').text,
-        en: resolveText(rule.theme, 'en').text,
-      },
-      meaning: {
-        ru: resolveText(rule.explanation, 'ru').text,
-        uk: resolveText(rule.explanation, 'uk').text,
-        en: resolveText(rule.explanation, 'en').text,
-      },
-      ...(rule.provenance ? { provenance: rule.provenance } : {}),
-    });
-  }
+  const additionalCombinations =
+    options.additionalTraditions && options.additionalTraditions.length > 0
+      ? collectAdditionalCombinations({
+          ordered,
+          resolvedCardsV4,
+          itemByV4Id,
+          synthesisRulesV4,
+          baseTraditionId: traditionId,
+          additionalTraditions: options.additionalTraditions,
+          contextKey,
+          excludeRuleIds: baseRuleIds,
+        })
+      : [];
 
   // 2. Arcana balance rule from synthesisRules.arcana_interactions & expansion ratio bands
   let majorCount = 0;
@@ -365,27 +547,29 @@ export async function synthesizeReading(
     }
   }
 
-  // 4. Orientation transitions
+  // 4. Orientation transitions (omitted strictly when tradition.supportsReversed === false)
   const orientationInteractions: OrientationInteractionInsight[] = [];
   const seenOrientations = new Set<string>();
 
-  for (let i = 0; i < ordered.length - 1; i += 1) {
-    const first = ordered[i];
-    const second = ordered[i + 1];
-    const pairKey =
-      `${first.orientation} + ${second.orientation}` as keyof typeof library.synthesisRules.orientation_interactions;
-    if (seenOrientations.has(pairKey)) continue;
-    const ruleText = library.synthesisRules.orientation_interactions[pairKey];
-    if (!ruleText) continue;
-    seenOrientations.add(pairKey);
-    orientationInteractions.push({
-      pair: pairKey,
-      positionOrders: [first.revealOrder, second.revealOrder],
-      text: {
-        ...ruleText,
-        en: ruleText.en ?? EN_ORIENTATION_INTERACTIONS[pairKey],
-      },
-    });
+  if (supportsReversed) {
+    for (let i = 0; i < ordered.length - 1; i += 1) {
+      const first = ordered[i];
+      const second = ordered[i + 1];
+      const pairKey =
+        `${first.orientation} + ${second.orientation}` as keyof typeof library.synthesisRules.orientation_interactions;
+      if (seenOrientations.has(pairKey)) continue;
+      const ruleText = library.synthesisRules.orientation_interactions[pairKey];
+      if (!ruleText) continue;
+      seenOrientations.add(pairKey);
+      orientationInteractions.push({
+        pair: pairKey,
+        positionOrders: [first.revealOrder, second.revealOrder],
+        text: {
+          ...ruleText,
+          en: ruleText.en ?? EN_ORIENTATION_INTERACTIONS[pairKey],
+        },
+      });
+    }
   }
 
   // 5. Declarative AST synthesis insights (Knowledge v4 + v4.2 dynamic rules)
@@ -414,28 +598,28 @@ export async function synthesizeReading(
 
   // 6. Structured synthesis prompt payload from expansion rules (client-side template, zero external API)
   const cardsListRu = ordered
-    .map(
-      (o) =>
-        `${o.revealOrder}. ${o.positionName?.ru ?? `Позиция ${o.revealOrder}`}: ${o.card.name.ru} (${
-          o.orientation === 'upright' ? 'прямая' : 'перевёрнутая'
-        })`
-    )
+    .map((o) => {
+      const ori = supportsReversed ? o.orientation : 'upright';
+      return `${o.revealOrder}. ${o.positionName?.ru ?? `Позиция ${o.revealOrder}`}: ${o.card.name.ru} (${
+        ori === 'upright' ? 'прямая' : 'перевёрнутая'
+      })`;
+    })
     .join('\n');
   const cardsListUk = ordered
-    .map(
-      (o) =>
-        `${o.revealOrder}. ${o.positionName?.uk ?? `Позиція ${o.revealOrder}`}: ${o.card.name.uk} (${
-          o.orientation === 'upright' ? 'пряма' : 'перевернута'
-        })`
-    )
+    .map((o) => {
+      const ori = supportsReversed ? o.orientation : 'upright';
+      return `${o.revealOrder}. ${o.positionName?.uk ?? `Позиція ${o.revealOrder}`}: ${o.card.name.uk} (${
+        ori === 'upright' ? 'пряма' : 'перевернута'
+      })`;
+    })
     .join('\n');
   const cardsListEn = ordered
-    .map(
-      (o) =>
-        `${o.revealOrder}. ${o.positionName?.en ?? o.positionName?.ru ?? `Position ${o.revealOrder}`}: ${
-          o.card.name.en ?? o.card.name.ru
-        } (${o.orientation})`
-    )
+    .map((o) => {
+      const ori = supportsReversed ? o.orientation : 'upright';
+      return `${o.revealOrder}. ${o.positionName?.en ?? o.positionName?.ru ?? `Position ${o.revealOrder}`}: ${
+        o.card.name.en ?? o.card.name.ru
+      } (${ori})`;
+    })
     .join('\n');
 
   const elemCountsSummaryRu = `Огонь: ${englishElementCounts.fire}, Вода: ${englishElementCounts.water}, Воздух: ${englishElementCounts.air}, Земля: ${englishElementCounts.earth}. ${dignityNotes.map((n) => n.ru).join(' ')}`;
@@ -475,52 +659,84 @@ export async function synthesizeReading(
       .join('\n\n'),
   };
 
-  // 7. Build cohesive trilingual summary
+  // 7. Build cohesive trilingual summary (never substituting missing traditional slots with ARCANA editorial)
   const lastCard = ordered[ordered.length - 1];
+  const closingOrientation = supportsReversed ? lastCard.orientation : 'upright';
   const rawDetailEn =
-    lastCard.orientation === 'upright'
-      ? lastCard.card.uprightDetails.advice.en
-      : lastCard.card.reversedDetails.warning.en;
+    traditionId === 'arcana_editorial'
+      ? closingOrientation === 'upright'
+        ? lastCard.card.uprightDetails.advice.en
+        : lastCard.card.reversedDetails.warning.en
+      : undefined;
   const lastInterp = rawDetailEn
     ? undefined
     : await getInterpretation({
         cardId: lastCard.card.id,
         traditionId,
-        orientation: lastCard.orientation,
+        orientation: closingOrientation,
         context: 'advice',
       });
 
-  const resolveClosingEn = (): string => {
-    if (rawDetailEn) return rawDetailEn;
-    const interpNode = lastInterp?.interpretation;
+  const resolveClosingForLocale = (loc: 'ru' | 'uk' | 'en'): string => {
+    if (traditionId === 'arcana_editorial') {
+      if (loc === 'en' && rawDetailEn) return rawDetailEn;
+      if (loc === 'ru') {
+        return closingOrientation === 'upright'
+          ? lastCard.card.uprightDetails.advice.ru
+          : lastCard.card.reversedDetails.warning.ru;
+      }
+      if (loc === 'uk') {
+        return closingOrientation === 'upright'
+          ? lastCard.card.uprightDetails.advice.uk
+          : lastCard.card.reversedDetails.warning.uk;
+      }
+    }
+
+    const interpNode = lastInterp?.hasContent ? lastInterp.interpretation : undefined;
     if (interpNode) {
       const candidates = [
-        lastCard.orientation === 'upright' ? interpNode.advice : interpNode.warning,
+        closingOrientation === 'upright' ? interpNode.advice : interpNode.warning,
         interpNode.contexts.advice,
         interpNode.meaning,
       ];
       for (const candidate of candidates) {
         if (!candidate) continue;
-        const resolved = resolveText(candidate, 'en');
-        if (!resolved.isFallback && resolved.localeUsed === 'en' && resolved.text.trim()) {
+        const resolved = resolveText(candidate, loc);
+        if (!resolved.isFallback && resolved.localeUsed === loc && resolved.text.trim()) {
           return resolved.text;
         }
       }
     }
-    return buildEditorialEnglishFallback(lastCard.card, lastCard.orientation);
+
+    if (traditionId === 'arcana_editorial' && loc === 'en') {
+      return buildEditorialEnglishFallback(lastCard.card, closingOrientation);
+    }
+    return '';
   };
-  const closingGuidanceEn = resolveClosingEn();
-  const closingGuidance =
-    lastCard.orientation === 'upright'
+
+  const closingRuText = resolveClosingForLocale('ru');
+  const closingUkText = resolveClosingForLocale('uk');
+  const closingEnText = resolveClosingForLocale('en');
+
+  const closingGuidance: LocalizedText =
+    closingOrientation === 'upright'
       ? {
-          ru: `Ключевой совет финала (${lastCard.card.name.ru}): ${lastCard.card.uprightDetails.advice.ru}`,
-          uk: `Ключова порада фіналу (${lastCard.card.name.uk}): ${lastCard.card.uprightDetails.advice.uk}`,
-          en: `Closing guidance (${lastCard.card.name.en ?? lastCard.card.name.ru}): ${closingGuidanceEn}`,
+          ru: closingRuText ? `Ключевой совет финала (${lastCard.card.name.ru}): ${closingRuText}` : '',
+          uk: closingUkText ? `Ключова порада фіналу (${lastCard.card.name.uk}): ${closingUkText}` : '',
+          en: closingEnText
+            ? `Closing guidance (${lastCard.card.name.en ?? lastCard.card.name.ru}): ${closingEnText}`
+            : '',
         }
       : {
-          ru: `Главное предупреждение финала (${lastCard.card.name.ru}): ${lastCard.card.reversedDetails.warning.ru}`,
-          uk: `Головне застереження фіналу (${lastCard.card.name.uk}): ${lastCard.card.reversedDetails.warning.uk}`,
-          en: `Closing caution (${lastCard.card.name.en ?? lastCard.card.name.ru}): ${closingGuidanceEn}`,
+          ru: closingRuText
+            ? `Главное предупреждение финала (${lastCard.card.name.ru}): ${closingRuText}`
+            : '',
+          uk: closingUkText
+            ? `Головне застереження фіналу (${lastCard.card.name.uk}): ${closingUkText}`
+            : '',
+          en: closingEnText
+            ? `Closing caution (${lastCard.card.name.en ?? lastCard.card.name.ru}): ${closingEnText}`
+            : '',
         };
 
   const comboSentenceRu =
@@ -587,6 +803,7 @@ export async function synthesizeReading(
 
   return {
     keyCombinations,
+    ...(additionalCombinations.length > 0 ? { additionalCombinations } : {}),
     arcanaRule,
     elementInteractions: elementInteractions.slice(0, 4),
     dominantElement,
@@ -602,3 +819,4 @@ export async function synthesizeReading(
     summary,
   };
 }
+

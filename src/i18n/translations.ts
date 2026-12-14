@@ -199,6 +199,10 @@ export const UI_COPY = {
         complement: 'Взаимодополнение',
       },
       provenanceNoteLabel: 'Источник связки',
+      additionalCombinationsTitle: 'Сочетания из подключённых традиций',
+      noBaseKeyCombinations: 'В основной системе для этих карт нет парных сочетаний.',
+      traditionBadgePrefix: 'Традиция',
+      activeTraditionSynthesisLabel: 'Синтез по традиции',
     },
     daily: {
       title: 'Ежедневный быстрый расклад',
@@ -607,6 +611,10 @@ export const UI_COPY = {
         complement: 'Взаємодоповнення',
       },
       provenanceNoteLabel: 'Джерело зв’язки',
+      additionalCombinationsTitle: 'Поєднання з підключених традицій',
+      noBaseKeyCombinations: 'В основній системі для цих карт немає парних поєднань.',
+      traditionBadgePrefix: 'Традиція',
+      activeTraditionSynthesisLabel: 'Синтез за традицією',
     },
     daily: {
       title: 'Щоденний швидкий розклад',
@@ -1015,6 +1023,10 @@ export const UI_COPY = {
         complement: 'Complement',
       },
       provenanceNoteLabel: 'Pair attribution',
+      additionalCombinationsTitle: 'Combinations from Enabled Traditions',
+      noBaseKeyCombinations: 'No curated pair combinations in the base system.',
+      traditionBadgePrefix: 'Tradition',
+      activeTraditionSynthesisLabel: 'Tradition synthesis',
     },
     daily: {
       title: 'Daily Quick Draw',
