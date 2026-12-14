@@ -306,12 +306,20 @@ describe('tradition & context isolation in card combinations', () => {
       }
 
       if (rec.traditionIds.includes('rws')) {
-        expect(rec.provenance.sourceRefs).not.toContain('src-crowley-thoth-1944');
-        expect(rec.provenance.sourceRefs).not.toContain('src-etteilla-1783');
-        expect(rec.provenance.sourceRefs).not.toContain('src-levi-1854');
-        expect(rec.provenance.sourceRefs).not.toContain('src-papus-1892');
-        expect(rec.provenance.sourceRefs).not.toContain('src-jung-1959');
-        expect(rec.provenance.sourceRefs).not.toContain('src-jung-archetypes');
+        if (!rec.traditionIds.includes('thoth')) {
+          expect(rec.provenance.sourceRefs).not.toContain('src-crowley-thoth-1944');
+        }
+        if (!rec.traditionIds.includes('etteilla')) {
+          expect(rec.provenance.sourceRefs).not.toContain('src-etteilla-1783');
+        }
+        if (!rec.traditionIds.includes('french_occult')) {
+          expect(rec.provenance.sourceRefs).not.toContain('src-levi-1854');
+          expect(rec.provenance.sourceRefs).not.toContain('src-papus-1892');
+        }
+        if (!rec.traditionIds.includes('jungian_lens')) {
+          expect(rec.provenance.sourceRefs).not.toContain('src-jung-1959');
+          expect(rec.provenance.sourceRefs).not.toContain('src-jung-archetypes');
+        }
       }
 
       const fullText = [rec.interpretation.ru, rec.interpretation.uk, rec.interpretation.en].join(' ');
@@ -340,7 +348,77 @@ describe('tradition & context isolation in card combinations', () => {
     const additionalOnlyCombos = combinationRecords.filter(
       (rec) => !rec.traditionIds.includes('arcana_editorial') && !rec.traditionIds.includes('rws')
     );
-    expect(additionalOnlyCombos).toHaveLength(21);
+    expect(additionalOnlyCombos).toHaveLength(16);
+
+    const additionalCountByTradition: Record<string, number> = {};
+    for (const rec of additionalOnlyCombos) {
+      expect(rec.traditionIds).toHaveLength(1);
+      const tid = rec.traditionIds[0];
+      additionalCountByTradition[tid] = (additionalCountByTradition[tid] ?? 0) + 1;
+    }
+    expect(additionalCountByTradition).toEqual({
+      thoth: 9,
+      jungian_lens: 3,
+      french_occult: 2,
+      golden_dawn: 1,
+      etteilla: 1,
+    });
+
+    // BATCH 11.1: 5 neutral-text combinations match in both base systems (arcana_editorial & rws) while retaining original tradition;
+    // combo-v42-57-sixwands-sun remains golden_dawn-only
+    const promotedComboIds = [
+      'combo-v42-10-wheel-justice',
+      'combo-v42-12-judgement-world',
+      'combo-v42-13-magician-acewands',
+      'combo-v42-44-sevenwands-ninewands',
+      'combo-v42-53-fivewands-justice',
+    ] as const;
+    for (const comboId of promotedComboIds) {
+      const rec = combinationRecords.find((r) => r.id === comboId);
+      expect(rec).toBeDefined();
+      const inputCards = [
+        {
+          cardId: cardsV4Bundle.v4IdToJsonId[rec!.cardA] ?? rec!.cardA,
+          orientation: 'upright' as const,
+          revealOrder: 1,
+        },
+        {
+          cardId: cardsV4Bundle.v4IdToJsonId[rec!.cardB] ?? rec!.cardB,
+          orientation: 'upright' as const,
+          revealOrder: 2,
+        },
+      ];
+      for (const baseTid of ['arcana_editorial', 'rws'] as const) {
+        const baseSynth = await synthesizeReading(inputCards, {
+          traditionId: baseTid,
+          contextKey: rec!.contexts[0],
+        });
+        expect(baseSynth?.keyCombinations.map((c) => c.ruleId)).toContain(comboId);
+      }
+    }
+
+    const combo57 = combinationRecords.find((r) => r.id === 'combo-v42-57-sixwands-sun');
+    expect(combo57?.traditionIds).toEqual(['golden_dawn']);
+    for (const baseTid of ['arcana_editorial', 'rws'] as const) {
+      const baseSynth57 = await synthesizeReading(
+        [
+          { cardId: 'wands-06-six', orientation: 'upright', revealOrder: 1 },
+          { cardId: 'major-19-sun', orientation: 'upright', revealOrder: 2 },
+        ],
+        { traditionId: baseTid, contextKey: 'career' }
+      );
+      expect(baseSynth57?.keyCombinations.map((c) => c.ruleId)).not.toContain(
+        'combo-v42-57-sixwands-sun'
+      );
+    }
+
+    const combo08 = combinationRecords.find((r) => r.id === 'combo-v42-08-hermit-devil');
+    expect(combo08?.interpretation.ru.startsWith('Светильник уединения')).toBe(true);
+    expect(combo08?.interpretation.ru).not.toContain('Третий');
+
+    const combo39 = combinationRecords.find((r) => r.id === 'combo-v42-39-kingswords-ninecups');
+    expect(combo39?.interpretation.ru.startsWith('Трезвый, ясный стратегический ум')).toBe(true);
+    expect(combo39?.interpretation.ru).not.toContain('Третий');
 
     for (const rec of additionalOnlyCombos) {
       const addTradId = rec.traditionIds[0] as

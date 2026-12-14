@@ -226,7 +226,7 @@
         "spirituality"
       ],
       "interpretation": {
-        "ru": "Третий светильник уединения (Отшельник) высвечивает цепи навязчивых привычек и страхов (Дьявол). В одиночестве человек остаётся наедине со своей Тенью — честный взгляд без оправданий становится первым шагом к освобождению.",
+        "ru": "Светильник уединения (Отшельник) высвечивает цепи навязчивых привычек и страхов (Дьявол). В одиночестве человек остаётся наедине со своей Тенью — честный взгляд без оправданий становится первым шагом к освобождению.",
         "uk": "Світильник усамітнення (Відлюдник) висвітлює ланцюги нав’язливих звичок і страхів (Диявол). Наодинці людина зустрічається зі своєю Тінню — чесний погляд без виправдань стає першим кроком до звільнення.",
         "en": "Solitary awareness (The Hermit) shines its lamp directly onto compulsive attachments (The Devil). Stripped of social noise, confronting one’s Shadow honestly marks the beginning of release."
       },
@@ -277,7 +277,9 @@
       "cardA": "major_10_wheel_of_fortune",
       "cardB": "major_11_justice",
       "traditionIds": [
-        "marseille"
+        "marseille",
+        "rws",
+        "arcana_editorial"
       ],
       "interactionType": "cause_effect",
       "contexts": [
@@ -336,7 +338,9 @@
       "cardA": "major_20_judgement",
       "cardB": "major_21_world",
       "traditionIds": [
-        "french_occult"
+        "french_occult",
+        "rws",
+        "arcana_editorial"
       ],
       "interactionType": "transition",
       "contexts": [
@@ -366,7 +370,9 @@
       "cardA": "major_01_magician",
       "cardB": "minor_wands_01_ace",
       "traditionIds": [
-        "golden_dawn"
+        "golden_dawn",
+        "rws",
+        "arcana_editorial"
       ],
       "interactionType": "reinforcement",
       "contexts": [
@@ -1168,7 +1174,7 @@
         "general"
       ],
       "interpretation": {
-        "ru": "Третий, ясный стратегический ум (Король Мечей) дополняется спокойным внутренним довольством результатом (Девятка Кубков). Успех, в котором трезвые стандарты и личное удовлетворение от жизни не противоречат друг другу.",
+        "ru": "Трезвый, ясный стратегический ум (Король Мечей) дополняется спокойным внутренним довольством результатом (Девятка Кубков). Успех, в котором трезвые стандарты и личное удовлетворение от жизни не противоречат друг другу.",
         "uk": "Тверезий, ясний стратегічний розум (Король Мечів) доповнюється спокійним внутрішнім задоволенням результатом (Дев’ятка Кубків). Успіх, у якому чіткі стандарти й особиста втіха від життя не суперечать одне одному.",
         "en": "Objective strategic clarity (King of Swords) complements warm personal satisfaction (Nine of Cups). Well-earned fulfillment pairs sound judgment with genuine enjoyment of one’s achievements."
       },
@@ -1308,7 +1314,9 @@
       "cardA": "minor_wands_07_seven",
       "cardB": "minor_wands_09_nine",
       "traditionIds": [
-        "golden_dawn"
+        "golden_dawn",
+        "rws",
+        "arcana_editorial"
       ],
       "interactionType": "reinforcement",
       "contexts": [
@@ -1580,7 +1588,9 @@
       "cardA": "minor_wands_05_five",
       "cardB": "major_11_justice",
       "traditionIds": [
-        "golden_dawn"
+        "golden_dawn",
+        "rws",
+        "arcana_editorial"
       ],
       "interactionType": "cause_effect",
       "contexts": [
