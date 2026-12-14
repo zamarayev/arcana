@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "../public/assets/aistudio";
+@source not "../docs";
 
 :root {
   --arcana-bg-primary: #171923;

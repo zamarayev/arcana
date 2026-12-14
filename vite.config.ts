@@ -152,6 +152,15 @@ export default defineConfig({
     port: 3000,
     allowedHosts: true,
     hmr: false,
+    watch: {
+      ignored: [
+        '**/src/assets/images/**',
+        '**/public/assets/aistudio/**',
+        '**/docs/**',
+        '**/dist/**',
+        '**/.aistudio/**',
+      ],
+    },
   },
   preview: {
     host: '0.0.0.0',
