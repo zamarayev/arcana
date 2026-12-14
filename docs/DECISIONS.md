@@ -43,18 +43,20 @@
 
 ## D-004 — Происхождение и лицензирование медиа-ассетов, текстов карт и источников
 
-- **Дата:** 2026-12-06 (обновлено 2026-12-13)
-- **Статус:** открыто (требует решения владельца)
+- **Дата:** 2026-12-06 (обновлено 2026-12-14 в `BATCH 10.1`)
+- **Статус:** открыто в части лицензий и аудио (требует решения владельца; пункты UI-атрибуции и 15 скриншотов закрыты)
 - **Контекст:**
   - Активный фоновый аудиотрек — `public/audio/reiki.mp3`; прежний `public/audio/app_music3.mp3` отключён в `vite.config.ts` (`DISABLED_AMBIENT_TRACK_FILES`), но остаётся на диске.
-  - Иллюстрации карт, обложки и символика хранятся в оригиналах `src/assets/images/` (`89` `.jpg`, включая `6` неиспользуемых файлов) и оптимизированных копиях `src/assets/images-webp/` (`83` `.webp`), а также в `public/assets/aistudio/` находятся `15` неиспользуемых `.jpg` скриншотов/исходников.
-  - В `src/data/tarotLibrary.ts`, `src/data/knowledge/sourcesAndClaims.ts`, `public/assets/aistudio/sources_registry_a386a6da.json` и нижней сноске `src/views/EncyclopediaView.tsx` содержатся неподтверждённые строки `'Public Domain ...'` и `'CC BY-SA 4.0 ...'`, а часть URL в реестре источников требует верификации (поисковые URL `archive.org/search` и общая страница `gallica.bnf.fr`).
-- **Решение:** Правовые формулировки и внешние медиа-лицензии **не утверждены и не изменялись задним числом**. В качестве защитной меры вывод `license` и кликабельных ссылок `<a href={src.url}>` скрыт во всём UI (данные в `SOURCES`, `src/data/tarotLibrary.ts` и JSON-реестре сохранены без изменений; условия возврата описаны в `docs/ARCANA_CORRECTION_PROGRESS.md`):
-  - `src/components/ProvenanceFooter.tsx` — скрыты строки `src.license` и ссылки `<a href={src.url}>`, `src.title` выводится обычным текстом;
-  - `src/views/EncyclopediaView.tsx` — скрыт вывод `selectedCard.license` в подвале карточки (при этом `selectedCard.sourceAttribution` сохранён), а в раскрытом списке источников скрыты `{src.license}` и `<a href={src.url}>` (`src.title` выводится обычным текстом).
+  - Иллюстрации карт, обложки и символика хранятся в оригиналах `src/assets/images/` (`89` `.jpg`, включая `6` неиспользуемых файлов) и оптимизированных копиях `src/assets/images-webp/` (`83` `.webp`). `15` неиспользуемых `.jpg` скриншотов/исходников в `public/assets/aistudio/` (`7,178,677` B / `6.85 MB`) проверены на отсутствие ссылок по всему репозиторию (`0` совпадений) и удалены в `BATCH 10.1`.
+  - В `src/data/tarotLibrary.ts`, `src/data/knowledge/sourcesAndClaims.ts` и `public/assets/aistudio/sources_registry_a386a6da.json` содержатся неподтверждённые строки `'Public Domain ...'` и `'CC BY-SA 4.0 ...'`, а часть URL в реестре источников требует верификации (поисковые URL `archive.org/search` и общая страница `gallica.bnf.fr`). Данные, типы, реестр и валидатор сохранены без изменений.
+- **Решение:** Правовые формулировки и внешние медиа-лицензии **не утверждены и не изменялись задним числом**. По решению владельца (`BATCH 10.1`) весь пользовательский UI-вывод происхождения, редакционного статуса, уровня надёжности, утверждений (`claims`), источников и атрибуции скрыт единым флагом `SHOW_PROVENANCE_UI = false` (`src/components/ProvenanceFooter.tsx`), а `15` неиспользуемых `.jpg` в `public/assets/aistudio/` удалены:
+  - `src/components/ProvenanceFooter.tsx` — при `SHOW_PROVENANCE_UI = false` компонент возвращает `null` (скрыты происхождение, `editorialStatus`, `confidence`, раздел/страница и раскрываемый список `Источники (N)` в `CardInterpretationBlocks.tsx`, `ReadingSynthesisPanel.tsx` и секциях `EncyclopediaView.tsx`); ранее также замаскированы `src.license` и `<a href={src.url}>`.
+  - `src/views/EncyclopediaView.tsx` — под тем же флагом `useShowProvenanceUi()` закрыт нижний блок «Источник и лицензия» (`selectedCard.sourceAttribution`, `selectedCard.license`), кнопка «Источники и проверяемость (N)», список `provenance.claims` и `provenance.sources`.
+  - `src/views/SpreadsView.tsx` — под флагом `useShowProvenanceUi()` закрыт вывод `activeSpread.sourceAttribution` (идентификаторы источников в шапке расклада).
+  - Непровенансные дисклеймеры и структурные подписи (`interactionLabel` в `ReadingSynthesisPanel.tsx`, `wellbeingDisclaimer`, дисклеймер Соляра, неклиническая заметка `psychology.epistemicNote` и бейджи полноты секций) оставлены видимыми.
 - **Последствия:**
-  - До закрытия `D-004` лицензии текстов (`CC BY-SA 4.0` vs закрытая формулировка vs иной выбор), статус `reiki.mp3` / `app_music3.mp3`, права на сгенерированные изображения и судьба `15` неиспользуемых `.jpg` в `public/assets/aistudio/` требуют явного решения владельца (`NEEDS_OWNER_DECISION`).
-  - Публичный релиз (этап 5 дорожной карты) блокируется до закрытия проверки прав.
+  - Пункт по `15` неиспользуемым `.jpg` в `public/assets/aistudio/` закрыт (`0` JPG осталось в `public/assets/aistudio/`, `dist/` уменьшен на `~6.85 MB`, `89` оригинальных JPG в `src/assets/images/` не затронуты).
+  - До окончательного закрытия `D-004` лицензии текстов в данных (`CC BY-SA 4.0` vs закрытая формулировка vs иной выбор), статус `reiki.mp3` / `app_music3.mp3` и права на сгенерированные изображения требуют подтверждения владельца; публикация в прод блокируется до закрытия проверки прав.
 
 ---
 

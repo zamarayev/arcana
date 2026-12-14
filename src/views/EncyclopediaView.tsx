@@ -51,7 +51,7 @@ import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
-import { ProvenanceFooter } from '../components/ProvenanceFooter';
+import { ProvenanceFooter, useShowProvenanceUi } from '../components/ProvenanceFooter';
 import { TarotCardArt } from '../components/TarotCardArt';
 import {
   loadEncyclopediaReviewConfig,
@@ -304,6 +304,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   onBack,
   initialCardId,
 }) => {
+  const showProvenance = useShowProvenanceUi();
   const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(() =>
     loadEncyclopediaReviewConfig()
   );
@@ -1183,60 +1184,62 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
             </div>
           )}
 
-          {/* Sources & Provenance (Collapsed by default) */}
-          <div className="space-y-3 border-t border-[#77718D]/20 pt-4 text-xs text-[#AAA5B8]">
-            <div>
-              <p className="font-semibold text-[#C9C5D0]">{t.encyclopedia.sourceTitle}</p>
-              <p className="mt-1">
-                {locale === 'en' && selectedCard.sourceAttribution.includes('Библиотека')
-                  ? 'Rider–Waite–Smith Tradition · ARCANA Library v4.2.0'
-                  : locale === 'uk' && selectedCard.sourceAttribution.includes('Библиотека')
-                    ? 'Традиція Rider–Waite–Smith · Бібліотека ARCANA v4.2.0'
-                    : selectedCard.sourceAttribution}
-              </p>
-            </div>
-            {(provenance.claims.length > 0 || provenance.sources.length > 0) && (
-              <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
-                <button
-                  type="button"
-                  onClick={() => setSourcesOpen((prev) => !prev)}
-                  className="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left text-xs font-medium text-[#D2B982]"
-                >
-                  <span>
-                    {t.encyclopedia.sourcesAndClaimsBtn} ({provenance.sources.length})
-                  </span>
-                  {sourcesOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </button>
-                {sourcesOpen && (
-                  <div className="space-y-3 border-t border-[#77718D]/20 p-3.5 text-[11px]">
-                    <div className="space-y-1.5">
-                      {provenance.claims.map((claim) => (
-                        <div key={claim.id} className="rounded-lg bg-[#222438]/70 p-2.5">
-                          <p className="text-[#F5F1F5]">{resolveText(claim.statement, locale).text}</p>
-                          <p className="mt-1 text-[#AAA5B8]">
-                            {t.encyclopedia.originLabel}: {t.encyclopedia.provenanceOrigins[claim.origin]} ·{' '}
-                            {t.encyclopedia.confidenceLabel}:{' '}
-                            {t.encyclopedia.confidenceLevels[claim.confidence]}
-                          </p>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="space-y-1.5 border-t border-[#77718D]/20 pt-2">
-                      {provenance.sources.map((src) => (
-                        <p key={src.id} className="text-[#C9C5D0]">
-                          • {src.author ? `${src.author} — ` : ''}
-                          <span className="text-[#F5F1F5]">{src.title}</span>
-                          {src.year ? ` (${src.year})` : ''}
-                          {src.section ? ` · ${src.section}` : ''}
-                          {src.page ? ` · ${src.page}` : ''}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                )}
+          {/* Sources & Provenance (Collapsed by default, hidden when SHOW_PROVENANCE_UI = false) */}
+          {showProvenance && (
+            <div className="space-y-3 border-t border-[#77718D]/20 pt-4 text-xs text-[#AAA5B8]">
+              <div>
+                <p className="font-semibold text-[#C9C5D0]">{t.encyclopedia.sourceTitle}</p>
+                <p className="mt-1">
+                  {locale === 'en' && selectedCard.sourceAttribution.includes('Библиотека')
+                    ? 'Rider–Waite–Smith Tradition · ARCANA Library v4.2.0'
+                    : locale === 'uk' && selectedCard.sourceAttribution.includes('Библиотека')
+                      ? 'Традиція Rider–Waite–Smith · Бібліотека ARCANA v4.2.0'
+                      : selectedCard.sourceAttribution}
+                </p>
               </div>
-            )}
-          </div>
+              {(provenance.claims.length > 0 || provenance.sources.length > 0) && (
+                <div className="rounded-xl border border-[#77718D]/20 bg-[#171923]/55">
+                  <button
+                    type="button"
+                    onClick={() => setSourcesOpen((prev) => !prev)}
+                    className="flex min-h-[44px] w-full items-center justify-between px-3.5 py-2 text-left text-xs font-medium text-[#D2B982]"
+                  >
+                    <span>
+                      {t.encyclopedia.sourcesAndClaimsBtn} ({provenance.sources.length})
+                    </span>
+                    {sourcesOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                  </button>
+                  {sourcesOpen && (
+                    <div className="space-y-3 border-t border-[#77718D]/20 p-3.5 text-[11px]">
+                      <div className="space-y-1.5">
+                        {provenance.claims.map((claim) => (
+                          <div key={claim.id} className="rounded-lg bg-[#222438]/70 p-2.5">
+                            <p className="text-[#F5F1F5]">{resolveText(claim.statement, locale).text}</p>
+                            <p className="mt-1 text-[#AAA5B8]">
+                              {t.encyclopedia.originLabel}: {t.encyclopedia.provenanceOrigins[claim.origin]} ·{' '}
+                              {t.encyclopedia.confidenceLabel}:{' '}
+                              {t.encyclopedia.confidenceLevels[claim.confidence]}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="space-y-1.5 border-t border-[#77718D]/20 pt-2">
+                        {provenance.sources.map((src) => (
+                          <p key={src.id} className="text-[#C9C5D0]">
+                            • {src.author ? `${src.author} — ` : ''}
+                            <span className="text-[#F5F1F5]">{src.title}</span>
+                            {src.year ? ` (${src.year})` : ''}
+                            {src.section ? ` · ${src.section}` : ''}
+                            {src.page ? ` · ${src.page}` : ''}
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         </div>
       </div>

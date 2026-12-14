@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import spreadsViewSource from '../views/SpreadsView.tsx?raw';
 import {
   getAllTraditionCoveragesCache,
   evaluateInterpretationCompleteness,
@@ -44,6 +45,10 @@ import {
   upsertReading,
 } from '../infrastructure/storage';
 import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import {
+  ProvenanceUiContext,
+  SHOW_PROVENANCE_UI,
+} from '../components/ProvenanceFooter';
 import {
   ReadingSynthesisPanel,
   warmReadingSynthesisPanel,
@@ -1555,7 +1560,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       expect(cardDetailHtml).toContain(`aria-label="${UI_COPY[loc].encyclopedia.settingsButtonLabel}"`);
       expect(cardDetailHtml).toContain(`title="${UI_COPY[loc].encyclopedia.settingsButtonLabel}"`);
       expect(cardDetailHtml).toContain(UI_COPY[loc].encyclopedia.title);
-      expect(cardDetailHtml).toContain(UI_COPY[loc].encyclopedia.sourcesAndClaimsBtn);
+      expect(cardDetailHtml).toContain(UI_COPY[loc].encyclopedia.contextsTitle);
     }
 
     consoleErrorSpy.mockRestore();
@@ -1602,13 +1607,16 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       });
       const html = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(CardInterpretationBlocks, {
-            locale: loc,
-            config: rwsConfig,
-            orientation: 'upright',
-            card: fool,
-            cardId: fool.id,
-            contextKey: 'career',
+          React.createElement(ProvenanceUiContext.Provider, {
+            value: true,
+            children: React.createElement(CardInterpretationBlocks, {
+              locale: loc,
+              config: rwsConfig,
+              orientation: 'upright',
+              card: fool,
+              cardId: fool.id,
+              contextKey: 'career',
+            }),
           })
         )
       );
@@ -1630,13 +1638,16 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       contextKey: 'general',
     });
     const generalHtml = renderToStaticMarkup(
-      React.createElement(CardInterpretationBlocks, {
-        locale: 'en',
-        config: rwsConfig,
-        orientation: 'upright',
-        card: fool,
-        cardId: fool.id,
-        contextKey: 'general',
+      React.createElement(ProvenanceUiContext.Provider, {
+        value: true,
+        children: React.createElement(CardInterpretationBlocks, {
+          locale: 'en',
+          config: rwsConfig,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+          contextKey: 'general',
+        }),
       })
     );
     expect(generalHtml).toContain(UI_COPY.en.encyclopedia.provenanceOrigins.primary_source);
@@ -1887,11 +1898,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       contextKey: 'choices',
     });
     const ruHtml = renderToStaticMarkup(
-      React.createElement(ReadingSynthesisPanel, {
-        cards: rwsPair,
-        interpretationConfig: rwsConfig,
-        contextKey: 'choices',
-        locale: 'ru',
+      React.createElement(ProvenanceUiContext.Provider, {
+        value: true,
+        children: React.createElement(ReadingSynthesisPanel, {
+          cards: rwsPair,
+          interpretationConfig: rwsConfig,
+          contextKey: 'choices',
+          locale: 'ru',
+        }),
       })
     );
     expect(ruHtml).toContain(UI_COPY.ru.spreads.interactionTypes.contradiction);
@@ -1899,11 +1913,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(ruHtml).not.toContain('Crowley');
 
     const enHtml = renderToStaticMarkup(
-      React.createElement(ReadingSynthesisPanel, {
-        cards: rwsPair,
-        interpretationConfig: rwsConfig,
-        contextKey: 'choices',
-        locale: 'en',
+      React.createElement(ProvenanceUiContext.Provider, {
+        value: true,
+        children: React.createElement(ReadingSynthesisPanel, {
+          cards: rwsPair,
+          interpretationConfig: rwsConfig,
+          contextKey: 'choices',
+          locale: 'en',
+        }),
       })
     );
     expect(enHtml).toContain(UI_COPY.en.spreads.interactionTypes.contradiction);
@@ -1984,13 +2001,16 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       });
       const html = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(CardInterpretationBlocks, {
-            locale: loc,
-            config: rwsConfig,
-            orientation: 'upright',
-            card: fool,
-            cardId: fool.id,
-            contextKey: 'career',
+          React.createElement(ProvenanceUiContext.Provider, {
+            value: true,
+            children: React.createElement(CardInterpretationBlocks, {
+              locale: loc,
+              config: rwsConfig,
+              orientation: 'upright',
+              card: fool,
+              cardId: fool.id,
+              contextKey: 'career',
+            }),
           })
         )
       );
@@ -2036,25 +2056,31 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       ]);
       const marseilleGeneralHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(CardInterpretationBlocks, {
-            locale: loc,
-            config: marseilleConfig,
-            orientation: 'upright',
-            card: fool,
-            cardId: fool.id,
-            contextKey: 'general',
+          React.createElement(ProvenanceUiContext.Provider, {
+            value: true,
+            children: React.createElement(CardInterpretationBlocks, {
+              locale: loc,
+              config: marseilleConfig,
+              orientation: 'upright',
+              card: fool,
+              cardId: fool.id,
+              contextKey: 'general',
+            }),
           })
         )
       );
       const marseilleSpiritualityHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(CardInterpretationBlocks, {
-            locale: loc,
-            config: marseilleConfig,
-            orientation: 'upright',
-            card: fool,
-            cardId: fool.id,
-            contextKey: 'spirituality',
+          React.createElement(ProvenanceUiContext.Provider, {
+            value: true,
+            children: React.createElement(CardInterpretationBlocks, {
+              locale: loc,
+              config: marseilleConfig,
+              orientation: 'upright',
+              card: fool,
+              cardId: fool.id,
+              contextKey: 'spirituality',
+            }),
           })
         )
       );
@@ -2102,11 +2128,14 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     for (const loc of ['ru', 'uk', 'en'] as const) {
       const synthHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(ReadingSynthesisPanel, {
-            cards: rwsComboCards,
-            interpretationConfig: rwsConfig,
-            contextKey: 'choices',
-            locale: loc,
+          React.createElement(ProvenanceUiContext.Provider, {
+            value: true,
+            children: React.createElement(ReadingSynthesisPanel, {
+              cards: rwsComboCards,
+              interpretationConfig: rwsConfig,
+              contextKey: 'choices',
+              locale: loc,
+            }),
           })
         )
       );
@@ -2143,10 +2172,13 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       });
       const encHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(EncyclopediaView, {
-            locale: loc,
-            onBack: () => {},
-            initialCardId: 'major-05-hierophant',
+          React.createElement(ProvenanceUiContext.Provider, {
+            value: true,
+            children: React.createElement(EncyclopediaView, {
+              locale: loc,
+              onBack: () => {},
+              initialCardId: 'major-05-hierophant',
+            }),
           })
         )
       );
@@ -2206,10 +2238,13 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
         cardId: fool.id,
       });
       const encHtml = renderToStaticMarkup(
-        React.createElement(EncyclopediaView, {
-          locale: loc,
-          onBack: () => {},
-          initialCardId: 'major-00-fool',
+        React.createElement(ProvenanceUiContext.Provider, {
+          value: true,
+          children: React.createElement(EncyclopediaView, {
+            locale: loc,
+            onBack: () => {},
+            initialCardId: 'major-00-fool',
+          }),
         })
       );
       expect(encHtml).toContain('ARCANA');
@@ -2218,6 +2253,177 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       expect(encHtml).not.toContain('<a ');
       expect(encHtml).not.toMatch(/<a\b[^>]*href=/i);
     }
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('7. When SHOW_PROVENANCE_UI is false (default), SSR output hides provenance, editorial status, confidence, claims, sourceAttribution, and Sources (N) across screens', async () => {
+    expect(SHOW_PROVENANCE_UI).toBe(false);
+
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const rwsConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    };
+    const arcanaCfg = saveEncyclopediaReviewConfig({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+    });
+
+    const synthCards = [
+      {
+        positionId: 'pos-1',
+        positionKey: 'choices',
+        positionName: { ru: 'Выбор', uk: 'Вибір', en: 'Choice' },
+        positionDescription: { ru: 'Выбор', uk: 'Вибір', en: 'Choice' },
+        cardId: 'major-02-high-priestess',
+        cardName: CARDS_BY_ID['major-02-high-priestess'].name,
+        orientation: 'upright' as const,
+        revealOrder: 1,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+      {
+        positionId: 'pos-2',
+        positionKey: 'advice',
+        positionName: { ru: 'Совет', uk: 'Порада', en: 'Advice' },
+        positionDescription: { ru: 'Совет', uk: 'Порада', en: 'Advice' },
+        cardId: 'major-05-hierophant',
+        cardName: CARDS_BY_ID['major-05-hierophant'].name,
+        orientation: 'upright' as const,
+        revealOrder: 2,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+    ];
+
+    const snap = await buildCardInterpretationSnapshots(fool, 'upright', rwsConfig, 'general');
+    const dailyReading: ReadingRecord = {
+      id: 'daily-provenance-hidden-check',
+      kind: 'daily',
+      spreadId: 'daily-card',
+      spreadVersion: '1.0.0',
+      spreadName: { ru: 'Карта дня', uk: 'Карта дня', en: 'Daily Card' },
+      dailyCategory: 'general',
+      localDate: '2026-12-14',
+      traditionId: rwsConfig.baseInterpretationSystem,
+      interpretationConfig: rwsConfig,
+      cards: [
+        {
+          positionId: 'daily-1',
+          positionKey: 'general',
+          positionName: { ru: 'Общий фон дня', uk: 'Загальний фон дня', en: 'General Focus' },
+          positionDescription: { ru: 'Фокус дня', uk: 'Фокус дня', en: 'Focus' },
+          cardId: fool.id,
+          cardName: fool.name,
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: snap.interpretationSnapshot,
+          interpretationSnapshots: snap.interpretationSnapshots,
+          interpretationStatuses: snap.interpretationStatuses,
+        },
+      ],
+      note: '',
+      tags: ['daily'],
+      isFavorite: false,
+      createdAt: '2026-12-14T08:00:00.000Z',
+      updatedAt: '2026-12-14T08:00:00.000Z',
+      revision: 1,
+      syncStatus: 'local-only',
+    };
+
+    await warmEncyclopediaCardDetail('major-00-fool', arcanaCfg);
+    await warmReadingSynthesisPanel({
+      cards: synthCards,
+      interpretationConfig: rwsConfig,
+      contextKey: 'choices',
+    });
+
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      await Promise.all([
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: rwsConfig,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+          contextKey: 'general',
+        }),
+        warmCardInterpretationBlocks({
+          locale: loc,
+          config: arcanaCfg,
+          orientation: 'upright',
+          card: fool,
+          cardId: fool.id,
+          contextKey: 'general',
+        }),
+      ]);
+
+      const outputs = [
+        renderToStaticMarkup(
+          React.createElement(CardInterpretationBlocks, {
+            locale: loc,
+            config: rwsConfig,
+            orientation: 'upright',
+            card: fool,
+            cardId: fool.id,
+            contextKey: 'general',
+          })
+        ),
+        renderToStaticMarkup(
+          React.createElement(ReadingSynthesisPanel, {
+            cards: synthCards,
+            interpretationConfig: rwsConfig,
+            contextKey: 'choices',
+            locale: loc,
+          })
+        ),
+        renderToStaticMarkup(
+          React.createElement(EncyclopediaView, {
+            locale: loc,
+            onBack: () => {},
+            initialCardId: 'major-00-fool',
+          })
+        ),
+        renderToStaticMarkup(
+          React.createElement(DailyView, {
+            locale: loc,
+            allowReversed: true,
+            interpretationConfig: rwsConfig,
+            localDate: '2026-12-14',
+            todayReadings: [dailyReading],
+            syncEnabled: false,
+            onSaveReading: async () => {},
+            onBack: () => {},
+          })
+        ),
+      ];
+
+      const encCopy = UI_COPY[loc].encyclopedia;
+      const forbiddenStrings = [
+        encCopy.confidenceLabel,
+        encCopy.originLabel,
+        encCopy.sourceTitle,
+        encCopy.sourcesAndClaimsBtn,
+        `${encCopy.sourcesCountLabel} (`,
+        encCopy.editorialStatuses.approved,
+        encCopy.editorialStatuses.review,
+        encCopy.provenanceOrigins.primary_source,
+        encCopy.provenanceOrigins.editorial_interpretation,
+        'Библиотека ARCANA',
+        'Бібліотека ARCANA',
+        'ARCANA Library v4',
+        '<details',
+      ];
+
+      for (const html of outputs) {
+        for (const forbidden of forbiddenStrings) {
+          expect(html).not.toContain(forbidden);
+        }
+      }
+    }
+    expect(spreadsViewSource).toMatch(/\{showProvenance\s*&&\s*\([\s\S]{0,120}activeSpread\.sourceAttribution/);
     consoleErrorSpy.mockRestore();
   });
 });

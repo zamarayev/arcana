@@ -14,7 +14,7 @@ import type { InterpretationContextKey, TraditionId } from '../domain/types/know
 import { useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
-import { ProvenanceFooter } from './ProvenanceFooter';
+import { ProvenanceFooter, useShowProvenanceUi } from './ProvenanceFooter';
 
 interface ReadingSynthesisPanelProps {
   cards: DrawnCardRecord[];
@@ -131,6 +131,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   locale,
 }) => {
   const t = UI_COPY[locale];
+  const showProvenance = useShowProvenanceUi();
   const [promptOpen, setPromptOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
 
@@ -270,6 +271,9 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
                       {combo.positionOrders[1]}. {pickLocalized(combo.cardNames[1], locale)}
                     </span>
                   </div>
+                  {!showProvenance && interactionLabel && (
+                    <p className="mt-0.5 text-[11px] text-[#AAA5B8]">{interactionLabel}</p>
+                  )}
                   <ProvenanceFooter
                     locale={locale}
                     provenance={combo.provenance}

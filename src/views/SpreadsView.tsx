@@ -23,6 +23,7 @@ import type { InterpretationContextKey, TraditionId } from '../domain/types/know
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
+import { useShowProvenanceUi } from '../components/ProvenanceFooter';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
@@ -54,6 +55,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
   onOpenHistory,
 }) => {
   const t = UI_COPY[locale];
+  const showProvenance = useShowProvenanceUi();
   const effectiveConfig: InterpretationConfigSnapshot = useMemo(
     () =>
       interpretationConfig ?? {
@@ -496,7 +498,9 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                 {resolveText(spreadV4.limitations, locale).text}
               </div>
             )}
-            <p className="text-xs text-[#AAA5B8]">{activeSpread.sourceAttribution}</p>
+            {showProvenance && (
+              <p className="text-xs text-[#AAA5B8]">{activeSpread.sourceAttribution}</p>
+            )}
           </div>
 
           <div className="space-y-2 border-t border-[#77718D]/20 pt-5">

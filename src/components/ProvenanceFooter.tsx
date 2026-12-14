@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SOURCES_BY_ID } from '../data/knowledge/sourcesAndClaims';
 import type { Locale } from '../domain/types';
@@ -9,6 +9,15 @@ import type {
 } from '../domain/types/knowledge';
 import { UI_COPY } from '../i18n/translations';
 
+export const SHOW_PROVENANCE_UI = false;
+
+export const ProvenanceUiContext = createContext<boolean | undefined>(undefined);
+
+export function useShowProvenanceUi(override?: boolean): boolean {
+  const contextValue = useContext(ProvenanceUiContext);
+  return override ?? contextValue ?? SHOW_PROVENANCE_UI;
+}
+
 interface ProvenanceFooterProps {
   locale: Locale;
   provenance?: RecordProvenanceV42;
@@ -17,6 +26,7 @@ interface ProvenanceFooterProps {
   sourceOrderRefIds?: readonly string[];
   compact?: boolean;
   className?: string;
+  showProvenance?: boolean;
 }
 
 export function resolveProvenanceSources(
@@ -57,7 +67,13 @@ export const ProvenanceFooter: React.FC<ProvenanceFooterProps> = ({
   sourceOrderRefIds,
   compact = false,
   className = '',
+  showProvenance: showProvenanceProp,
 }) => {
+  const showProvenance = useShowProvenanceUi(showProvenanceProp);
+  if (!showProvenance) {
+    return null;
+  }
+
   const t = UI_COPY[locale];
 
   const originLabel = provenance
