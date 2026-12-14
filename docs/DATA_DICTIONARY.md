@@ -15,7 +15,7 @@
 | `Correspondence` | `CORRESPONDENCE_SCHEMA` | Типизированные соответствия (`501` запись, `oneOf`) | `hebrew_letter`, `tree_of_life_path` (только Старшие); `sephirah`, `astrological_decan` (только Младшие); `planetary`, `zodiac`, `elemental`, `numerological` |
 | `NumerologyProfile` | `NUMEROLOGY_PROFILE_SCHEMA` | Нумерология 1–10 и редукции Старших | `targetType: card` проверяет существование карты; `targetType: number` проверяет `1..10` |
 | `CourtRankProfile` | `COURT_RANK_PROFILE_SCHEMA` | Матрица Page/Knight/Queen/King | `asPerson`, `asEvent`, `asAdvice`, `maturityLevel`, `behaviorStyle`, `strengths`, `shadowPatterns` |
-| `Source` | `SOURCE_SCHEMA` | 20 источников (`sourcesAndClaims.ts` & JSON-реестр) | `id`, `title`, `sourceType`, `license` (вывод `license`/URL в UI скрыт до `D-004`) |
+| `Source` | `SOURCE_SCHEMA` | 17 источников (`sourcesAndClaims.ts` & JSON-реестр) | `id`, `title`, `sourceType`, `license` (вывод в UI скрыт флагом `SHOW_PROVENANCE_UI = false`) |
 | `Claim` | `CLAIM_SCHEMA` | 12 проверяемых утверждений | `origin`, `confidence`, обязательный непустой `sourceRefs` |
 | `SpreadV4` | `SPREAD_V4_SCHEMA` | Каталог 39 раскладов (32 базовых + 7 расширения) в 13 категориях | `cardCount === positions.length`, уникальный `drawingOrder`, валидные `relationships` |
 | `SolarModel` | `SOLAR_MODEL_SCHEMA` | Отдельная модель Соляра ARCANA | Строго `cardCount = 13`, `positions.length = 13`, `requiresBirthTimeOrPlace = false` |

@@ -549,7 +549,7 @@ function buildJungianMajorInterpretations(
     contexts: {},
     claimRefs: ['claim-jungian-lens-disclaimer'],
     provenance: {
-      sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-jung-archetypes', 'src-arcana-expansion-v1'],
+      sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-arcana-expansion-v1'],
       origin: 'editorial_interpretation',
       confidence: 'medium',
       editorialStatus: 'review',

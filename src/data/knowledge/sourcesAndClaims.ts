@@ -13,15 +13,6 @@ export const SOURCES: Source[] = [
     license: 'Public Domain (historical text)',
   },
   {
-    id: 'src-golden-dawn-regardie',
-    author: 'Israel Regardie',
-    title: 'The Golden Dawn',
-    year: 1937,
-    publisher: 'Aries Press',
-    sourceType: 'esoteric_treatise',
-    license: 'Reference citation only (historical attribution)',
-  },
-  {
     id: 'src-book-t-1912',
     author: 'Hermetic Order of the Golden Dawn (S. L. MacGregor Mathers / R. W. Felkin; publ. A. Crowley)',
     title: 'Book T / A Description of the Cards of the Tarot (The Equinox I(8))',
@@ -104,14 +95,6 @@ export const SOURCES: Source[] = [
     license: 'Peer-reviewed secondary historiography citation',
   },
   {
-    id: 'src-french-occult-levi-papus',
-    author: 'Éliphas Lévi & Papus (Gérard Encausse)',
-    title: 'French Occult Tarot corpus (Dogme et Rituel / Le Tarot des Bohémiens)',
-    year: 1889,
-    sourceType: 'esoteric_treatise',
-    license: 'Public Domain (historical treatises)',
-  },
-  {
     id: 'src-levi-1854',
     author: 'Éliphas Lévi (Alphonse-Louis Constant)',
     title: 'Dogme et rituel de la haute magie / Transcendental Magic',
@@ -128,14 +111,6 @@ export const SOURCES: Source[] = [
     url: 'https://www.loc.gov/item/77355368/',
     sourceType: 'esoteric_treatise',
     license: 'Public Domain (historical translation)',
-  },
-  {
-    id: 'src-jung-archetypes',
-    author: 'C. G. Jung',
-    title: 'The Archetypes and the Collective Unconscious (CW 9i)',
-    year: 1959,
-    sourceType: 'psychological_work',
-    license: 'Conceptual reference only (archetypal framework)',
   },
   {
     id: 'src-jung-1959',
@@ -222,7 +197,7 @@ export const CLAIMS: Claim[] = [
       en: 'Golden Dawn places Justice at VIII (Lamed/Libra), Strength at XI (Teth/Leo), Fool at Aleph, Emperor at Heh, and Star at Tzaddi.',
     }),
     confidence: 'high',
-    sourceRefs: ['src-golden-dawn-regardie', 'src-book-t-1912'],
+    sourceRefs: ['src-regardie-gd-1940', 'src-book-t-1912'],
   },
   {
     id: 'claim-gd-book-t-supplement',
@@ -292,7 +267,7 @@ export const CLAIMS: Claim[] = [
       en: 'The 19th-century French Occult school spans distinct author schemes by Éliphas Lévi (1854–1856) and Papus (1889/1892), with disagreements explicitly preserved.',
     }),
     confidence: 'medium',
-    sourceRefs: ['src-french-occult-levi-papus', 'src-levi-1854', 'src-papus-1892'],
+    sourceRefs: ['src-levi-1854', 'src-papus-1892'],
   },
   {
     id: 'claim-jungian-lens-disclaimer',
@@ -306,7 +281,7 @@ export const CLAIMS: Claim[] = [
       en: 'Jungian Lens in ARCANA is a modern reflective framework applying Jungian concepts (CW 9i; critical context Neher 1996), not a Tarot system authored by Jung or a clinical diagnostic tool.',
     }),
     confidence: 'medium',
-    sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-jung-archetypes', 'src-arcana-expansion-v1'],
+    sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-arcana-expansion-v1'],
   },
   {
     id: 'claim-solar-arcana-methodology',

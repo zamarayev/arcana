@@ -105,7 +105,7 @@ export const TRADITIONS: Tradition[] = [
       uk: 'Традиція не використовує перевернуті карти. У v4.1 заповнені всі 78 прямих карт за Book T (1912) та Регарді (1940) разом із відповідностями.',
       en: 'Does not support reversals. Expansion v4.1 covers all 78 upright cards via Book T (1912) and Regardie (1940) alongside full correspondences.',
     }),
-    sourceRefs: ['src-book-t-1912', 'src-regardie-gd-1940', 'src-golden-dawn-regardie'],
+    sourceRefs: ['src-book-t-1912', 'src-regardie-gd-1940'],
   },
   {
     id: 'marseille',
@@ -245,7 +245,7 @@ export const TRADITIONS: Tradition[] = [
       uk: 'Не використовує перевернуті карти у цій моделі. У v4.1 заповнені всі 22 Старших Аркани з роздільним цитуванням Леві (1854) і Папюса (1892); 56 Молодших Арканів чесно лишаються незаповненими.',
       en: 'Omits reversals. Expansion v4.1 covers all 22 Major Arcana distinguishing Lévi (1854) vs. Papus (1892); 56 Minor cards remain honestly uncovered.',
     }),
-    sourceRefs: ['src-levi-1854', 'src-papus-1892', 'src-french-occult-levi-papus'],
+    sourceRefs: ['src-levi-1854', 'src-papus-1892'],
   },
   {
     id: 'jungian_lens',
@@ -280,7 +280,7 @@ export const TRADITIONS: Tradition[] = [
       uk: 'Не є історичною традицією Таро й не приписує тлумачення карт самому К. Г. Юнгу. У v4.1 доповнені всі 56 Молодших Арканів (обидві орієнтації) як сучасна рефлексивна модель (статус «частковий»).',
       en: 'Not a historical tarot school and never attributed directly to Jung as a tarot manual. Expansion v4.1 adds all 56 Minor Arcana (both orientations) strictly as a modern reflective partial lens.',
     }),
-    sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-jung-archetypes', 'src-arcana-expansion-v1'],
+    sourceRefs: ['src-jung-1959', 'src-neher-1996', 'src-arcana-expansion-v1'],
   },
 ];
 

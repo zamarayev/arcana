@@ -64,6 +64,7 @@ export interface SourcesRegistryEntry {
   author?: string;
   title?: string;
   date?: string;
+  year?: number;
   publisher?: string;
   traditions?: string[];
   sourceType?: string;
@@ -230,8 +231,36 @@ export function validateSourcesRegistryParity(
       errors.push(`Source "${id}" exists in SOURCES but is missing from sources_registry_a386a6da.json`);
       continue;
     }
-    if (reg.title !== undefined && reg.title.trim().length === 0) {
+    if (reg.title === undefined || reg.title.trim().length === 0) {
       errors.push(`Source "${id}" in sources_registry has an empty title`);
+    } else if (reg.title.trim() !== src.title.trim()) {
+      errors.push(
+        `Source "${id}" title mismatch between SOURCES ("${src.title}") and sources_registry ("${reg.title}")`
+      );
+    }
+    const srcAuthor = src.author ?? undefined;
+    const regAuthor = reg.author ?? undefined;
+    if (srcAuthor !== regAuthor) {
+      errors.push(
+        `Source "${id}" author mismatch between SOURCES ("${String(srcAuthor)}") and sources_registry ("${String(regAuthor)}")`
+      );
+    }
+    const expectedYear = src.year;
+    const actualYear =
+      reg.year !== undefined
+        ? reg.year
+        : reg.date !== undefined && /^\d{4}$/.test(reg.date.trim())
+          ? Number(reg.date.trim())
+          : undefined;
+    if (expectedYear !== actualYear) {
+      errors.push(
+        `Source "${id}" year mismatch between SOURCES (${String(expectedYear)}) and sources_registry (${String(reg.year ?? reg.date)})`
+      );
+    }
+    if ((reg.sourceType ?? undefined) !== src.sourceType) {
+      errors.push(
+        `Source "${id}" sourceType mismatch between SOURCES ("${src.sourceType}") and sources_registry ("${String(reg.sourceType)}")`
+      );
     }
     const srcUrl = src.url ?? undefined;
     const regUrl = reg.url ?? undefined;

@@ -377,7 +377,7 @@ const CUSTOM_BLUEPRINTS: CustomSpreadBlueprint[] = [
     timeHorizon: 'open',
     supportedPeriods: ['year'],
     supportedContexts: ['situation'],
-    sourceRefs: ['src-golden-dawn-regardie', 'src-arcana-editorial-v4'],
+    sourceRefs: ['src-regardie-gd-1940', 'src-arcana-editorial-v4'],
     name: { ru: 'Древо Жизни (10 Сефирот)', uk: 'Дерево Життя (10 Сефірот)', en: 'Tree of Life (10 Sephiroth)' },
     description: {
       ru: 'Каббалистический расклад по десяти сферам Древа от Кетер (высший замысел) к Малкут (реальное воплощение).',
@@ -445,7 +445,7 @@ const CUSTOM_BLUEPRINTS: CustomSpreadBlueprint[] = [
     timeHorizon: 'open',
     supportedPeriods: ['month'],
     supportedContexts: ['situation'],
-    sourceRefs: ['src-jung-archetypes', 'src-arcana-editorial-v4'],
+    sourceRefs: ['src-jung-1959', 'src-arcana-editorial-v4'],
     name: { ru: 'Интеграция Тени', uk: 'Інтеграція Тіні', en: 'Shadow Integration' },
     description: {
       ru: 'Психологический расклад на исследование триггера, защит и скрытого ресурса.',
@@ -839,7 +839,7 @@ const CUSTOM_BLUEPRINTS: CustomSpreadBlueprint[] = [
     timeHorizon: 'situational',
     supportedPeriods: ['day', 'week'],
     supportedContexts: ['situation'],
-    sourceRefs: ['src-jung-archetypes', 'src-arcana-editorial-v4'],
+    sourceRefs: ['src-jung-1959', 'src-arcana-editorial-v4'],
     name: { ru: 'Внутренний диалог', uk: 'Внутрішній діалог', en: 'Inner Dialogue' },
     description: {
       ru: 'Три голоса внутри: рациональный ум, уязвимые чувства и мудрый внутренний взрослый.',

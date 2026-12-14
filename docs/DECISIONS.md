@@ -43,31 +43,33 @@
 
 ## D-004 — Происхождение и лицензирование медиа-ассетов, текстов карт и источников
 
-- **Дата:** 2026-12-06 (обновлено 2026-12-14 в `BATCH 10.1`)
-- **Статус:** открыто в части лицензий и аудио (требует решения владельца; пункты UI-атрибуции и 15 скриншотов закрыты)
+- **Дата:** 2026-12-06 (обновлено 2026-12-14 в `BATCH 10.1` и `BATCH 10.2`)
+- **Статус:** открыто в части лицензий, аудио и `src-marseille-converse` (пункты UI-атрибуции, 15 скриншотов и дублей реестра источников закрыты)
 - **Контекст:**
   - Активный фоновый аудиотрек — `public/audio/reiki.mp3`; прежний `public/audio/app_music3.mp3` отключён в `vite.config.ts` (`DISABLED_AMBIENT_TRACK_FILES`), но остаётся на диске.
   - Иллюстрации карт, обложки и символика хранятся в оригиналах `src/assets/images/` (`89` `.jpg`, включая `6` неиспользуемых файлов) и оптимизированных копиях `src/assets/images-webp/` (`83` `.webp`). `15` неиспользуемых `.jpg` скриншотов/исходников в `public/assets/aistudio/` (`7,178,677` B / `6.85 MB`) проверены на отсутствие ссылок по всему репозиторию (`0` совпадений) и удалены в `BATCH 10.1`.
-  - В `src/data/tarotLibrary.ts`, `src/data/knowledge/sourcesAndClaims.ts` и `public/assets/aistudio/sources_registry_a386a6da.json` содержатся неподтверждённые строки `'Public Domain ...'` и `'CC BY-SA 4.0 ...'`, а часть URL в реестре источников требует верификации (поисковые URL `archive.org/search` и общая страница `gallica.bnf.fr`). Данные, типы, реестр и валидатор сохранены без изменений.
+  - В `src/data/tarotLibrary.ts`, `src/data/knowledge/sourcesAndClaims.ts` и `public/assets/aistudio/sources_registry_a386a6da.json` содержатся неподтверждённые строки `'Public Domain ...'` и `'CC BY-SA 4.0 ...'`, а часть URL в реестре источников требует верификации (поисковые URL `archive.org/search` и общая страница `gallica.bnf.fr`). Данные, типы, реестр и валидатор сохранены без изменений по лицензиям.
+  - В `BATCH 10.2` из `SOURCES` и `sources_registry_a386a6da.json` (`20 → 17`) удалены три дубликата (`src-golden-dawn-regardie` → `src-regardie-gd-1940`, `src-jung-archetypes` → `src-jung-1959`, `src-french-occult-levi-papus` → `['src-levi-1854', 'src-papus-1892']`), поля `sourceType`/`title`/`author`/`date`/`publisher`/`url` в JSON-реестре выровнены по runtime `SOURCES` без изменения `license`, а `validateSourcesRegistryParity` расширен проверкой `sourceType`, `title`, `author`, `year`/`date` и `url`. Запись `src-marseille-converse` намеренно оставлена без изменений до решения владельца (`NEEDS_OWNER_DECISION` #7: опечатка `converse`/`conver` в `id`, смешанное авторство `Conver / Camoin / Jodorowsky` и тип `historical_book`).
 - **Решение:** Правовые формулировки и внешние медиа-лицензии **не утверждены и не изменялись задним числом**. По решению владельца (`BATCH 10.1`) весь пользовательский UI-вывод происхождения, редакционного статуса, уровня надёжности, утверждений (`claims`), источников и атрибуции скрыт единым флагом `SHOW_PROVENANCE_UI = false` (`src/components/ProvenanceFooter.tsx`), а `15` неиспользуемых `.jpg` в `public/assets/aistudio/` удалены:
   - `src/components/ProvenanceFooter.tsx` — при `SHOW_PROVENANCE_UI = false` компонент возвращает `null` (скрыты происхождение, `editorialStatus`, `confidence`, раздел/страница и раскрываемый список `Источники (N)` в `CardInterpretationBlocks.tsx`, `ReadingSynthesisPanel.tsx` и секциях `EncyclopediaView.tsx`); ранее также замаскированы `src.license` и `<a href={src.url}>`.
   - `src/views/EncyclopediaView.tsx` — под тем же флагом `useShowProvenanceUi()` закрыт нижний блок «Источник и лицензия» (`selectedCard.sourceAttribution`, `selectedCard.license`), кнопка «Источники и проверяемость (N)», список `provenance.claims` и `provenance.sources`.
   - `src/views/SpreadsView.tsx` — под флагом `useShowProvenanceUi()` закрыт вывод `activeSpread.sourceAttribution` (идентификаторы источников в шапке расклада).
   - Непровенансные дисклеймеры и структурные подписи (`interactionLabel` в `ReadingSynthesisPanel.tsx`, `wellbeingDisclaimer`, дисклеймер Соляра, неклиническая заметка `psychology.epistemicNote` и бейджи полноты секций) оставлены видимыми.
 - **Последствия:**
-  - Пункт по `15` неиспользуемым `.jpg` в `public/assets/aistudio/` закрыт (`0` JPG осталось в `public/assets/aistudio/`, `dist/` уменьшен на `~6.85 MB`, `89` оригинальных JPG в `src/assets/images/` не затронуты).
-  - До окончательного закрытия `D-004` лицензии текстов в данных (`CC BY-SA 4.0` vs закрытая формулировка vs иной выбор), статус `reiki.mp3` / `app_music3.mp3` и права на сгенерированные изображения требуют подтверждения владельца; публикация в прод блокируется до закрытия проверки прав.
+  - Пункты по `15` неиспользуемым `.jpg` в `public/assets/aistudio/` и дедупликации/выравниванию реестра источников (`#6`, `#8`, `20 → 17` записей) закрыты.
+  - До окончательного закрытия `D-004` лицензии текстов в данных (`CC BY-SA 4.0` vs закрытая формулировка vs иной выбор), статус `reiki.mp3` / `app_music3.mp3`, права на сгенерированные изображения и канонизация `src-marseille-converse` (`#7`) требуют подтверждения владельца; публикация в прод блокируется до закрытия проверки прав.
 
 ---
 
 ## D-005 — Открытые продуктовые и инфраструктурные решения (`PHASE 3–8`)
 
-- **Дата:** 2026-12-13
+- **Дата:** 2026-12-13 (обновлено 2026-12-14 в `BATCH 10.2`)
 - **Статус:** открыто (зафиксировано в `docs/ARCANA_CORRECTION_PROGRESS.md`)
 - **Открытые пункты для решения владельца:**
   1. **Витрина магазина (`src/data/shop.ts`, `src/views/ShopView.tsx`):** все ссылки `example.org` удалены; карточки оформлены как честная некликабельная демо-витрина с бейджем «Демо» и подписью «Пример продавца» до получения реальных URL мастерских.
   2. **Два lockfile (`package-lock.json` и `bun.lock`):** `package-lock.json` синхронизирован для воспроизводимого `npm ci` в CI; исходный `bun.lock` сохранён без удаления до решения владельца о едином менеджере пакетов.
   3. **Соляр 29 февраля (`feb29Policy`):** в `src/domain/solar.ts` и `SolarView.tsx` поддержан переключатель `'march-1'` (по умолчанию) / `'feb-28'`, требует финального утверждения продуктового правила владельцем.
-  4. **Дополнительные традиции в синтезе раскладов:** `21` из `60` записей `card_combinations_bbc30f8f.json` относятся к дополнительным традициям (`thoth`, `golden_dawn`, `french_occult`, `jungian_lens`, `marseille`, `etteilla`) и не участвуют в синтезе расклада при текущем ограничении `'arcana_editorial' | 'rws'`.
+  4. **Дополнительные традиции в синтезе раскладов:** `21` из `60` записей `card_combinations_bbc30f8f.json` относятся к дополнительным традициям (`thoth`, `golden_dawn`, `french_occult`, `jungian_lens`, `marseille`, `etteilla`) и не участвуют в синтезе расклада при текущем ограничении `'arcana_editorial' | 'rws'` (запланировано к открытию в `BATCH 10.3`).
   5. **Записи `10, 12, 13, 44, 53, 57` в `card_combinations_bbc30f8f.json`:** имеют универсальный по смыслу текст при узкой атрибуции одной традицией (`combo-v42-10-wheel-justice`, `combo-v42-12-judgement-world`, `combo-v42-13-magician-acewands`, `combo-v42-44-sevenwands-ninewands`, `combo-v42-53-fivewands-justice`, `combo-v42-57-sixwands-sun`); требуется решение владельца, расширять ли `traditionIds` или оставить узкую атрибуцию по источнику.
   6. **`confidence: "high"` и `editorialStatus: "approved"` у всех 60 записей `card_combinations_bbc30f8f.json`:** включая `combo-v42-59-hangedman-sun-etteilla` (при предупреждении о сверке с оригиналом в `src-etteilla-1783` и общем статусе `review` для традиции Etteilla) и записи со ссылкой на `src-jung-1959` (в реестре описан как психологическая оптика без прямых значений Таро); требуется решение владельца о понижении до `medium`/`review`.
+  7. **Запись `src-marseille-converse` (`SOURCES` / `sources_registry_a386a6da.json`):** оставлена без изменений в `BATCH 10.2` (опечатка/неоднозначность `"converse"` vs `"conver"` в `id`, смешанное авторство `Conver / Camoin / Jodorowsky` и тип `historical_book`); требует отдельного решения владельца.

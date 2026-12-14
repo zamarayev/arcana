@@ -537,10 +537,36 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       });
 
       expect(rawSourcesRegistry.sources).toHaveLength(SOURCES.length);
-      expect(SOURCES).toHaveLength(20);
+      expect(SOURCES).toHaveLength(17);
       expect(
         validateSourcesRegistryParity(SOURCES, rawSourcesRegistry.sources)
       ).toEqual([]);
+
+      const removedDuplicateIds = [
+        'src-golden-dawn-regardie',
+        'src-jung-archetypes',
+        'src-french-occult-levi-papus',
+      ];
+      for (const dupId of removedDuplicateIds) {
+        expect(SOURCES_BY_ID[dupId]).toBeUndefined();
+      }
+      for (const claim of pkg.claims) {
+        for (const dupId of removedDuplicateIds) {
+          expect(claim.sourceRefs).not.toContain(dupId);
+        }
+      }
+      for (const interp of pkg.interpretations) {
+        for (const dupId of removedDuplicateIds) {
+          expect(interp.provenance?.sourceRefs ?? []).not.toContain(dupId);
+        }
+        if (interp.contextProvenance) {
+          for (const ctxProv of Object.values(interp.contextProvenance)) {
+            for (const dupId of removedDuplicateIds) {
+              expect(ctxProv?.sourceRefs ?? []).not.toContain(dupId);
+            }
+          }
+        }
+      }
 
       const regIds = new Set(rawSourcesRegistry.sources.map((s) => s.id));
       for (const src of SOURCES) {
@@ -548,19 +574,21 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       }
 
       for (const regSrc of rawSourcesRegistry.sources) {
-        expect(SOURCES_BY_ID[regSrc.id]).toBeDefined();
+        const runtimeSrc = SOURCES_BY_ID[regSrc.id];
+        expect(runtimeSrc).toBeDefined();
+        expect(regSrc.sourceType).toBe(runtimeSrc.sourceType);
+        expect(regSrc.title.trim()).toBe(runtimeSrc.title.trim());
+        expect(regSrc.author).toBe(runtimeSrc.author);
+        expect(regSrc.date).toBe(String(runtimeSrc.year));
         if (regSrc.url) {
-          expect(SOURCES_BY_ID[regSrc.id].url).toBe(regSrc.url);
+          expect(runtimeSrc.url).toBe(regSrc.url);
         } else {
-          expect(SOURCES_BY_ID[regSrc.id].url).toBeUndefined();
+          expect(runtimeSrc.url).toBeUndefined();
         }
       }
 
       const addedRegistryIds = [
-        'src-golden-dawn-regardie',
         'src-marseille-converse',
-        'src-french-occult-levi-papus',
-        'src-jung-archetypes',
         'src-arcana-library-v1',
         'src-arcana-expansion-v1',
         'src-arcana-editorial-v4',
@@ -845,7 +873,7 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('unknown_symbol_tradition'))).toBe(true);
     });
 
-    it('rejects source registry parity mismatch or bidirectional URL drift', async () => {
+    it('rejects source registry parity mismatch on id, URL, sourceType, title, author, and year', async () => {
       const ds = await cloneDataset();
       const rep = validateKnowledgePackageIntegrity(ds, {
         registrySources: rawSourcesRegistry.sources
@@ -853,7 +881,11 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
           .map((s) => {
             if (s.id === 'src-waite-1910') return { ...s, url: 'https://example.org/drift' };
             if (s.id === 'src-dummett-1981') return { ...s, url: undefined };
-            if (s.id === 'src-golden-dawn-regardie') return { ...s, url: 'https://example.org/invented' };
+            if (s.id === 'src-marseille-converse') return { ...s, url: 'https://example.org/invented' };
+            if (s.id === 'src-book-t-1912') return { ...s, sourceType: 'primary_source' };
+            if (s.id === 'src-crowley-thoth-1944') return { ...s, title: 'Different Title' };
+            if (s.id === 'src-etteilla-1783') return { ...s, author: 'Different Author' };
+            if (s.id === 'src-jung-1959') return { ...s, date: '1959 English edition' };
             return s;
           }),
       });
@@ -862,7 +894,19 @@ describe('ARCANA Knowledge Package v4.0 — Full Validation & Scenarios', () => 
       expect(rep.errors.some((e) => e.includes('src-waite-1910') && e.includes('URL mismatch'))).toBe(true);
       expect(rep.errors.some((e) => e.includes('src-dummett-1981') && e.includes('URL mismatch'))).toBe(true);
       expect(
-        rep.errors.some((e) => e.includes('src-golden-dawn-regardie') && e.includes('URL mismatch'))
+        rep.errors.some((e) => e.includes('src-marseille-converse') && e.includes('URL mismatch'))
+      ).toBe(true);
+      expect(
+        rep.errors.some((e) => e.includes('src-book-t-1912') && e.includes('sourceType mismatch'))
+      ).toBe(true);
+      expect(
+        rep.errors.some((e) => e.includes('src-crowley-thoth-1944') && e.includes('title mismatch'))
+      ).toBe(true);
+      expect(
+        rep.errors.some((e) => e.includes('src-etteilla-1783') && e.includes('author mismatch'))
+      ).toBe(true);
+      expect(
+        rep.errors.some((e) => e.includes('src-jung-1959') && e.includes('year mismatch'))
       ).toBe(true);
     });
   });

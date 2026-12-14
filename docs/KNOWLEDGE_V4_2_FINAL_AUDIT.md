@@ -22,7 +22,7 @@
 - **`D-004` (права и атрибуция):**
   - Неподтверждённые строки `CC BY-SA 4.0` / `Public Domain` в 5 записях `SOURCES` / `sources_registry_a386a6da.json` и `src/data/tarotLibrary.ts` (в UI вывод `license` скрыт в `ProvenanceFooter.tsx` и `EncyclopediaView.tsx`).
   - Неподтверждённые/поисковые URL в реестре источников (`archive.org/search` для Regardie и Jung, `https://gallica.bnf.fr/` для Etteilla; кликабельные `<a href={src.url}>` скрыты в `ProvenanceFooter.tsx` и `EncyclopediaView.tsx`).
-  - Права на аудио (`public/audio/reiki.mp3`, отключённый `app_music3.mp3`), сгенерированные изображения и `15` неиспользуемых `.jpg` скриншотов в `public/assets/aistudio/` (`6.85 MB`).
+  - Права на аудио (`public/audio/reiki.mp3`, отключённый `app_music3.mp3`) и сгенерированные изображения (`15` неиспользуемых `.jpg` в `public/assets/aistudio/` удалены в `BATCH 10.1`; UI-блоки происхождения и источников скрыты флагом `SHOW_PROVENANCE_UI = false`).
 - **`D-005` и пункты ledger (`docs/ARCANA_CORRECTION_PROGRESS.md`):**
   - `ShopView.tsx` / `src/data/shop.ts`: сейчас некликабельная демо-витрина с бейджем «Демо» и подписью «Пример продавца» до передачи реальных URL продавцов.
   - Два lockfile (`package-lock.json` для `npm ci` + исходный `bun.lock`).
@@ -30,7 +30,7 @@
   - `21` запись `card_combinations_bbc30f8f.json` для дополнительных традиций при текущем ограничении синтеза `'arcana_editorial' | 'rws'`.
   - Записи `10, 12, 13, 44, 53, 57` в `card_combinations_bbc30f8f.json` с универсальным текстом при узкой атрибуции одной традицией.
   - Единые `confidence: "high"` и `editorialStatus: "approved"` у всех `60` записей `card_combinations_bbc30f8f.json`, включая `combo-v42-59-hangedman-sun-etteilla` и записи со ссылкой на `src-jung-1959`.
-  - Дублирующиеся/смешанные ключи источников Регарди, Юнга, Леви–Папюса, запись `src-marseille-converse` и расхождение таксономии `sourceType` между JSON-реестром и runtime (`#6–#8` в ledger).
+  - Запись `src-marseille-converse` (`#7` в ledger: опечатка `converse` vs `conver`, смешанное авторство и тип `historical_book`) остаётся открытой; дубли ключей Регарди/Юнга/Леви–Папюса (`#6`) и расхождение `sourceType`/полей (`#8`) устранены в `BATCH 10.2` (`17` источников, расширенная проверка паритета).
 
 ---
 
@@ -62,7 +62,7 @@ ARCANA Knowledge Package v4.2 has been implemented and integrated additively acr
   - Cards: **`78`** (`22` Major Arcana, `40` numbered Minor pips, `16` Court cards)
   - Traditions: **`8`** (`arcana_editorial`, `rws`, `golden_dawn`, `marseille`, `thoth`, `etteilla`, `french_occult`, `jungian_lens`)
   - Decks: **`4`** (`deck_arcana_rws`, `deck_rws_1909`, `deck_marseille_conver`, `deck_thoth_harris`)
-  - Sources & Claims: **`20`** sources (`0` malformed/invalid URLs), **`12`** claims (`all` `sourceRefs` & `claimRefs` verified)
+  - Sources & Claims: **`17`** sources (deduplicated from `20` in `BATCH 10.2` with strict parity on `id`, `sourceType`, `title`, `author`, `year`/`date`, `url`; `0` malformed/invalid URLs), **`12`** claims (`all` `sourceRefs` & `claimRefs` verified)
   - Interpretations: **`700`** core records enriched with **`3,424`** `contextProvenance` entries across all thematic contexts
   - Visual Symbolism (`SymbolElement`): **`416`** records (`82` baseline + `334` v4.2 across all `78/78` cards and 4 decks)
   - Psychology Profiles (`PsychologyProfile`): **`156`** records (`78/78` `arcana_editorial` deep non-duplicated + `78/78` `jungian_lens`, strictly non-clinical)

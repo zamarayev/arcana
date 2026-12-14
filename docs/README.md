@@ -9,7 +9,7 @@
 - [CONCEPT.md](CONCEPT.md) — видение, аудитория, функциональность и границы MVP.
 - [CONTENT_MODEL.md](CONTENT_MODEL.md) — структура контента, карт, раскладов и Knowledge Package v4.2.
 - [METHODOLOGY.md](METHODOLOGY.md) — 8 традиций Таро, политика переворотов, Соляр ARCANA и AST-синтез.
-- [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) — 20 источников, 12 утверждений, атрибуция, D-004 и политика UI.
+- [SOURCES_AND_LICENSES.md](SOURCES_AND_LICENSES.md) — 17 источников, 12 утверждений, атрибуция, D-004 и политика UI.
 - [DATA_DICTIONARY.md](DATA_DICTIONARY.md) — контракты сущностей v4.2 и JSON Schema Draft 2020-12.
 - [MIGRATION_GUIDE.md](MIGRATION_GUIDE.md) — таблица соответствия legacy ID и неразрушающая миграция записей.
 - [VALIDATION_REPORT.md](VALIDATION_REPORT.md) — результаты схемы, целостности v4.2 и 13 наборов тестов Vitest.
