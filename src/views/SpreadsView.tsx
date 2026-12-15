@@ -20,8 +20,10 @@ import type {
 } from '../domain/types';
 import { resolveText } from '../adapters/knowledgeAdapter';
 import type { TraditionId } from '../domain/types/knowledge';
+import { sanitizeInterpretationConfig } from '../domain/interpretationVisibility';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { useShowAdditionalTraditions } from '../components/InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { useShowProvenanceUi } from '../components/ProvenanceFooter';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
@@ -56,14 +58,18 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
 }) => {
   const t = UI_COPY[locale];
   const showProvenance = useShowProvenanceUi();
+  const showAdditionalTraditions = useShowAdditionalTraditions();
   const effectiveConfig: InterpretationConfigSnapshot = useMemo(
     () =>
-      interpretationConfig ?? {
-        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
-        enabledAdditionalTraditions: [],
-        interpretationDisplayMode: 'primary',
-      },
-    [interpretationConfig, preferredTradition]
+      sanitizeInterpretationConfig(
+        interpretationConfig ?? {
+          baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+          enabledAdditionalTraditions: [],
+          interpretationDisplayMode: 'primary',
+        },
+        { showAdditionalTraditions }
+      ),
+    [interpretationConfig, preferredTradition, showAdditionalTraditions]
   );
 
   const [search, setSearch] = useState('');
@@ -722,7 +728,10 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
                     <p className="text-xs text-[#AAA5B8]">{pickLocalized(item.positionDescription, locale)}</p>
                     <CardInterpretationBlocks
                       locale={locale}
-                      config={savedReading.interpretationConfig ?? effectiveConfig}
+                      config={sanitizeInterpretationConfig(
+                        savedReading.interpretationConfig ?? effectiveConfig,
+                        { showAdditionalTraditions }
+                      )}
                       orientation={item.orientation}
                       card={card}
                       cardId={item.cardId}
@@ -738,7 +747,10 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           <ReadingSynthesisPanel
             cards={savedReading.cards}
             synthesis={savedReading.synthesisSnapshot}
-            interpretationConfig={savedReading.interpretationConfig ?? effectiveConfig}
+            interpretationConfig={sanitizeInterpretationConfig(
+              savedReading.interpretationConfig ?? effectiveConfig,
+              { showAdditionalTraditions }
+            )}
             contextKey={resolveReadingContextKey(savedReading.tags)}
             locale={locale}
           />

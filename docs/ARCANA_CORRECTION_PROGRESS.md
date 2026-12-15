@@ -4,8 +4,8 @@
 - **Reference Baseline Commit (Owner-Stated):** `5386902a9e70088fab196d6b7c580cfd89290a28` (`zamarayev/arcana`, branch `main`)
 - **Actual Workspace HEAD Check:** `HEAD: NOT_VERIFIABLE` (`.git` directory is absent in the Google AI Studio container `/app/applet`; `git rev-parse HEAD` cannot verify a local commit object).
 - **Start Date:** `2026-12-11` (Updated to `v2` protocol: `2026-12-12`)
-- **Current Phase:** `BATCH 11.1 — Card Combinations Owner Decisions` (`COMPLETED_LOCAL`; awaiting next message for `BATCH 11.2`)
-- **Current Batch:** `BATCH 11.1` (`COMPLETED_LOCAL` — promoted 5 combinations to `rws` + `arcana_editorial`, retained `combo-v42-57-sixwands-sun` in `golden_dawn`, fixed 2 Russian typos on `combo-v42-08` & `combo-v42-39` with full `"трет*"` JSON search audit, updated `synthesis.test.ts` & `DECISIONS.md` `D-005` #5, verified across `lint`, `vitest` 3 TZs, `build`)
+- **Current Phase:** `BATCH 11.2 — Additional Traditions Preparation Pool Gating` (`COMPLETED_LOCAL`)
+- **Current Batch:** `BATCH 11.2` (`COMPLETED_LOCAL` — added `SHOW_ADDITIONAL_TRADITIONS = false` & `PUBLIC_TRADITION_IDS = ['arcana_editorial', 'rws']` + `sanitizeInterpretationConfig` across all read/UI paths without touching data/types/registry/validator/synthesis or wiping saved IDB/`localStorage` prefs, preserved `HistoryView` historical snapshots, added `docs/TRADITIONS_PREPARATION_POOL.md`, `DECISIONS.md` `D-006`, `README.md`, `VALIDATION_REPORT.md`, `6` new tests (`161/161`), verified across `lint`, `vitest` 3 TZs, `build`)
 - **Allowed Statuses:** `NOT_STARTED` | `IN_PROGRESS` | `COMPLETED_LOCAL` | `NEEDS_REVIEW` | `NEEDS_OWNER_DECISION` | `BLOCKED` | `PUBLISHED`
 
 > **Note on Prior Local Edits (`v1` -> `v2` Transition):** Before `MASTER CORRECTION TASK v2` was issued, prior local edits had already been applied to `card_combinations_bbc30f8f.json`, `synthesisRules.ts`, `v42Loaders.ts`, `astSynthesis.ts`, `ReadingSynthesisPanel.tsx`, `sources_registry_a386a6da.json`, `integrityValidator.ts`, `storage.ts`, `App.tsx`, `translations.ts`, and test files. Under `v2` protocol, every defect hypothesis has been re-verified against the **actual current workspace files**, preserving valid prior local fixes while scheduling every remaining `v2` requirement across `PHASE 1–9`.
@@ -379,7 +379,31 @@
 
 ---
 
-## 6. Next Task & Open Owner Items (`BATCH 11.2` Next)
+### BATCH 11.2 Verification — Additional Traditions Preparation Pool (`2026-12-15`)
+- **Single Flag, Public Whitelist & Sanitizer (`src/domain/interpretationVisibility.ts`):**
+  - Exported `SHOW_ADDITIONAL_TRADITIONS = false`, `PUBLIC_TRADITION_IDS = ['arcana_editorial', 'rws'] as const`, `isPublicTraditionId`, `resolveShowAdditionalTraditions`, `sanitizeInterpretationConfig`, and `sanitizeUserSettings` (re-exported via `src/components/InterpretationSettingsPanel.tsx`).
+  - When `SHOW_ADDITIONAL_TRADITIONS` is `false`, `sanitizeInterpretationConfig` restricts `baseInterpretationSystem` to `PUBLIC_TRADITION_IDS` (fallback `'arcana_editorial'`), forces `interpretationDisplayMode: 'primary'`, clears `enabledAdditionalTraditions: []`, and sets `standaloneTraditionId: undefined`.
+- **Non-Destructive Input Gating Across Storage, App, Panels & Views (`0` edits to knowledge JSON, `types/knowledge.ts`, `SOURCES`/`CLAIMS`, `integrityValidator.ts`, `synthesizeReading`):**
+  - `src/infrastructure/storage.ts` & `src/infrastructure/encyclopediaReview.ts`: Applied `sanitizeInterpretationConfig` / `sanitizeUserSettings` at `extractInterpretationConfig`, `loadSettings`, `loadSettingsFromFallback`, `exportAllLocalData`, `importLocalData`, `loadEncyclopediaReviewConfig`, and `saveEncyclopediaReviewConfig` while preserving previously saved hidden additional-tradition preferences in IndexedDB and `localStorage` across reads, imports, and `ARCANA` ↔ `RWS` switching.
+  - `src/App.tsx`: Reads raw stored settings internally and derives memoized `settings` & `interpretationConfig` via `sanitizeUserSettings`, preserving raw hidden fields on unrelated settings saves (`handleUpdateSettings`, `handlePersistSoundEnabled`).
+  - `src/components/InterpretationSettingsPanel.tsx`: Exports `AdditionalTraditionsUiContext` & `useShowAdditionalTraditions`, filters Block 1 strictly to `PUBLIC_TRADITION_IDS` (`ARCANA` and `Classic RWS`), and hides Block 2 ("Display Mode" + standalone `<select>`) and Block 3 ("6 Additional Traditions") when `false`.
+  - `src/views/ProfileView.tsx`, `src/views/EncyclopediaView.tsx`, `src/views/DailyView.tsx`, `src/views/SpreadsView.tsx`, `src/views/SolarView.tsx`, `src/components/CardInterpretationBlocks.tsx`, `src/components/ReadingSynthesisPanel.tsx`: Enforced sanitized public configs on all live screens and panels (and cleared `additionalCombinations` on non-historical `ReadingSynthesisPanel` renders).
+  - `src/views/HistoryView.tsx`: Passes `isHistoricalSnapshot` to both `CardInterpretationBlocks` and `ReadingSynthesisPanel` (plus synchronous `canRenderSavedDirectly` in `ReadingSynthesisPanel` for saved snapshots) so historical readings containing saved additional-tradition `interpretationSnapshots` / `synthesisSnapshot` render intact without truncation.
+- **Tests (`src/domain/interpretationSystem.test.ts` — `53` tests):**
+  - Opted existing `PHASE 2` / `Encyclopedia` / `BATCH 10.3` multi-tradition tests into `{ showAdditionalTraditions: true }` / `AdditionalTraditionsUiContext.Provider value={true}`.
+  - Added `6` dedicated `BATCH 11.2` tests under default `SHOW_ADDITIONAL_TRADITIONS = false` verifying `PUBLIC_TRADITION_IDS`, hidden settings UI in `RU/UK/EN` (`InterpretationSettingsPanel`, `ProfileView`, `EncyclopediaView`), `sanitizeInterpretationConfig` edge cases (`comparison + thoth`, `thoth + additional_only + etteilla`), non-destructive preservation of raw IndexedDB/`localStorage` preferences, zero live additional-tradition leaks in `ReadingSynthesisPanel`/`CardInterpretationBlocks`/`DailyView`, and full preservation of historical additional-tradition snapshots in `HistoryView`.
+- **Documentation (`docs/TRADITIONS_PREPARATION_POOL.md`, `docs/DECISIONS.md`, `docs/VALIDATION_REPORT.md`, `README.md`):**
+  - Created `docs/TRADITIONS_PREPARATION_POOL.md` documenting exact post-`11.1` combination counts, known issues per tradition + general blockers, non-destructive architecture, and the unlock checklist.
+  - Added `D-006` to `docs/DECISIONS.md` and synced `README.md` & `docs/VALIDATION_REPORT.md` (`161/161`).
+- **Checks (`RUN`):**
+  - `npm run lint` (`tsc --noEmit`): `RUN`, exit code `0` (`0` errors).
+  - `npm test` (default container TZ, `TZ=Pacific/Kiritimati`, `TZ=America/Los_Angeles`): `RUN`, exit code `0` in all 3 timezones — **13/13 test files passed, 161/161 tests passed**.
+  - `npm run build` (`vite build`): `RUN`, exit code `0` (`7.43s`) — `dist/` = **`21,521,060 B` (`20.52 MB`, `155` files)**; entry JS `dist/assets/index-CE3xY9HD.js` = **`977.00 kB` (`259.04 kB` gzip)**; `47` Workbox precache entries (`8,199.75 KiB`), `dist/sw.js` + `dist/workbox-afac4cd2.js`.
 
-- **Next Task:** `BATCH 11.2` (hide additional traditions behind `SHOW_ADDITIONAL_TRADITIONS = false` / `PUBLIC_TRADITION_IDS = ["arcana_editorial", "rws"]`, `sanitizeInterpretationConfig`, settings & view UI gating while preserving stored data and historical snapshots, `docs/TRADITIONS_PREPARATION_POOL.md`, `D-006`, ledger & `README.md`, tests & build).
-- **Remaining Open Items:** Legal licenses (`CC BY-SA 4.0`, `Public Domain` in data), audio rights (`reiki.mp3`, `app_music3.mp3`), `src-marseille-converse` canonical `id`/author/type (`#7`), demo shop catalog URLs (`D-005` #1), dual lockfiles (`package-lock.json` + `bun.lock`, `D-005` #2), `feb29Policy` (`D-005` #3), `card_combinations` editorial/confidence calibration (`D-005` #6), `combo-v42-57-sixwands-sun` neutral-text vs Tiphereth attribution note, and `BATCH 11.2` preparation pool gating.
+---
+
+## 6. Next Task & Open Owner Items
+
+- **Status Note:** All requested `BATCH 10.1`, `BATCH 10.2`, `BATCH 10.3`, `BATCH 11.1`, and `BATCH 11.2` changes are `COMPLETED_LOCAL` (not pushed).
+- **Remaining Open Items:** Legal licenses (`CC BY-SA 4.0`, `Public Domain` in data, `D-004`), audio rights (`reiki.mp3`, `app_music3.mp3`), `src-marseille-converse` canonical `id`/author/type (`#7`), demo shop catalog URLs (`D-005` #1), dual lockfiles (`package-lock.json` + `bun.lock`, `D-005` #2), `feb29Policy` (`D-005` #3), `card_combinations` editorial/confidence calibration (`D-005` #6), `combo-v42-57-sixwands-sun` neutral-text vs Tiphereth attribution note, and unlocking checklist items in `docs/TRADITIONS_PREPARATION_POOL.md` (`D-006`).
+

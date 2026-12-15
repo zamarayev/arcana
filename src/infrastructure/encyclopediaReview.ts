@@ -4,6 +4,10 @@ import type {
   BaseInterpretationSystem,
   InterpretationDisplayMode,
 } from '../domain/types/knowledge';
+import {
+  sanitizeInterpretationConfig,
+  type AdditionalTraditionsVisibilityOptions,
+} from '../domain/interpretationVisibility';
 
 export const ENCYCLOPEDIA_REVIEW_STORAGE_KEY = 'arcana_encyclopedia_review_config_v1';
 
@@ -130,22 +134,27 @@ export function selectEncyclopediaStandaloneTradition(
   };
 }
 
-export function loadEncyclopediaReviewConfig(): InterpretationConfigSnapshot {
+export function loadEncyclopediaReviewConfig(
+  options?: AdditionalTraditionsVisibilityOptions
+): InterpretationConfigSnapshot {
   if (typeof window === 'undefined' || !window.localStorage) {
-    return createDefaultEncyclopediaReviewConfig();
+    return sanitizeInterpretationConfig(createDefaultEncyclopediaReviewConfig(), options);
   }
   try {
     const raw = window.localStorage.getItem(ENCYCLOPEDIA_REVIEW_STORAGE_KEY);
-    if (!raw) return createDefaultEncyclopediaReviewConfig();
+    if (!raw) {
+      return sanitizeInterpretationConfig(createDefaultEncyclopediaReviewConfig(), options);
+    }
     const parsed = JSON.parse(raw) as Partial<InterpretationConfigSnapshot>;
-    return normalizeEncyclopediaReviewConfig(parsed);
+    return sanitizeInterpretationConfig(normalizeEncyclopediaReviewConfig(parsed), options);
   } catch {
-    return createDefaultEncyclopediaReviewConfig();
+    return sanitizeInterpretationConfig(createDefaultEncyclopediaReviewConfig(), options);
   }
 }
 
 export function saveEncyclopediaReviewConfig(
-  config: InterpretationConfigSnapshot
+  config: InterpretationConfigSnapshot,
+  options?: AdditionalTraditionsVisibilityOptions
 ): InterpretationConfigSnapshot {
   const normalized = normalizeEncyclopediaReviewConfig(config);
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -155,5 +164,5 @@ export function saveEncyclopediaReviewConfig(
       // Ignore storage quota errors in restricted environments
     }
   }
-  return normalized;
+  return sanitizeInterpretationConfig(normalized, options);
 }

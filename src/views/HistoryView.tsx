@@ -357,6 +357,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             interpretationConfig={selectedReading.interpretationConfig}
             contextKey={resolveReadingContextKey(selectedReading.tags)}
             locale={locale}
+            isHistoricalSnapshot
           />
 
           {/* Edit note and tags */}

@@ -79,3 +79,19 @@
      - `combo-v42-57-sixwands-sun` (`golden_dawn`): оставлена только в `'golden_dawn'` (раздел `pageOrSection` ссылается на атрибуцию Тиферет Золотой Зари; текст нейтральный — при необходимости смены атрибуции возможно отдельное решение владельца).
   6. **`confidence: "high"` и `editorialStatus: "approved"` у всех 60 записей `card_combinations_bbc30f8f.json`:** включая `combo-v42-59-hangedman-sun-etteilla` (при предупреждении о сверке с оригиналом в `src-etteilla-1783` и общем статусе `review` для традиции Etteilla) и записи со ссылкой на `src-jung-1959` (в реестре описан как психологическая оптика без прямых значений Таро); требуется решение владельца о понижении до `medium`/`review`.
   7. **Запись `src-marseille-converse` (`SOURCES` / `sources_registry_a386a6da.json`):** оставлена без изменений в `BATCH 10.2` (опечатка/неоднозначность `"converse"` vs `"conver"` в `id`, смешанное авторство `Conver / Camoin / Jodorowsky` и тип `historical_book`); требует отдельного решения владельца.
+
+---
+
+## D-006 — Пул подготовки дополнительных традиций (`BATCH 11.2`)
+
+- **Дата:** 2026-12-15
+- **Статус:** принято (`COMPLETED_LOCAL` в `BATCH 11.2`; возврат традиций — по отдельному чеклисту)
+- **Контекст:** В ходе аудитов `PHASE 2–5` и `BATCH 10.2–11.1` подтверждено, что 6 дополнительных традиций (`thoth`, `golden_dawn`, `french_occult`, `jungian_lens`, `marseille`, `etteilla`) имеют незакрытые редакционные и источниковедческие замечания (включая `src-marseille-converse`, `combo-59` / `src-etteilla-1783`, `src-jung-1959`, незавершённую сверку цитат Кроули, разделение Леви/Папюса, неполное покрытие Младших Арканов и неоткалиброванные метки `confidence`/`editorialStatus`). При этом от владельца требуется не удалять уже созданные базы знаний, валидатор и логику синтеза, а скрыть дополнительные традиции из активного интерфейса как «пул подготовки».
+- **Решение:**
+  - В `src/domain/interpretationVisibility.ts` введены единый флаг `SHOW_ADDITIONAL_TRADITIONS = false`, белый список публичных систем `PUBLIC_TRADITION_IDS = ['arcana_editorial', 'rws'] as const` и функция `sanitizeInterpretationConfig(config, options?)`, принудительно возвращающая при выключенном флаге `interpretationDisplayMode: 'primary'`, пустой `enabledAdditionalTraditions: []`, `standaloneTraditionId: undefined` и `baseInterpretationSystem` строго из `PUBLIC_TRADITION_IDS` (fallback `'arcana_editorial'`).
+  - Санитизация применена на всех точках чтения настроек, обзора энциклопедии, экранов и панелей (`storage.ts`, `encyclopediaReview.ts`, `App.tsx`, `InterpretationSettingsPanel.tsx`, `CardInterpretationBlocks.tsx`, `ReadingSynthesisPanel.tsx`, `EncyclopediaView.tsx`, `ProfileView.tsx`, `DailyView.tsx`, `SpreadsView.tsx`, `SolarView.tsx`).
+  - В настройках отображается только блок выбора базовой системы (`ARCANA` / `Classic RWS`); блоки режима отображения и выбора 6 дополнительных традиций скрыты.
+  - Ранее сохранённые настройки дополнительных традиций в `IndexedDB` и `localStorage` **не удаляются и не перезаписываются**; сохранённые исторические расклады в `HistoryView.tsx` продолжают отображать свои сохранённые снимки (`interpretationSnapshots` и `synthesisSnapshot` с `isHistoricalSnapshot`) без обрезки.
+  - Все JSON-модули, типы (`knowledge.ts`), `SOURCES`/`CLAIMS`, валидатор `integrityValidator.ts` и движок `synthesizeReading` сохранены без изменений.
+- **Условия возврата (переход к `SHOW_ADDITIONAL_TRADITIONS = true`):** детальный реестр состояния, известных замечаний и чеклист разблокировки зафиксированы в [`docs/TRADITIONS_PREPARATION_POOL.md`](TRADITIONS_PREPARATION_POOL.md).
+

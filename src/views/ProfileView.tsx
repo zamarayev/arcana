@@ -6,8 +6,12 @@ import type {
   BaseInterpretationSystem,
   InterpretationDisplayMode,
 } from '../domain/types/knowledge';
+import { sanitizeUserSettings } from '../domain/interpretationVisibility';
 import { UI_COPY } from '../i18n/translations';
-import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import {
+  InterpretationSettingsPanel,
+  useShowAdditionalTraditions,
+} from '../components/InterpretationSettingsPanel';
 import { Modal } from '../components/Modal';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 import {
@@ -41,6 +45,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 }) => {
   const t = UI_COPY[locale];
   const copy = t.interpretationSystem;
+  const showAdditionalTraditions = useShowAdditionalTraditions();
+  const effectiveSettings = sanitizeUserSettings(settings, { showAdditionalTraditions });
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [persistMessage, setPersistMessage] = useState<string | null>(null);
   const [importMessage, setImportMessage] = useState<string | null>(null);
@@ -165,7 +171,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
       <InterpretationSettingsPanel
         locale={locale}
-        config={settings}
+        config={effectiveSettings}
         scopeTitle={copy.appScopeTitle}
         scopeHint={copy.appScopeHint}
         standaloneSelectId="profile-standalone-select"

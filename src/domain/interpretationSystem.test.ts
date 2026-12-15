@@ -44,7 +44,13 @@ import {
   toggleAdditionalTraditionSetting,
   upsertReading,
 } from '../infrastructure/storage';
-import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import {
+  AdditionalTraditionsUiContext,
+  InterpretationSettingsPanel,
+  PUBLIC_TRADITION_IDS,
+  sanitizeInterpretationConfig,
+  SHOW_ADDITIONAL_TRADITIONS,
+} from '../components/InterpretationSettingsPanel';
 import {
   ProvenanceUiContext,
   SHOW_PROVENANCE_UI,
@@ -58,6 +64,7 @@ import {
   EncyclopediaView,
   warmEncyclopediaCardDetail,
 } from '../views/EncyclopediaView';
+import { HistoryView } from '../views/HistoryView';
 import { ProfileView } from '../views/ProfileView';
 import {
   buildCardInterpretationSnapshots,
@@ -473,7 +480,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       standaloneTraditionId: 'marseille',
     };
     await saveSettings(customSettings);
-    const loaded = await loadSettings();
+    const loaded = await loadSettings({ showAdditionalTraditions: true });
     expect(loaded.baseInterpretationSystem).toBe('rws');
     expect(loaded.enabledAdditionalTraditions).toEqual(['marseille', 'jungian_lens']);
     expect(loaded.interpretationDisplayMode).toBe('comparison');
@@ -637,11 +644,11 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     };
     await upsertReading(reading, false);
 
-    const exportedJson = await exportAllLocalData();
+    const exportedJson = await exportAllLocalData({ showAdditionalTraditions: true });
 
     // Reset state in fresh storage and re-import
     vi.stubGlobal('window', { localStorage: createMemoryStorage() });
-    const imported = await importLocalData(exportedJson);
+    const imported = await importLocalData(exportedJson, { showAdditionalTraditions: true });
     expect(imported.readingsCount).toBe(1);
     expect(imported.settings?.baseInterpretationSystem).toBe('rws');
     expect(imported.settings?.enabledAdditionalTraditions).toEqual([
@@ -985,7 +992,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
       interpretationDisplayMode: 'additional_only',
       standaloneTraditionId: 'golden_dawn',
     });
-    const reloaded = await loadSettings();
+    const reloaded = await loadSettings({ showAdditionalTraditions: true });
     expect(reloaded.enabledAdditionalTraditions).toEqual([]);
     expect(reloaded.standaloneTraditionId).toBeUndefined();
     expect(reloaded.interpretationDisplayMode).toBe('primary');
@@ -1017,13 +1024,16 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'comparison',
     });
 
-    const savedReview = saveEncyclopediaReviewConfig({
-      ...DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
-      baseInterpretationSystem: 'rws',
-    });
+    const savedReview = saveEncyclopediaReviewConfig(
+      {
+        ...DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
+        baseInterpretationSystem: 'rws',
+      },
+      { showAdditionalTraditions: true }
+    );
     expect(savedReview.baseInterpretationSystem).toBe('rws');
 
-    const globalSettings = await loadSettings();
+    const globalSettings = await loadSettings({ showAdditionalTraditions: true });
     expect(globalSettings.baseInterpretationSystem).toBe('arcana_editorial');
     expect(globalSettings.enabledAdditionalTraditions).toEqual(['golden_dawn']);
     expect(globalSettings.interpretationDisplayMode).toBe('comparison');
@@ -1037,16 +1047,15 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'primary',
     });
 
-    let review = loadEncyclopediaReviewConfig();
+    let review = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
     review = toggleEncyclopediaAdditionalTradition(review, 'thoth');
     review = toggleEncyclopediaAdditionalTradition(review, 'jungian_lens');
-    saveEncyclopediaReviewConfig(review);
+    saveEncyclopediaReviewConfig(review, { showAdditionalTraditions: true });
 
-    expect(loadEncyclopediaReviewConfig().enabledAdditionalTraditions).toEqual([
-      'thoth',
-      'jungian_lens',
-    ]);
-    const globalSettings = await loadSettings();
+    expect(
+      loadEncyclopediaReviewConfig({ showAdditionalTraditions: true }).enabledAdditionalTraditions
+    ).toEqual(['thoth', 'jungian_lens']);
+    const globalSettings = await loadSettings({ showAdditionalTraditions: true });
     expect(globalSettings.enabledAdditionalTraditions).toEqual(['marseille']);
   });
 
@@ -1061,15 +1070,17 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
 
     const review = selectEncyclopediaStandaloneTradition(
       {
-        ...loadEncyclopediaReviewConfig(),
+        ...loadEncyclopediaReviewConfig({ showAdditionalTraditions: true }),
         interpretationDisplayMode: 'additional_only',
       },
       'etteilla'
     );
-    saveEncyclopediaReviewConfig(review);
+    saveEncyclopediaReviewConfig(review, { showAdditionalTraditions: true });
 
-    expect(loadEncyclopediaReviewConfig().standaloneTraditionId).toBe('etteilla');
-    const globalSettings = await loadSettings();
+    expect(
+      loadEncyclopediaReviewConfig({ showAdditionalTraditions: true }).standaloneTraditionId
+    ).toBe('etteilla');
+    const globalSettings = await loadSettings({ showAdditionalTraditions: true });
     expect(globalSettings.standaloneTraditionId).toBe('golden_dawn');
     expect(globalSettings.enabledAdditionalTraditions).toEqual(['golden_dawn']);
   });
@@ -1082,15 +1093,20 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'primary',
     });
 
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'arcana_editorial',
-      enabledAdditionalTraditions: ['thoth', 'marseille'],
-      interpretationDisplayMode: 'comparison',
-      standaloneTraditionId: 'thoth',
-    });
-    expect(loadEncyclopediaReviewConfig().interpretationDisplayMode).toBe('comparison');
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: ['thoth', 'marseille'],
+        interpretationDisplayMode: 'comparison',
+        standaloneTraditionId: 'thoth',
+      },
+      { showAdditionalTraditions: true }
+    );
+    expect(
+      loadEncyclopediaReviewConfig({ showAdditionalTraditions: true }).interpretationDisplayMode
+    ).toBe('comparison');
 
-    const globalSettings = await loadSettings();
+    const globalSettings = await loadSettings({ showAdditionalTraditions: true });
     expect(globalSettings.interpretationDisplayMode).toBe('primary');
     expect(globalSettings.baseInterpretationSystem).toBe('rws');
   });
@@ -1106,15 +1122,21 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     await saveSettings(globalSettings);
 
     // Mutate Encyclopedia review config to completely different setup (RWS + additional_only)
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['etteilla'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'etteilla',
-    });
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['etteilla'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'etteilla',
+      },
+      { showAdditionalTraditions: true }
+    );
 
     const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
-    const globalConfig = extractInterpretationConfig(await loadSettings());
+    const globalConfig = extractInterpretationConfig(
+      await loadSettings({ showAdditionalTraditions: true }),
+      { showAdditionalTraditions: true }
+    );
     const fool = CARDS_BY_ID['major-00-fool'];
     const snap = await buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'general');
 
@@ -1154,15 +1176,18 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
 
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const html = renderToStaticMarkup(
-      React.createElement(DailyView, {
-        locale: 'ru',
-        allowReversed: true,
-        interpretationConfig: globalConfig,
-        localDate: '2026-12-07',
-        todayReadings: [todayReading],
-        syncEnabled: false,
-        onSaveReading: async () => {},
-        onBack: () => {},
+      React.createElement(AdditionalTraditionsUiContext.Provider, {
+        value: true,
+        children: React.createElement(DailyView, {
+          locale: 'ru',
+          allowReversed: true,
+          interpretationConfig: globalConfig,
+          localDate: '2026-12-07',
+          todayReadings: [todayReading],
+          syncEnabled: false,
+          onSaveReading: async () => {},
+          onBack: () => {},
+        }),
       })
     );
     consoleErrorSpy.mockRestore();
@@ -1179,15 +1204,21 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       enabledAdditionalTraditions: ['thoth'],
       interpretationDisplayMode: 'comparison',
     });
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'arcana_editorial',
-      enabledAdditionalTraditions: ['jungian_lens'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'jungian_lens',
-    });
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: ['jungian_lens'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'jungian_lens',
+      },
+      { showAdditionalTraditions: true }
+    );
 
     const { allCards: ALL_CARDS, cardsById: CARDS_BY_ID } = await loadCardsCatalog();
-    const globalConfig = extractInterpretationConfig(await loadSettings());
+    const globalConfig = extractInterpretationConfig(
+      await loadSettings({ showAdditionalTraditions: true }),
+      { showAdditionalTraditions: true }
+    );
     const swords3 = CARDS_BY_ID['swords-03-three'] ?? ALL_CARDS.find((c) => c.suit === 'swords' && c.number === 3)!;
     const fool = CARDS_BY_ID['major-00-fool'];
     const snap = await buildCardInterpretationSnapshots(fool, 'upright', globalConfig, 'month_1');
@@ -1211,6 +1242,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       orientation: 'upright',
       card: fool,
       cardId: fool.id,
+      showAdditionalTraditions: true,
     });
     const html = renderToStaticMarkup(
       React.createElement(CardInterpretationBlocks, {
@@ -1219,6 +1251,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
         orientation: 'upright',
         card: fool,
         cardId: fool.id,
+        showAdditionalTraditions: true,
       })
     );
     expect(html).toContain(resolveText(getTradition('rws')!.name, 'ru').text);
@@ -1234,14 +1267,20 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'additional_only',
       standaloneTraditionId: 'marseille',
     });
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['golden_dawn'],
-      interpretationDisplayMode: 'comparison',
-    });
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['golden_dawn'],
+        interpretationDisplayMode: 'comparison',
+      },
+      { showAdditionalTraditions: true }
+    );
 
     const CARDS_BY_ID = await loadCardsById();
-    const globalConfig = extractInterpretationConfig(await loadSettings());
+    const globalConfig = extractInterpretationConfig(
+      await loadSettings({ showAdditionalTraditions: true }),
+      { showAdditionalTraditions: true }
+    );
     const magician = CARDS_BY_ID['major-01-magician'];
     const snap = await buildCardInterpretationSnapshots(magician, 'upright', globalConfig, 'present');
 
@@ -1252,6 +1291,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       orientation: 'upright',
       card: magician,
       cardId: magician.id,
+      showAdditionalTraditions: true,
     });
     const html = renderToStaticMarkup(
       React.createElement(CardInterpretationBlocks, {
@@ -1260,6 +1300,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
         orientation: 'upright',
         card: magician,
         cardId: magician.id,
+        showAdditionalTraditions: true,
       })
     );
     expect(html).toContain(resolveText(getTradition('marseille')!.name, 'ru').text);
@@ -1274,7 +1315,10 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'comparison',
       standaloneTraditionId: 'thoth',
     });
-    const beforeSnapshot = extractInterpretationConfig(await loadSettings());
+    const beforeSnapshot = extractInterpretationConfig(
+      await loadSettings({ showAdditionalTraditions: true }),
+      { showAdditionalTraditions: true }
+    );
     await loadCardsCatalog();
 
     // Render EncyclopediaView, mutate review state, then exit/unmount
@@ -1288,14 +1332,20 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     consoleErrorSpy.mockRestore();
     expect(encHtml).toContain(UI_COPY.ru.encyclopedia.title);
 
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['etteilla'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'etteilla',
-    });
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['etteilla'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'etteilla',
+      },
+      { showAdditionalTraditions: true }
+    );
 
-    const afterSnapshot = extractInterpretationConfig(await loadSettings());
+    const afterSnapshot = extractInterpretationConfig(
+      await loadSettings({ showAdditionalTraditions: true }),
+      { showAdditionalTraditions: true }
+    );
     expect(afterSnapshot).toEqual(beforeSnapshot);
   });
 
@@ -1307,17 +1357,20 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'primary',
     });
 
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['golden_dawn', 'marseille', 'jungian_lens'],
-      interpretationDisplayMode: 'comparison',
-      standaloneTraditionId: 'marseille',
-    });
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['golden_dawn', 'marseille', 'jungian_lens'],
+        interpretationDisplayMode: 'comparison',
+        standaloneTraditionId: 'marseille',
+      },
+      { showAdditionalTraditions: true }
+    );
 
     const rawReview = window.localStorage.getItem(ENCYCLOPEDIA_REVIEW_STORAGE_KEY);
     expect(rawReview).toBeTruthy();
 
-    const restoredReview = loadEncyclopediaReviewConfig();
+    const restoredReview = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
     expect(restoredReview.baseInterpretationSystem).toBe('rws');
     expect(restoredReview.enabledAdditionalTraditions).toEqual([
       'golden_dawn',
@@ -1326,12 +1379,14 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     ]);
     expect(restoredReview.interpretationDisplayMode).toBe('comparison');
 
-    const profileSettings = await loadSettings();
+    const profileSettings = await loadSettings({ showAdditionalTraditions: true });
     expect(profileSettings.baseInterpretationSystem).toBe('arcana_editorial');
     expect(profileSettings.enabledAdditionalTraditions).toEqual([]);
     expect(profileSettings.interpretationDisplayMode).toBe('primary');
 
-    const exported = JSON.parse(await exportAllLocalData()) as { settings: UserSettings };
+    const exported = JSON.parse(
+      await exportAllLocalData({ showAdditionalTraditions: true })
+    ) as { settings: UserSettings };
     expect(exported.settings.baseInterpretationSystem).toBe('arcana_editorial');
     expect(exported.settings.enabledAdditionalTraditions).toEqual([]);
   });
@@ -1374,6 +1429,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
           orientation: 'upright',
           card: fool,
           cardId: fool.id,
+          showAdditionalTraditions: true,
         });
         const html = renderToStaticMarkup(
           React.createElement(CardInterpretationBlocks, {
@@ -1382,6 +1438,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
             orientation: 'upright',
             card: fool,
             cardId: fool.id,
+            showAdditionalTraditions: true,
           })
         );
         expect(html).not.toContain('<select');
@@ -1399,6 +1456,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
           orientation: 'upright',
           card: fool,
           cardId: fool.id,
+          showAdditionalTraditions: true,
         })
       );
       expect(emptyCompHtml).toContain(expectedCompactByLocale[loc]);
@@ -1414,9 +1472,12 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     for (const loc of ['ru', 'uk', 'en'] as const) {
       const encCatalogHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(EncyclopediaView, {
-            locale: loc,
-            onBack: () => {},
+          React.createElement(AdditionalTraditionsUiContext.Provider, {
+            value: true,
+            children: React.createElement(EncyclopediaView, {
+              locale: loc,
+              onBack: () => {},
+            }),
           })
         )
       );
@@ -1427,15 +1488,18 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
 
       const profileHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(ProfileView, {
-            locale: loc,
-            settings: { ...DEFAULT_SETTINGS, locale: loc },
-            pendingSyncCount: 0,
-            isSoundOn: false,
-            onToggleSound: () => {},
-            onUpdateSettings: async () => {},
-            onRefreshData: async () => {},
-            onWipeAllData: async () => {},
+          React.createElement(AdditionalTraditionsUiContext.Provider, {
+            value: true,
+            children: React.createElement(ProfileView, {
+              locale: loc,
+              settings: { ...DEFAULT_SETTINGS, locale: loc },
+              pendingSyncCount: 0,
+              isSoundOn: false,
+              onToggleSound: () => {},
+              onUpdateSettings: async () => {},
+              onRefreshData: async () => {},
+              onWipeAllData: async () => {},
+            }),
           })
         )
       );
@@ -1450,6 +1514,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
             locale: loc,
             config: DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
             standaloneSelectId: 'encyclopedia-standalone-select',
+            showAdditionalTraditions: true,
             onSelectBaseSystem: () => {},
             onSelectDisplayMode: () => {},
             onToggleAdditional: () => {},
@@ -1496,18 +1561,21 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     });
 
     // 2. Set completely different Encyclopedia review settings
-    saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['marseille', 'thoth'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'thoth',
-    });
+    saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['marseille', 'thoth'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'thoth',
+      },
+      { showAdditionalTraditions: true }
+    );
 
     // 3. Reload both circuits independently and assert full divergence
-    const reloadedGlobal = await loadSettings();
-    const reloadedEnc = loadEncyclopediaReviewConfig();
+    const reloadedGlobal = await loadSettings({ showAdditionalTraditions: true });
+    const reloadedEnc = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
 
-    expect(extractInterpretationConfig(reloadedGlobal)).toEqual({
+    expect(extractInterpretationConfig(reloadedGlobal, { showAdditionalTraditions: true })).toEqual({
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['golden_dawn'],
       interpretationDisplayMode: 'comparison',
@@ -1528,7 +1596,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
       interpretationDisplayMode: 'primary',
       standaloneTraditionId: 'etteilla',
     });
-    expect(loadEncyclopediaReviewConfig()).toEqual({
+    expect(loadEncyclopediaReviewConfig({ showAdditionalTraditions: true })).toEqual({
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: ['marseille', 'thoth'],
       interpretationDisplayMode: 'additional_only',
@@ -1540,15 +1608,20 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const reviewConfig = saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'rws',
-      enabledAdditionalTraditions: ['golden_dawn', 'thoth'],
-      interpretationDisplayMode: 'comparison',
-    });
+    const reviewConfig = saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['golden_dawn', 'thoth'],
+        interpretationDisplayMode: 'comparison',
+      },
+      { showAdditionalTraditions: true }
+    );
 
     const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
     const detailCard = CARDS_BY_ID['major-02-high-priestess'];
-    await warmEncyclopediaCardDetail('major-02-high-priestess', reviewConfig);
+    await warmEncyclopediaCardDetail('major-02-high-priestess', reviewConfig, {
+      showAdditionalTraditions: true,
+    });
 
     for (const loc of ['ru', 'uk', 'en'] as const) {
       expect(UI_COPY[loc].encyclopedia.backToCardCta.length).toBeGreaterThan(3);
@@ -1560,6 +1633,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
           orientation: 'upright',
           card: detailCard,
           cardId: detailCard.id,
+          showAdditionalTraditions: true,
         }),
         warmCardInterpretationBlocks({
           locale: loc,
@@ -1567,15 +1641,19 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
           orientation: 'reversed',
           card: detailCard,
           cardId: detailCard.id,
+          showAdditionalTraditions: true,
         }),
       ]);
 
       const cardDetailHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(EncyclopediaView, {
-            locale: loc,
-            onBack: () => {},
-            initialCardId: 'major-02-high-priestess',
+          React.createElement(AdditionalTraditionsUiContext.Provider, {
+            value: true,
+            children: React.createElement(EncyclopediaView, {
+              locale: loc,
+              onBack: () => {},
+              initialCardId: 'major-02-high-priestess',
+            }),
           })
         )
       );
@@ -1751,12 +1829,15 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     const swords3 = CARDS_BY_ID['swords-03-three'];
 
     // Marseille Magician -> deck_marseille_conver symbolism count & non-reversed banner
-    const marseilleCfg = saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'arcana_editorial',
-      enabledAdditionalTraditions: ['marseille'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'marseille',
-    });
+    const marseilleCfg = saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: ['marseille'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'marseille',
+      },
+      { showAdditionalTraditions: true }
+    );
     const marseilleCount = (
       await getSymbolism('major_01_magician', 'deck_marseille_conver', {
         traditionId: 'marseille',
@@ -1764,20 +1845,26 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
       })
     ).length;
     await Promise.all([
-      warmEncyclopediaCardDetail('major-01-magician', marseilleCfg),
+      warmEncyclopediaCardDetail('major-01-magician', marseilleCfg, {
+        showAdditionalTraditions: true,
+      }),
       warmCardInterpretationBlocks({
         locale: 'ru',
         config: marseilleCfg,
         orientation: 'upright',
         card: magician,
         cardId: magician.id,
+        showAdditionalTraditions: true,
       }),
     ]);
     const marseilleHtml = renderToStaticMarkup(
-      React.createElement(EncyclopediaView, {
-        locale: 'ru',
-        onBack: () => {},
-        initialCardId: 'major-01-magician',
+      React.createElement(AdditionalTraditionsUiContext.Provider, {
+        value: true,
+        children: React.createElement(EncyclopediaView, {
+          locale: 'ru',
+          onBack: () => {},
+          initialCardId: 'major-01-magician',
+        }),
       })
     );
     expect(marseilleCount).toBeGreaterThan(0);
@@ -1787,27 +1874,36 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(marseilleHtml).not.toContain(UI_COPY.ru.encyclopedia.contextLabels.finance);
 
     // Thoth Magician -> localized correspondence kinds (no raw snake_case keys) + Book of Thoth provenance
-    const thothCfg = saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'arcana_editorial',
-      enabledAdditionalTraditions: ['thoth'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'thoth',
-    });
+    const thothCfg = saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: ['thoth'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'thoth',
+      },
+      { showAdditionalTraditions: true }
+    );
     await Promise.all([
-      warmEncyclopediaCardDetail('major-01-magician', thothCfg),
+      warmEncyclopediaCardDetail('major-01-magician', thothCfg, {
+        showAdditionalTraditions: true,
+      }),
       warmCardInterpretationBlocks({
         locale: 'en',
         config: thothCfg,
         orientation: 'upright',
         card: magician,
         cardId: magician.id,
+        showAdditionalTraditions: true,
       }),
     ]);
     const thothHtml = renderToStaticMarkup(
-      React.createElement(EncyclopediaView, {
-        locale: 'en',
-        onBack: () => {},
-        initialCardId: 'major-01-magician',
+      React.createElement(AdditionalTraditionsUiContext.Provider, {
+        value: true,
+        children: React.createElement(EncyclopediaView, {
+          locale: 'en',
+          onBack: () => {},
+          initialCardId: 'major-01-magician',
+        }),
       })
     );
     expect(thothHtml).toContain(UI_COPY.en.encyclopedia.correspondenceKinds.hebrew_letter);
@@ -1815,20 +1911,26 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     expect(thothHtml).not.toMatch(/[\u0400-\u04FF]/);
 
     // Jungian Minor (3 of Swords) -> psychology accordion + 4 reflective contexts + reversal supported
-    const jungianCfg = saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'arcana_editorial',
-      enabledAdditionalTraditions: ['jungian_lens'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'jungian_lens',
-    });
+    const jungianCfg = saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: ['jungian_lens'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'jungian_lens',
+      },
+      { showAdditionalTraditions: true }
+    );
     await Promise.all([
-      warmEncyclopediaCardDetail('swords-03-three', jungianCfg),
+      warmEncyclopediaCardDetail('swords-03-three', jungianCfg, {
+        showAdditionalTraditions: true,
+      }),
       warmCardInterpretationBlocks({
         locale: 'en',
         config: jungianCfg,
         orientation: 'upright',
         card: swords3,
         cardId: swords3.id,
+        showAdditionalTraditions: true,
       }),
       warmCardInterpretationBlocks({
         locale: 'en',
@@ -1836,13 +1938,17 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
         orientation: 'reversed',
         card: swords3,
         cardId: swords3.id,
+        showAdditionalTraditions: true,
       }),
     ]);
     const jungianMinorHtml = renderToStaticMarkup(
-      React.createElement(EncyclopediaView, {
-        locale: 'en',
-        onBack: () => {},
-        initialCardId: 'swords-03-three',
+      React.createElement(AdditionalTraditionsUiContext.Provider, {
+        value: true,
+        children: React.createElement(EncyclopediaView, {
+          locale: 'en',
+          onBack: () => {},
+          initialCardId: 'swords-03-three',
+        }),
       })
     );
     expect(jungianMinorHtml).toContain(UI_COPY.en.encyclopedia.psychologyTitle);
@@ -2067,6 +2173,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
           card: fool,
           cardId: fool.id,
           contextKey: 'general',
+          showAdditionalTraditions: true,
         }),
         warmCardInterpretationBlocks({
           locale: loc,
@@ -2075,6 +2182,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
           card: fool,
           cardId: fool.id,
           contextKey: 'spirituality',
+          showAdditionalTraditions: true,
         }),
       ]);
       const marseilleGeneralHtml = decodeEntities(
@@ -2088,6 +2196,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
               card: fool,
               cardId: fool.id,
               contextKey: 'general',
+              showAdditionalTraditions: true,
             }),
           })
         )
@@ -2103,6 +2212,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
               card: fool,
               cardId: fool.id,
               contextKey: 'spirituality',
+              showAdditionalTraditions: true,
             }),
           })
         )
@@ -2178,13 +2288,18 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
 
     // (D) EncyclopediaView French Occult Hierophant displays medium confidence & dual Levi/Papus expandable source list
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const frenchCfg = saveEncyclopediaReviewConfig({
-      baseInterpretationSystem: 'arcana_editorial',
-      enabledAdditionalTraditions: ['french_occult'],
-      interpretationDisplayMode: 'additional_only',
-      standaloneTraditionId: 'french_occult',
+    const frenchCfg = saveEncyclopediaReviewConfig(
+      {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: ['french_occult'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'french_occult',
+      },
+      { showAdditionalTraditions: true }
+    );
+    await warmEncyclopediaCardDetail('major-05-hierophant', frenchCfg, {
+      showAdditionalTraditions: true,
     });
-    await warmEncyclopediaCardDetail('major-05-hierophant', frenchCfg);
     for (const loc of ['ru', 'uk', 'en'] as const) {
       await warmCardInterpretationBlocks({
         locale: loc,
@@ -2192,15 +2307,19 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
         orientation: 'upright',
         card: hierophant,
         cardId: hierophant.id,
+        showAdditionalTraditions: true,
       });
       const encHtml = decodeEntities(
         renderToStaticMarkup(
-          React.createElement(ProvenanceUiContext.Provider, {
+          React.createElement(AdditionalTraditionsUiContext.Provider, {
             value: true,
-            children: React.createElement(EncyclopediaView, {
-              locale: loc,
-              onBack: () => {},
-              initialCardId: 'major-05-hierophant',
+            children: React.createElement(ProvenanceUiContext.Provider, {
+              value: true,
+              children: React.createElement(EncyclopediaView, {
+                locale: loc,
+                onBack: () => {},
+                initialCardId: 'major-05-hierophant',
+              }),
             }),
           })
         )
@@ -2530,16 +2649,19 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
         cards: thothPairCards,
         interpretationConfig: primaryCfg,
         contextKey: 'choices',
+        showAdditionalTraditions: true,
       }),
       warmReadingSynthesisPanel({
         cards: thothPairCards,
         interpretationConfig: comparisonCfg,
         contextKey: 'choices',
+        showAdditionalTraditions: true,
       }),
       warmReadingSynthesisPanel({
         cards: frenchVsDisabledEtteillaCards,
         interpretationConfig: comparisonCfg,
         contextKey: 'general',
+        showAdditionalTraditions: true,
       }),
     ]);
 
@@ -2551,6 +2673,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
             interpretationConfig: primaryCfg,
             contextKey: 'choices',
             locale: loc,
+            showAdditionalTraditions: true,
           })
         )
       );
@@ -2565,6 +2688,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
             interpretationConfig: comparisonCfg,
             contextKey: 'choices',
             locale: loc,
+            showAdditionalTraditions: true,
           })
         )
       );
@@ -2588,6 +2712,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
             interpretationConfig: comparisonCfg,
             contextKey: 'general',
             locale: loc,
+            showAdditionalTraditions: true,
           })
         )
       );
@@ -2615,6 +2740,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
         cards,
         interpretationConfig: standaloneCfg,
         contextKey: item.contextKey,
+        showAdditionalTraditions: true,
       });
 
       for (const loc of ['ru', 'uk', 'en'] as const) {
@@ -2625,6 +2751,7 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
               interpretationConfig: standaloneCfg,
               contextKey: item.contextKey,
               locale: loc,
+              showAdditionalTraditions: true,
             })
           )
         );
@@ -2642,4 +2769,444 @@ describe('ARCANA Knowledge v4.2 — UI Contextual, Symbolism, Synthesis & Proven
     }
   });
 });
+
+describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (SHOW_ADDITIONAL_TRADITIONS = false)', () => {
+  const originalWindow = globalThis.window;
+
+  beforeEach(() => {
+    resetAllKnowledgeCaches();
+    vi.stubGlobal('window', {
+      localStorage: createMemoryStorage(),
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    if (originalWindow !== undefined) {
+      vi.stubGlobal('window', originalWindow);
+    }
+  });
+
+  it('1. Keeps SHOW_ADDITIONAL_TRADITIONS = false and PUBLIC_TRADITION_IDS strictly restricted to ["arcana_editorial", "rws"]', () => {
+    expect(SHOW_ADDITIONAL_TRADITIONS).toBe(false);
+    expect(PUBLIC_TRADITION_IDS).toEqual(['arcana_editorial', 'rws']);
+  });
+
+  it('2. Settings UI (InterpretationSettingsPanel, ProfileView, EncyclopediaView) shows only ARCANA and Classic RWS across RU/UK/EN and hides display mode + all 6 pool traditions', async () => {
+    await Promise.all([loadCardsCatalog(), getAllTraditionCoveragesCache().load()]);
+    const decodeEntities = (s: string) => s.replace(/&amp;/g, '&');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    const rawHiddenConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth', 'golden_dawn', 'marseille'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'thoth',
+    };
+
+    const hiddenTraditionMarkers = [
+      'Golden Dawn',
+      'Золотая Заря',
+      'Золота Зоря',
+      'Thoth',
+      'Таро Тота',
+      'Marseille',
+      'Марсель',
+      'Etteilla',
+      'Эттейла',
+      'Еттейла',
+      'French Occult',
+      'Французский',
+      'Французький',
+      'Jungian',
+      'Юнгиан',
+      'Юнгіан',
+    ];
+
+    for (const loc of ['ru', 'uk', 'en'] as const) {
+      const panelHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(InterpretationSettingsPanel, {
+            locale: loc,
+            config: rawHiddenConfig,
+            standaloneSelectId: 'profile-standalone-select',
+            onSelectBaseSystem: () => {},
+            onSelectDisplayMode: () => {},
+            onToggleAdditional: () => {},
+            onSelectStandalone: () => {},
+          })
+        )
+      );
+      expect(panelHtml).toContain('ARCANA');
+      expect(panelHtml).toContain('RWS');
+      expect(panelHtml).toContain(UI_COPY[loc].interpretationSystem.baseSystemTitle);
+      expect(panelHtml).not.toContain(UI_COPY[loc].interpretationSystem.displayModeTitle);
+      expect(panelHtml).not.toContain(UI_COPY[loc].interpretationSystem.additionalTraditionsTitle);
+      expect(panelHtml).not.toContain('<select');
+      for (const marker of hiddenTraditionMarkers) {
+        expect(panelHtml).not.toContain(marker);
+      }
+
+      const profileHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(ProfileView, {
+            locale: loc,
+            settings: {
+              ...DEFAULT_SETTINGS,
+              locale: loc,
+              ...rawHiddenConfig,
+            },
+            pendingSyncCount: 0,
+            isSoundOn: false,
+            onToggleSound: () => {},
+            onUpdateSettings: async () => {},
+            onRefreshData: async () => {},
+            onWipeAllData: async () => {},
+          })
+        )
+      );
+      expect(profileHtml).toContain('ARCANA');
+      expect(profileHtml).toContain('RWS');
+      expect(profileHtml).not.toContain(UI_COPY[loc].interpretationSystem.displayModeTitle);
+      expect(profileHtml).not.toContain(UI_COPY[loc].interpretationSystem.additionalTraditionsTitle);
+      expect(profileHtml).not.toContain('<select');
+      for (const marker of hiddenTraditionMarkers) {
+        expect(profileHtml).not.toContain(marker);
+      }
+
+      const encSettingsHtml = decodeEntities(
+        renderToStaticMarkup(
+          React.createElement(EncyclopediaView, {
+            locale: loc,
+            onBack: () => {},
+            initialCardId: 'major-00-fool',
+          })
+        )
+      );
+      expect(encSettingsHtml).toContain('ARCANA');
+      for (const marker of hiddenTraditionMarkers) {
+        expect(encSettingsHtml).not.toContain(marker);
+      }
+    }
+
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('3. sanitizeInterpretationConfig forces primary mode, clears enabledAdditionalTraditions & standaloneTraditionId, and restricts baseInterpretationSystem to PUBLIC_TRADITION_IDS', () => {
+    expect(
+      sanitizeInterpretationConfig({
+        baseInterpretationSystem: 'rws',
+        enabledAdditionalTraditions: ['thoth'],
+        interpretationDisplayMode: 'comparison',
+        standaloneTraditionId: 'thoth',
+      })
+    ).toEqual({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+      standaloneTraditionId: undefined,
+    });
+
+    expect(
+      sanitizeInterpretationConfig({
+        baseInterpretationSystem: 'thoth' as unknown as 'rws',
+        enabledAdditionalTraditions: ['etteilla'],
+        interpretationDisplayMode: 'additional_only',
+        standaloneTraditionId: 'etteilla',
+      })
+    ).toEqual({
+      baseInterpretationSystem: 'arcana_editorial',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+      standaloneTraditionId: undefined,
+    });
+  });
+
+  it('4. Preserves saved raw additional-tradition preferences in IndexedDB/localStorage without deleting or overwriting them on read/use', async () => {
+    const richSettings: UserSettings = {
+      ...DEFAULT_SETTINGS,
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth', 'jungian_lens'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'thoth',
+    };
+    await saveSettings(richSettings);
+
+    const encConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'additional_only',
+      standaloneTraditionId: 'marseille',
+    };
+    saveEncyclopediaReviewConfig(encConfig, { showAdditionalTraditions: true });
+
+    // Reads with default flag (false) expose sanitized primary-only settings
+    const loadedPublic = await loadSettings();
+    expect(extractInterpretationConfig(loadedPublic)).toEqual({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+      standaloneTraditionId: undefined,
+    });
+
+    const exportedPublic = JSON.parse(await exportAllLocalData()) as { settings: UserSettings };
+    expect(extractInterpretationConfig(exportedPublic.settings)).toEqual({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+      standaloneTraditionId: undefined,
+    });
+
+    expect(loadEncyclopediaReviewConfig()).toEqual({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: [],
+      interpretationDisplayMode: 'primary',
+      standaloneTraditionId: undefined,
+    });
+
+    // Unrelated import without active additional preferences preserves existing raw hidden settings
+    const importedResult = await importLocalData(
+      JSON.stringify({
+        app: 'ARCANA',
+        schemaVersion: 2,
+        settings: { locale: 'en' },
+        readings: [],
+      })
+    );
+    expect(importedResult.settings?.enabledAdditionalTraditions).toEqual([]);
+    expect(importedResult.settings?.interpretationDisplayMode).toBe('primary');
+
+    // Underlying raw stored data in IndexedDB & localStorage remains intact when flag is re-enabled
+    const rawRestored = await loadSettings({ showAdditionalTraditions: true });
+    expect(rawRestored.baseInterpretationSystem).toBe('rws');
+    expect(rawRestored.enabledAdditionalTraditions).toEqual(['thoth', 'jungian_lens']);
+    expect(rawRestored.interpretationDisplayMode).toBe('comparison');
+    expect(rawRestored.standaloneTraditionId).toBe('thoth');
+
+    const rawEncRestored = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
+    expect(rawEncRestored).toEqual(encConfig);
+  });
+
+  it('5. Live ReadingSynthesisPanel and DailyView emit zero additional-tradition blocks or combinations even when passed a raw multi-tradition config', async () => {
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const rawMultiConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'thoth',
+    };
+    const thothPairCards = [
+      {
+        positionId: 'p1',
+        positionKey: 'situation',
+        positionName: { ru: 'Позиция 1', uk: 'Позиція 1', en: 'Position 1' },
+        positionDescription: { ru: 'Позиция 1', uk: 'Позиція 1', en: 'Position 1' },
+        cardId: 'major-00-fool',
+        cardName: CARDS_BY_ID['major-00-fool'].name,
+        orientation: 'upright' as const,
+        revealOrder: 1,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+      {
+        positionId: 'p2',
+        positionKey: 'advice',
+        positionName: { ru: 'Позиция 2', uk: 'Позиція 2', en: 'Position 2' },
+        positionDescription: { ru: 'Позиция 2', uk: 'Позиція 2', en: 'Position 2' },
+        cardId: 'major-11-justice',
+        cardName: CARDS_BY_ID['major-11-justice'].name,
+        orientation: 'upright' as const,
+        revealOrder: 2,
+        interpretationSnapshot: { ru: '', uk: '', en: '' },
+      },
+    ];
+
+    await Promise.all([
+      warmReadingSynthesisPanel({
+        cards: thothPairCards,
+        interpretationConfig: rawMultiConfig,
+        contextKey: 'choices',
+      }),
+      warmCardInterpretationBlocks({
+        locale: 'ru',
+        config: rawMultiConfig,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+        contextKey: 'general',
+      }),
+    ]);
+
+    const synthHtml = renderToStaticMarkup(
+      React.createElement(ReadingSynthesisPanel, {
+        cards: thothPairCards,
+        interpretationConfig: rawMultiConfig,
+        contextKey: 'choices',
+        locale: 'en',
+      })
+    );
+    expect(synthHtml).not.toContain('additional-combinations-section');
+    expect(synthHtml).not.toContain('combination-tradition-label');
+    expect(synthHtml).toContain(UI_COPY.en.spreads.noKeyCombinations);
+    expect(synthHtml).not.toContain('Thoth');
+
+    const cardBlocksHtml = renderToStaticMarkup(
+      React.createElement(CardInterpretationBlocks, {
+        locale: 'en',
+        config: rawMultiConfig,
+        orientation: 'upright',
+        card: fool,
+        cardId: fool.id,
+        contextKey: 'general',
+      })
+    );
+    expect(cardBlocksHtml).not.toContain('Thoth');
+    expect(cardBlocksHtml).not.toContain(UI_COPY.en.interpretationSystem.additionalSectionHeading);
+
+    const dailySnap = await buildCardInterpretationSnapshots(fool, 'upright', rawMultiConfig, 'general');
+    const dailyReading: ReadingRecord = {
+      id: 'daily-flag-off-check',
+      kind: 'daily',
+      spreadId: 'daily-card',
+      spreadVersion: '1.0.0',
+      spreadName: { ru: 'Карта дня', uk: 'Карта дня', en: 'Daily Card' },
+      dailyCategory: 'general',
+      localDate: '2026-12-15',
+      traditionId: 'rws',
+      interpretationConfig: rawMultiConfig,
+      cards: [
+        {
+          positionId: 'daily-1',
+          positionKey: 'general',
+          positionName: { ru: 'Общий фон дня', uk: 'Загальний фон дня', en: 'Focus' },
+          positionDescription: { ru: 'Фокус', uk: 'Фокус', en: 'Focus' },
+          cardId: fool.id,
+          cardName: fool.name,
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: dailySnap.interpretationSnapshot,
+          interpretationSnapshots: dailySnap.interpretationSnapshots,
+          interpretationStatuses: dailySnap.interpretationStatuses,
+        },
+      ],
+      note: '',
+      tags: ['daily'],
+      isFavorite: false,
+      createdAt: '2026-12-15T08:00:00.000Z',
+      updatedAt: '2026-12-15T08:00:00.000Z',
+      revision: 1,
+      syncStatus: 'local-only',
+    };
+
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const dailyHtml = renderToStaticMarkup(
+      React.createElement(DailyView, {
+        locale: 'en',
+        allowReversed: true,
+        interpretationConfig: rawMultiConfig,
+        localDate: '2026-12-15',
+        todayReadings: [dailyReading],
+        syncEnabled: false,
+        onSaveReading: async () => {},
+        onBack: () => {},
+      })
+    );
+    consoleErrorSpy.mockRestore();
+    expect(dailyHtml).not.toContain('Thoth');
+    expect(dailyHtml).not.toContain(UI_COPY.en.interpretationSystem.additionalSectionHeading);
+  });
+
+  it('6. HistoryView still renders previously saved additional-tradition snapshots and synthesis intact when SHOW_ADDITIONAL_TRADITIONS is false', async () => {
+    const { cardsById: CARDS_BY_ID } = await loadCardsCatalog();
+    const fool = CARDS_BY_ID['major-00-fool'];
+    const justice = CARDS_BY_ID['major-11-justice'];
+    const historicalConfig: InterpretationConfigSnapshot = {
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['thoth'],
+      interpretationDisplayMode: 'comparison',
+      standaloneTraditionId: 'thoth',
+    };
+    const [foolSnap, justiceSnap] = await Promise.all([
+      buildCardInterpretationSnapshots(fool, 'upright', historicalConfig, 'choices'),
+      buildCardInterpretationSnapshots(justice, 'upright', historicalConfig, 'choices'),
+    ]);
+    const savedSynthesis = await synthesizeReading(
+      [
+        { cardId: fool.id, orientation: 'upright', revealOrder: 1 },
+        { cardId: justice.id, orientation: 'upright', revealOrder: 2 },
+      ],
+      {
+        traditionId: 'rws',
+        additionalTraditions: ['thoth'],
+        contextKey: 'choices',
+      }
+    );
+
+    const savedReading: ReadingRecord = {
+      id: 'history-preserved-thoth-snapshot',
+      kind: 'spread',
+      spreadId: 'two-choices',
+      spreadVersion: '1.0.0',
+      spreadName: { ru: 'Исторический расклад', uk: 'Історичний розклад', en: 'Saved Reading' },
+      traditionId: 'rws',
+      interpretationConfig: historicalConfig,
+      cards: [
+        {
+          positionId: 'p1',
+          positionKey: 'choices',
+          positionName: { ru: 'Позиция 1', uk: 'Позиція 1', en: 'Position 1' },
+          positionDescription: { ru: 'Позиция 1', uk: 'Позиція 1', en: 'Position 1' },
+          cardId: fool.id,
+          cardName: fool.name,
+          orientation: 'upright',
+          revealOrder: 1,
+          interpretationSnapshot: foolSnap.interpretationSnapshot,
+          interpretationSnapshots: foolSnap.interpretationSnapshots,
+          interpretationStatuses: foolSnap.interpretationStatuses,
+        },
+        {
+          positionId: 'p2',
+          positionKey: 'advice',
+          positionName: { ru: 'Позиция 2', uk: 'Позиція 2', en: 'Position 2' },
+          positionDescription: { ru: 'Позиция 2', uk: 'Позиція 2', en: 'Position 2' },
+          cardId: justice.id,
+          cardName: justice.name,
+          orientation: 'upright',
+          revealOrder: 2,
+          interpretationSnapshot: justiceSnap.interpretationSnapshot,
+          interpretationSnapshots: justiceSnap.interpretationSnapshots,
+          interpretationStatuses: justiceSnap.interpretationStatuses,
+        },
+      ],
+      synthesisSnapshot: savedSynthesis,
+      note: 'Старый сохранённый расклад с Thoth',
+      tags: ['choices'],
+      isFavorite: false,
+      createdAt: '2026-10-01T10:00:00.000Z',
+      updatedAt: '2026-10-01T10:00:00.000Z',
+      revision: 1,
+      syncStatus: 'local-only',
+    };
+
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const historyHtml = renderToStaticMarkup(
+      React.createElement(HistoryView, {
+        locale: 'en',
+        readings: [savedReading],
+        selectedReading: savedReading,
+        onSelectReading: () => {},
+        onUpdateReading: async () => {},
+        onDeleteReading: async () => {},
+      })
+    );
+    consoleErrorSpy.mockRestore();
+
+    expect(historyHtml).toContain('Saved Reading');
+    expect(historyHtml).toContain('Thoth');
+    expect(historyHtml).toContain(UI_COPY.en.interpretationSystem.additionalSectionHeading);
+    expect(historyHtml).toContain('additional-combinations-section');
+    expect(historyHtml).toContain(UI_COPY.en.spreads.additionalCombinationsTitle);
+  });
+});
+
 

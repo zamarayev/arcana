@@ -21,8 +21,13 @@ import type {
   InterpretationContextKey,
   TraditionId,
 } from '../domain/types/knowledge';
+import {
+  resolveShowAdditionalTraditions,
+  sanitizeInterpretationConfig,
+} from '../domain/interpretationVisibility';
 import { useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+import { useShowAdditionalTraditions } from './InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
 import { ProvenanceFooter, useShowProvenanceUi } from './ProvenanceFooter';
 
@@ -32,6 +37,8 @@ interface ReadingSynthesisPanelProps {
   interpretationConfig?: InterpretationConfigSnapshot;
   contextKey?: InterpretationContextKey;
   locale: Locale;
+  isHistoricalSnapshot?: boolean;
+  showAdditionalTraditions?: boolean;
 }
 
 function toLocalizedTraditionName(traditionId: TraditionId): LocalizedText | undefined {
@@ -134,8 +141,9 @@ function resolvePanelSynthesisArgs(params: {
   synthesis?: ReadingSynthesis;
   interpretationConfig?: InterpretationConfigSnapshot;
   contextKey?: InterpretationContextKey;
+  preserveHistorical?: boolean;
 }) {
-  const { cards, synthesis, interpretationConfig, contextKey } = params;
+  const { cards, synthesis, interpretationConfig, contextKey, preserveHistorical = false } = params;
   const additionalTraditions: AdditionalTraditionId[] =
     interpretationConfig?.interpretationDisplayMode === 'comparison'
       ? interpretationConfig.enabledAdditionalTraditions
@@ -147,16 +155,19 @@ function resolvePanelSynthesisArgs(params: {
       : interpretationConfig.baseInterpretationSystem
     : undefined;
 
+  const hasSavedFullSynthesis = Boolean(
+    synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand
+  );
+
   const isAdditionalOnlyUnsupported =
+    !(preserveHistorical && hasSavedFullSynthesis) &&
     interpretationConfig?.interpretationDisplayMode === 'additional_only' &&
     (!interpretationConfig.standaloneTraditionId ||
       !isSynthesisSupportedForTradition(interpretationConfig.standaloneTraditionId));
 
-  const hasSavedFullSynthesis = Boolean(
-    synthesis && synthesis.elementalBalances && synthesis.majorArcanaRatioBand
-  );
   const canRenderSavedDirectly =
-    hasSavedFullSynthesis && !targetTradition && additionalTraditions.length === 0;
+    hasSavedFullSynthesis &&
+    (preserveHistorical || (!targetTradition && additionalTraditions.length === 0));
 
   const addSig = [...additionalTraditions].sort().join(',');
   let cacheKey: string | null = null;
@@ -186,12 +197,37 @@ export async function warmReadingSynthesisPanel(params: {
   synthesis?: ReadingSynthesis;
   interpretationConfig?: InterpretationConfigSnapshot;
   contextKey?: InterpretationContextKey;
+  isHistoricalSnapshot?: boolean;
+  showAdditionalTraditions?: boolean;
 }): Promise<void> {
-  const { targetTradition, additionalTraditions, cacheKey } = resolvePanelSynthesisArgs(params);
+  const showAdditional = resolveShowAdditionalTraditions({
+    showAdditionalTraditions: params.showAdditionalTraditions,
+  });
+  const preserveHistorical = Boolean(params.isHistoricalSnapshot && params.synthesis);
+  const effectiveInterpretationConfig =
+    preserveHistorical || !params.interpretationConfig
+      ? params.interpretationConfig
+      : sanitizeInterpretationConfig(params.interpretationConfig, {
+          showAdditionalTraditions: showAdditional,
+        });
+  const effectiveSynthesis =
+    params.synthesis && !preserveHistorical && !showAdditional
+      ? {
+          ...params.synthesis,
+          additionalCombinations: [],
+        }
+      : params.synthesis;
+  const { targetTradition, additionalTraditions, cacheKey } = resolvePanelSynthesisArgs({
+    cards: params.cards,
+    synthesis: effectiveSynthesis,
+    interpretationConfig: effectiveInterpretationConfig,
+    contextKey: params.contextKey,
+    preserveHistorical,
+  });
   if (!cacheKey) return;
   await readingSynthesisPanelCache.load(cacheKey, {
     cards: params.cards,
-    synthesis: params.synthesis,
+    synthesis: effectiveSynthesis,
     targetTradition,
     additionalTraditions,
     contextKey: params.contextKey,
@@ -204,11 +240,35 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   interpretationConfig,
   contextKey,
   locale,
+  isHistoricalSnapshot = false,
+  showAdditionalTraditions: showAdditionalProp,
 }) => {
   const t = UI_COPY[locale];
   const showProvenance = useShowProvenanceUi();
+  const showAdditionalTraditions = useShowAdditionalTraditions(showAdditionalProp);
   const [promptOpen, setPromptOpen] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+
+  const preserveHistorical = Boolean(isHistoricalSnapshot && synthesis);
+
+  const effectiveInterpretationConfig = useMemo(
+    () =>
+      preserveHistorical || !interpretationConfig
+        ? interpretationConfig
+        : sanitizeInterpretationConfig(interpretationConfig, { showAdditionalTraditions }),
+    [interpretationConfig, preserveHistorical, showAdditionalTraditions]
+  );
+
+  const effectiveSynthesis = useMemo(
+    () =>
+      synthesis && !preserveHistorical && !showAdditionalTraditions
+        ? {
+            ...synthesis,
+            additionalCombinations: [],
+          }
+        : synthesis,
+    [preserveHistorical, showAdditionalTraditions, synthesis]
+  );
 
   const {
     targetTradition,
@@ -220,17 +280,18 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     () =>
       resolvePanelSynthesisArgs({
         cards,
-        synthesis,
-        interpretationConfig,
+        synthesis: effectiveSynthesis,
+        interpretationConfig: effectiveInterpretationConfig,
         contextKey,
+        preserveHistorical,
       }),
-    [cards, synthesis, interpretationConfig, contextKey]
+    [cards, effectiveSynthesis, effectiveInterpretationConfig, contextKey, preserveHistorical]
   );
 
   const synthesisState = useKeyedAsyncResource(readingSynthesisPanelCache, cacheKey, [
     {
       cards,
-      synthesis,
+      synthesis: effectiveSynthesis,
       targetTradition,
       additionalTraditions,
       contextKey,
@@ -245,7 +306,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     return (
       <section className="rounded-2xl border border-[#77718D]/25 bg-[#171923]/75 p-5 sm:p-6">
         <p className="font-display text-xl font-semibold text-[#F5F1F5]">
-          {!interpretationConfig?.standaloneTraditionId
+          {!effectiveInterpretationConfig?.standaloneTraditionId
             ? t.interpretationSystem.standaloneNoSelection
             : t.interpretationSystem.synthesisUnsupportedTitle}
         </p>
@@ -264,7 +325,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
     return <KnowledgeErrorNotice locale={locale} onRetry={synthesisState.retry} />;
   }
 
-  const data = canRenderSavedDirectly ? synthesis : synthesisState.data ?? undefined;
+  const data = canRenderSavedDirectly ? effectiveSynthesis : synthesisState.data ?? undefined;
   if (!data) {
     return null;
   }
@@ -275,7 +336,7 @@ export const ReadingSynthesisPanel: React.FC<ReadingSynthesisPanelProps> = ({
   const isStandaloneAdditionalTarget = activeTraditionDef?.role === 'additional';
   const showTraditionOnBaseCombos =
     isStandaloneAdditionalTarget ||
-    (interpretationConfig?.interpretationDisplayMode === 'comparison' &&
+    (effectiveInterpretationConfig?.interpretationDisplayMode === 'comparison' &&
       additionalCombos.length > 0);
 
   const getSynergyBadge = (synergy: 'high' | 'tension' | 'moderate') => {

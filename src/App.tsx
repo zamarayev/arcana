@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AdditionalTraditionsUiContext } from './components/InterpretationSettingsPanel';
 import { LazyViewBoundary, lazyWithRetry } from './components/LazyViewBoundary';
 import { Navigation, type MainTab } from './components/Navigation';
 import { ScreenBackdrop } from './components/ScreenBackdrop';
 import { resolveActiveScreenKey } from './data/backgrounds';
+import { sanitizeUserSettings, SHOW_ADDITIONAL_TRADITIONS } from './domain/interpretationVisibility';
 import {
   resolveSwipeDirection,
   shouldIgnoreSwipeTarget,
@@ -60,7 +62,13 @@ export function App() {
   const [transitionDir, setTransitionDir] = useState<TransitionDir>('up');
   const [dragOffsetX, setDragOffsetX] = useState(0);
   const [snapBack, setSnapBack] = useState(false);
-  const [settings, setSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const showAdditionalTraditions =
+    useContext(AdditionalTraditionsUiContext) ?? SHOW_ADDITIONAL_TRADITIONS;
+  const [rawSettings, setRawSettings] = useState<UserSettings>(DEFAULT_SETTINGS);
+  const settings = useMemo(
+    () => sanitizeUserSettings(rawSettings, { showAdditionalTraditions }),
+    [rawSettings, showAdditionalTraditions]
+  );
   const [readings, setReadings] = useState<ReadingRecord[]>([]);
   const [selectedHistoryReading, setSelectedHistoryReading] = useState<ReadingRecord | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
@@ -99,11 +107,11 @@ export function App() {
   const refreshData = useCallback(async () => {
     try {
       const [loadedSettings, loadedReadings, queueCount] = await Promise.all([
-        loadSettings(),
+        loadSettings({ showAdditionalTraditions: true }),
         loadReadings(),
         loadSyncQueueCount(),
       ]);
-      setSettings(loadedSettings);
+      setRawSettings(loadedSettings);
       setReadings(loadedReadings);
       setPendingSyncCount(queueCount);
       setStorageError(null);
@@ -135,25 +143,39 @@ export function App() {
 
   const handleUpdateSettings = useCallback(
     async (next: UserSettings) => {
-      setSettings(next);
+      const persistedNext: UserSettings = showAdditionalTraditions
+        ? next
+        : {
+            ...next,
+            enabledAdditionalTraditions: rawSettings.enabledAdditionalTraditions,
+            interpretationDisplayMode: rawSettings.interpretationDisplayMode,
+            standaloneTraditionId: rawSettings.standaloneTraditionId,
+          };
+      setRawSettings(persistedNext);
       try {
-        await saveSettings(next);
+        await saveSettings(persistedNext);
         setStorageError(null);
       } catch (err) {
-        reportStorageError(err, next.locale);
+        reportStorageError(err, persistedNext.locale);
       }
     },
-    [reportStorageError]
+    [
+      rawSettings.enabledAdditionalTraditions,
+      rawSettings.interpretationDisplayMode,
+      rawSettings.standaloneTraditionId,
+      reportStorageError,
+      showAdditionalTraditions,
+    ]
   );
 
   const interpretationConfig = useMemo(
-    () => extractInterpretationConfig(settings),
-    [settings]
+    () => extractInterpretationConfig(settings, { showAdditionalTraditions }),
+    [settings, showAdditionalTraditions]
   );
 
   const handlePersistSoundEnabled = useCallback(
     (enabled: boolean) => {
-      setSettings((prev) => {
+      setRawSettings((prev) => {
         const next = { ...prev, soundEnabled: enabled };
         void saveSettings(next)
           .then(() => setStorageError(null))

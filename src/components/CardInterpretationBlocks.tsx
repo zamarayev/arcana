@@ -35,8 +35,13 @@ import type {
   Tradition,
   TraditionId,
 } from '../domain/types/knowledge';
+import {
+  sanitizeInterpretationConfig,
+  resolveShowAdditionalTraditions,
+} from '../domain/interpretationVisibility';
 import { useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
+import { useShowAdditionalTraditions } from './InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
 import { ProvenanceFooter } from './ProvenanceFooter';
 
@@ -50,6 +55,7 @@ interface CardInterpretationBlocksProps {
   spreadCategories?: SpreadCategorySlug[];
   savedRecord?: DrawnCardRecord;
   isHistoricalSnapshot?: boolean;
+  showAdditionalTraditions?: boolean;
 }
 
 export interface LoadedCardBlockPayload {
@@ -161,14 +167,22 @@ export async function warmCardInterpretationBlocks(params: {
   contextKey?: InterpretationContextKey;
   savedRecord?: DrawnCardRecord;
   isHistoricalSnapshot?: boolean;
+  showAdditionalTraditions?: boolean;
 }): Promise<void> {
-  const effectiveConfig: InterpretationConfigSnapshot = params.config ?? {
-    baseInterpretationSystem: 'arcana_editorial',
-    enabledAdditionalTraditions: [],
-    interpretationDisplayMode: 'primary',
-    standaloneTraditionId: undefined,
-  };
   const isHistoricalSnapshot = Boolean(params.isHistoricalSnapshot);
+  const shouldPreserveHistorical =
+    isHistoricalSnapshot && Boolean(params.savedRecord?.interpretationSnapshots);
+  const showAdditional = resolveShowAdditionalTraditions({
+    showAdditionalTraditions: params.showAdditionalTraditions,
+  });
+  const effectiveConfig: InterpretationConfigSnapshot = shouldPreserveHistorical
+    ? (params.config ?? {
+        baseInterpretationSystem: 'arcana_editorial',
+        enabledAdditionalTraditions: [],
+        interpretationDisplayMode: 'primary',
+        standaloneTraditionId: undefined,
+      })
+    : sanitizeInterpretationConfig(params.config, { showAdditionalTraditions: showAdditional });
   if (isHistoricalSnapshot && params.savedRecord && !params.savedRecord.interpretationSnapshots && !params.config) {
     return;
   }
@@ -277,21 +291,29 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   contextKey = 'general',
   savedRecord,
   isHistoricalSnapshot = false,
+  showAdditionalTraditions: showAdditionalProp,
 }) => {
   const t = UI_COPY[locale];
   const copy = t.interpretationSystem;
+  const showAdditionalTraditions = useShowAdditionalTraditions(showAdditionalProp);
 
   const [expandedAdditional, setExpandedAdditional] = useState<Record<string, boolean>>({});
 
+  const shouldPreserveHistorical = Boolean(
+    isHistoricalSnapshot && savedRecord?.interpretationSnapshots
+  );
+
   const effectiveConfig: InterpretationConfigSnapshot = useMemo(
     () =>
-      config ?? {
-        baseInterpretationSystem: 'arcana_editorial',
-        enabledAdditionalTraditions: [],
-        interpretationDisplayMode: 'primary',
-        standaloneTraditionId: undefined,
-      },
-    [config]
+      shouldPreserveHistorical
+        ? (config ?? {
+            baseInterpretationSystem: 'arcana_editorial',
+            enabledAdditionalTraditions: [],
+            interpretationDisplayMode: 'primary',
+            standaloneTraditionId: undefined,
+          })
+        : sanitizeInterpretationConfig(config, { showAdditionalTraditions }),
+    [config, shouldPreserveHistorical, showAdditionalTraditions]
   );
 
   const isLegacyBareSnapshot =

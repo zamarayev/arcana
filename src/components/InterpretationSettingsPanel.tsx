@@ -1,10 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   getAllTraditionCoveragesCache,
   getTraditions,
   resolveText,
 } from '../adapters/knowledgeAdapter';
+import {
+  isPublicTraditionId,
+  PUBLIC_TRADITION_IDS,
+  sanitizeInterpretationConfig,
+  SHOW_ADDITIONAL_TRADITIONS,
+} from '../domain/interpretationVisibility';
 import type { InterpretationConfigSnapshot, Locale } from '../domain/types';
 import type {
   AdditionalTraditionId,
@@ -15,12 +21,22 @@ import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { UI_COPY } from '../i18n/translations';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from './KnowledgeStateNotice';
 
+export { PUBLIC_TRADITION_IDS, sanitizeInterpretationConfig, SHOW_ADDITIONAL_TRADITIONS };
+
+export const AdditionalTraditionsUiContext = createContext<boolean | undefined>(undefined);
+
+export function useShowAdditionalTraditions(override?: boolean): boolean {
+  const contextValue = useContext(AdditionalTraditionsUiContext);
+  return override ?? contextValue ?? SHOW_ADDITIONAL_TRADITIONS;
+}
+
 interface InterpretationSettingsPanelProps {
   locale: Locale;
   config: InterpretationConfigSnapshot;
   scopeTitle?: string;
   scopeHint?: string;
   standaloneSelectId?: string;
+  showAdditionalTraditions?: boolean;
   onSelectBaseSystem: (baseId: BaseInterpretationSystem) => void;
   onSelectDisplayMode: (mode: InterpretationDisplayMode) => void;
   onToggleAdditional: (tradId: AdditionalTraditionId) => void;
@@ -33,15 +49,21 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
   scopeTitle,
   scopeHint,
   standaloneSelectId = 'standalone-tradition-select',
+  showAdditionalTraditions: showAdditionalProp,
   onSelectBaseSystem,
   onSelectDisplayMode,
   onToggleAdditional,
   onSelectStandalone,
 }) => {
+  const showAdditionalTraditions = useShowAdditionalTraditions(showAdditionalProp);
+  const effectiveConfig = useMemo(
+    () => sanitizeInterpretationConfig(config, { showAdditionalTraditions }),
+    [config, showAdditionalTraditions]
+  );
   const copy = UI_COPY[locale].interpretationSystem;
   const traditions = useMemo(() => getTraditions(), []);
   const baseTraditions = useMemo(
-    () => traditions.filter((tr) => tr.role === 'base'),
+    () => traditions.filter((tr) => tr.role === 'base' && isPublicTraditionId(tr.id)),
     [traditions]
   );
   const additionalTraditions = useMemo(
@@ -87,7 +109,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
         <div className="space-y-3" role="radiogroup" aria-label={copy.baseSystemTitle}>
           {baseTraditions.map((tr) => {
             const baseId = tr.id as BaseInterpretationSystem;
-            const selected = config.baseInterpretationSystem === baseId;
+            const selected = effectiveConfig.baseInterpretationSystem === baseId;
             const cov = coverageMap?.[tr.id];
             const infoOpen = Boolean(expandedInfo[tr.id]);
 
@@ -163,107 +185,109 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
         </div>
       </section>
 
-      {/* Block 2: Interpretation Display Mode */}
-      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-            {copy.displayModeTitle}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">{copy.displayModeHint}</p>
-        </div>
+      {showAdditionalTraditions && (
+        <>
+          {/* Block 2: Interpretation Display Mode */}
+          <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+                {copy.displayModeTitle}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">{copy.displayModeHint}</p>
+            </div>
 
-        <div className="space-y-2.5" role="radiogroup" aria-label={copy.displayModeTitle}>
-          {(
-            [
-              {
-                id: 'primary',
-                label: copy.modePrimaryLabel,
-                desc: copy.modePrimaryDesc,
-              },
-              {
-                id: 'comparison',
-                label: copy.modeComparisonLabel,
-                desc: copy.modeComparisonDesc,
-              },
-              {
-                id: 'additional_only',
-                label: copy.modeAdditionalOnlyLabel,
-                desc: copy.modeAdditionalOnlyDesc,
-              },
-            ] as const
-          ).map((modeOpt) => {
-            const selected = config.interpretationDisplayMode === modeOpt.id;
-            return (
-              <label
-                key={modeOpt.id}
-                className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
-                  selected
-                    ? 'border-[#D2B982] bg-[#303044]/85'
-                    : 'border-[#77718D]/25 bg-[#171923]/60'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name={`interpretation-display-mode-${radioGroupId}`}
-                  checked={selected}
-                  onChange={() => onSelectDisplayMode(modeOpt.id)}
-                  className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[#F5F1F5]">{modeOpt.label}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-[#C9C5D0]">{modeOpt.desc}</p>
-                </div>
-              </label>
-            );
-          })}
-        </div>
+            <div className="space-y-2.5" role="radiogroup" aria-label={copy.displayModeTitle}>
+              {(
+                [
+                  {
+                    id: 'primary',
+                    label: copy.modePrimaryLabel,
+                    desc: copy.modePrimaryDesc,
+                  },
+                  {
+                    id: 'comparison',
+                    label: copy.modeComparisonLabel,
+                    desc: copy.modeComparisonDesc,
+                  },
+                  {
+                    id: 'additional_only',
+                    label: copy.modeAdditionalOnlyLabel,
+                    desc: copy.modeAdditionalOnlyDesc,
+                  },
+                ] as const
+              ).map((modeOpt) => {
+                const selected = effectiveConfig.interpretationDisplayMode === modeOpt.id;
+                return (
+                  <label
+                    key={modeOpt.id}
+                    className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition-colors ${
+                      selected
+                        ? 'border-[#D2B982] bg-[#303044]/85'
+                        : 'border-[#77718D]/25 bg-[#171923]/60'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`interpretation-display-mode-${radioGroupId}`}
+                      checked={selected}
+                      onChange={() => onSelectDisplayMode(modeOpt.id)}
+                      className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-[#F5F1F5]">{modeOpt.label}</p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#C9C5D0]">{modeOpt.desc}</p>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
 
-        {config.interpretationDisplayMode === 'additional_only' && (
-          <div className="space-y-2 rounded-xl border border-[#D2B982]/30 bg-[#171923]/65 p-4">
-            <label
-              htmlFor={standaloneSelectId}
-              className="block text-xs font-semibold text-[#D2B982]"
-            >
-              {copy.standalonePickerLabel}
-            </label>
-            <select
-              id={standaloneSelectId}
-              value={config.standaloneTraditionId ?? ''}
-              onChange={(e) =>
-                onSelectStandalone(
-                  (e.target.value || undefined) as AdditionalTraditionId | undefined
-                )
-              }
-              className="w-full rounded-xl border border-[#77718D]/35 bg-[#222438] px-3.5 py-2.5 text-sm text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
-            >
-              <option value="">{copy.standalonePickerLabel}</option>
-              {additionalTraditions.map((tr) => (
-                <option key={tr.id} value={tr.id}>
-                  {resolveText(tr.name, locale).text}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </section>
+            {effectiveConfig.interpretationDisplayMode === 'additional_only' && (
+              <div className="space-y-2 rounded-xl border border-[#D2B982]/30 bg-[#171923]/65 p-4">
+                <label
+                  htmlFor={standaloneSelectId}
+                  className="block text-xs font-semibold text-[#D2B982]"
+                >
+                  {copy.standalonePickerLabel}
+                </label>
+                <select
+                  id={standaloneSelectId}
+                  value={effectiveConfig.standaloneTraditionId ?? ''}
+                  onChange={(e) =>
+                    onSelectStandalone(
+                      (e.target.value || undefined) as AdditionalTraditionId | undefined
+                    )
+                  }
+                  className="w-full rounded-xl border border-[#77718D]/35 bg-[#222438] px-3.5 py-2.5 text-sm text-[#F5F1F5] focus:border-[#D2B982] focus:outline-none"
+                >
+                  <option value="">{copy.standalonePickerLabel}</option>
+                  {additionalTraditions.map((tr) => (
+                    <option key={tr.id} value={tr.id}>
+                      {resolveText(tr.name, locale).text}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </section>
 
-      {/* Block 3: 6 Additional Traditions */}
-      <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
-        <div>
-          <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
-            {copy.additionalTraditionsTitle}
-          </h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
-            {copy.additionalTraditionsHint}
-          </p>
-        </div>
+          {/* Block 3: 6 Additional Traditions */}
+          <section className="space-y-4 rounded-2xl border border-[#77718D]/25 bg-[#222438] p-6">
+            <div>
+              <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">
+                {copy.additionalTraditionsTitle}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">
+                {copy.additionalTraditionsHint}
+              </p>
+            </div>
 
-        <div className="space-y-3">
-          {additionalTraditions.map((tr) => {
-            const addId = tr.id as AdditionalTraditionId;
-            const checked = config.enabledAdditionalTraditions.includes(addId);
-            const cov = coverageMap?.[tr.id];
-            const infoOpen = Boolean(expandedInfo[tr.id]);
+            <div className="space-y-3">
+              {additionalTraditions.map((tr) => {
+                const addId = tr.id as AdditionalTraditionId;
+                const checked = effectiveConfig.enabledAdditionalTraditions.includes(addId);
+                const cov = coverageMap?.[tr.id];
+                const infoOpen = Boolean(expandedInfo[tr.id]);
 
             return (
               <div
@@ -342,10 +366,12 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                   )}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              );
+              })}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 };

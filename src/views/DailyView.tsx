@@ -10,8 +10,10 @@ import type {
   ReadingRecord,
 } from '../domain/types';
 import type { TraditionId } from '../domain/types/knowledge';
+import { sanitizeInterpretationConfig } from '../domain/interpretationVisibility';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { useShowAdditionalTraditions } from '../components/InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
@@ -55,15 +57,19 @@ export const DailyView: React.FC<DailyViewProps> = ({
   onBack,
 }) => {
   const t = UI_COPY[locale];
+  const showAdditionalTraditions = useShowAdditionalTraditions();
   const swipeBack = useSwipeBack({ enabled: true, onBack });
   const effectiveConfig: InterpretationConfigSnapshot = useMemo(
     () =>
-      interpretationConfig ?? {
-        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
-        enabledAdditionalTraditions: [],
-        interpretationDisplayMode: 'primary',
-      },
-    [interpretationConfig, preferredTradition]
+      sanitizeInterpretationConfig(
+        interpretationConfig ?? {
+          baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+          enabledAdditionalTraditions: [],
+          interpretationDisplayMode: 'primary',
+        },
+        { showAdditionalTraditions }
+      ),
+    [interpretationConfig, preferredTradition, showAdditionalTraditions]
   );
   const [selectedCategory, setSelectedCategory] = useState<DailyCategorySlug>('general');
 
@@ -363,26 +369,43 @@ export const DailyView: React.FC<DailyViewProps> = ({
                   </p>
                 </div>
 
-                <CardInterpretationBlocks
-                  locale={locale}
-                  config={activeReading.interpretationConfig ?? effectiveConfig}
-                  orientation={drawnCardRecord.orientation}
-                  card={card}
-                  cardId={drawnCardRecord.cardId}
-                  contextKey={selectedCategory}
-                  savedRecord={drawnCardRecord}
-                  isHistoricalSnapshot={Boolean(drawnCardRecord.interpretationSnapshots)}
-                />
+                {(() => {
+                  const activeCardConfig = showAdditionalTraditions
+                    ? (activeReading.interpretationConfig ?? effectiveConfig)
+                    : sanitizeInterpretationConfig(
+                        activeReading.interpretationConfig ?? effectiveConfig,
+                        { showAdditionalTraditions }
+                      );
+                  const canUseSavedDailySnapshot =
+                    Boolean(drawnCardRecord.interpretationSnapshots) &&
+                    (showAdditionalTraditions ||
+                      (!activeReading.interpretationConfig ||
+                        (activeReading.interpretationConfig.interpretationDisplayMode === 'primary' &&
+                          activeReading.interpretationConfig.enabledAdditionalTraditions.length === 0)));
 
-                {(activeReading.interpretationConfig ?? effectiveConfig).interpretationDisplayMode !==
-                  'additional_only' &&
-                  (activeReading.interpretationConfig ?? effectiveConfig).baseInterpretationSystem ===
-                    'arcana_editorial' && (
-                    <div className="border-t border-[#77718D]/20 pt-3 text-xs leading-relaxed text-[#C9C5D0]">
-                      <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.symbolism}: </span>
-                      {pickLocalized(card.symbolism, locale)}
-                    </div>
-                  )}
+                  return (
+                    <>
+                      <CardInterpretationBlocks
+                        locale={locale}
+                        config={activeCardConfig}
+                        orientation={drawnCardRecord.orientation}
+                        card={card}
+                        cardId={drawnCardRecord.cardId}
+                        contextKey={selectedCategory}
+                        savedRecord={drawnCardRecord}
+                        isHistoricalSnapshot={canUseSavedDailySnapshot}
+                      />
+
+                      {activeCardConfig.interpretationDisplayMode !== 'additional_only' &&
+                        activeCardConfig.baseInterpretationSystem === 'arcana_editorial' && (
+                          <div className="border-t border-[#77718D]/20 pt-3 text-xs leading-relaxed text-[#C9C5D0]">
+                            <span className="font-semibold text-[#F5F1F5]">{t.encyclopedia.symbolism}: </span>
+                            {pickLocalized(card.symbolism, locale)}
+                          </div>
+                        )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
 

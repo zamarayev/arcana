@@ -10,6 +10,12 @@ import type {
   BaseInterpretationSystem,
   InterpretationDisplayMode,
 } from '../domain/types/knowledge';
+import {
+  resolveShowAdditionalTraditions,
+  sanitizeInterpretationConfig,
+  sanitizeUserSettings,
+  type AdditionalTraditionsVisibilityOptions,
+} from '../domain/interpretationVisibility';
 
 const DB_NAME = 'arcana_local_db';
 const DB_VERSION = 1;
@@ -176,14 +182,18 @@ export function selectStandaloneTraditionSetting(
 }
 
 export function extractInterpretationConfig(
-  settings: UserSettings
+  settings: UserSettings,
+  options?: AdditionalTraditionsVisibilityOptions
 ): InterpretationConfigSnapshot {
-  return {
-    baseInterpretationSystem: settings.baseInterpretationSystem,
-    enabledAdditionalTraditions: [...settings.enabledAdditionalTraditions],
-    interpretationDisplayMode: settings.interpretationDisplayMode,
-    standaloneTraditionId: settings.standaloneTraditionId,
-  };
+  return sanitizeInterpretationConfig(
+    {
+      baseInterpretationSystem: settings.baseInterpretationSystem,
+      enabledAdditionalTraditions: [...settings.enabledAdditionalTraditions],
+      interpretationDisplayMode: settings.interpretationDisplayMode,
+      standaloneTraditionId: settings.standaloneTraditionId,
+    },
+    options
+  );
 }
 
 export type StorageErrorCode =
@@ -790,8 +800,10 @@ async function reconcileFallbackToIdb(db: IDBDatabase): Promise<boolean> {
   }
 }
 
-function loadSettingsFromFallback(): UserSettings {
-  return readFallback().settings ?? DEFAULT_SETTINGS;
+function loadSettingsFromFallback(
+  options?: AdditionalTraditionsVisibilityOptions
+): UserSettings {
+  return sanitizeUserSettings(readFallback().settings ?? DEFAULT_SETTINGS, options);
 }
 
 async function safeMigrateReadings(readings: ReadingRecord[]): Promise<ReadingRecord[]> {
@@ -821,9 +833,11 @@ function loadSyncQueueCountFromFallback(): number {
   return readFallback().syncQueue.filter((op) => op.status !== 'synced').length;
 }
 
-export async function loadSettings(): Promise<UserSettings> {
+export async function loadSettings(
+  options?: AdditionalTraditionsVisibilityOptions
+): Promise<UserSettings> {
   const db = await openDatabase();
-  if (!db) return loadSettingsFromFallback();
+  if (!db) return loadSettingsFromFallback(options);
 
   await reconcileFallbackToIdb(db);
 
@@ -833,7 +847,7 @@ export async function loadSettings(): Promise<UserSettings> {
       if (settled) return;
       settled = true;
       console.warn('[arcana/storage] Failed to read settings from IndexedDB, using fallback:', reason);
-      resolve(loadSettingsFromFallback());
+      resolve(loadSettingsFromFallback(options));
     };
 
     try {
@@ -847,12 +861,12 @@ export async function loadSettings(): Promise<UserSettings> {
           const fallback = readFallback();
           if (hasRawFallbackEntry() && shouldPreferFallbackSettings(record, fallback)) {
             settled = true;
-            resolve(fallback.settings ?? DEFAULT_SETTINGS);
+            resolve(sanitizeUserSettings(fallback.settings ?? DEFAULT_SETTINGS, options));
             return;
           }
           const normalized = normalizeInterpretationSettings(record?.value);
           settled = true;
-          resolve(normalized);
+          resolve(sanitizeUserSettings(normalized, options));
         } catch (err) {
           resolveFallback(err);
         }
@@ -1209,8 +1223,10 @@ export async function loadSyncQueueCount(): Promise<number> {
   });
 }
 
-export async function exportAllLocalData(): Promise<string> {
-  const [readings, settings] = await Promise.all([loadReadings(), loadSettings()]);
+export async function exportAllLocalData(
+  options?: AdditionalTraditionsVisibilityOptions
+): Promise<string> {
+  const [readings, settings] = await Promise.all([loadReadings(), loadSettings(options)]);
   const payload = {
     app: 'ARCANA',
     schemaVersion: 2,
@@ -1242,7 +1258,10 @@ export interface ImportLocalDataResult {
   settings?: UserSettings;
 }
 
-export async function importLocalData(jsonText: string): Promise<ImportLocalDataResult> {
+export async function importLocalData(
+  jsonText: string,
+  options?: AdditionalTraditionsVisibilityOptions
+): Promise<ImportLocalDataResult> {
   const parsed = JSON.parse(jsonText) as {
     app?: string;
     readings?: unknown[];
@@ -1314,12 +1333,28 @@ export async function importLocalData(jsonText: string): Promise<ImportLocalData
     typeof parsed.settings === 'object' &&
     !Array.isArray(parsed.settings)
   ) {
-    const current = await loadSettings();
-    nextSettings = normalizeInterpretationSettings({
+    const current = await loadSettings({ showAdditionalTraditions: true });
+    const incomingSettings = parsed.settings as Partial<UserSettings>;
+    const preserveHiddenFields =
+      !resolveShowAdditionalTraditions(options) &&
+      (!Array.isArray(incomingSettings.enabledAdditionalTraditions) ||
+        incomingSettings.enabledAdditionalTraditions.length === 0) &&
+      (incomingSettings.interpretationDisplayMode === undefined ||
+        incomingSettings.interpretationDisplayMode === 'primary');
+
+    const persistedSettings = normalizeInterpretationSettings({
       ...current,
-      ...(parsed.settings as Partial<UserSettings>),
+      ...incomingSettings,
+      ...(preserveHiddenFields
+        ? {
+            enabledAdditionalTraditions: current.enabledAdditionalTraditions,
+            interpretationDisplayMode: current.interpretationDisplayMode,
+            standaloneTraditionId: current.standaloneTraditionId,
+          }
+        : {}),
     });
-    await saveSettings(nextSettings);
+    await saveSettings(persistedSettings);
+    nextSettings = sanitizeUserSettings(persistedSettings, options);
   }
 
   return {

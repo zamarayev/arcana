@@ -45,11 +45,18 @@ import type {
   TraditionId,
 } from '../domain/types/knowledge';
 import { buildEditorialEnglishFallback } from '../domain/deck';
+import {
+  sanitizeInterpretationConfig,
+  type AdditionalTraditionsVisibilityOptions,
+} from '../domain/interpretationVisibility';
 import { useAsyncCachedResource, useKeyedAsyncResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
 import { pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
-import { InterpretationSettingsPanel } from '../components/InterpretationSettingsPanel';
+import {
+  InterpretationSettingsPanel,
+  useShowAdditionalTraditions,
+} from '../components/InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { ProvenanceFooter, useShowProvenanceUi } from '../components/ProvenanceFooter';
 import { TarotCardArt } from '../components/TarotCardArt';
@@ -293,10 +300,15 @@ export const encyclopediaDetailCache = createKeyedAsyncCache<
 
 export async function warmEncyclopediaCardDetail(
   cardId: string,
-  config: InterpretationConfigSnapshot = loadEncyclopediaReviewConfig()
+  config?: InterpretationConfigSnapshot,
+  options?: AdditionalTraditionsVisibilityOptions
 ): Promise<EncyclopediaCardDetailData> {
-  const key = getEncyclopediaDetailCacheKey(cardId, config);
-  return encyclopediaDetailCache.load(key, { cardId, config });
+  const effectiveConfig = sanitizeInterpretationConfig(
+    config ?? loadEncyclopediaReviewConfig(options),
+    options
+  );
+  const key = getEncyclopediaDetailCacheKey(cardId, effectiveConfig);
+  return encyclopediaDetailCache.load(key, { cardId, config: effectiveConfig });
 }
 
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
@@ -305,8 +317,13 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   initialCardId,
 }) => {
   const showProvenance = useShowProvenanceUi();
+  const showAdditionalTraditions = useShowAdditionalTraditions();
   const [localConfig, setLocalConfig] = useState<InterpretationConfigSnapshot>(() =>
-    loadEncyclopediaReviewConfig()
+    loadEncyclopediaReviewConfig({ showAdditionalTraditions })
+  );
+  const effectiveConfig = useMemo(
+    () => sanitizeInterpretationConfig(localConfig, { showAdditionalTraditions }),
+    [localConfig, showAdditionalTraditions]
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSavedNotice, setSettingsSavedNotice] = useState(false);
@@ -336,10 +353,10 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
 
   const detailCacheKey =
     selectedCard && !settingsOpen
-      ? getEncyclopediaDetailCacheKey(selectedCard.id, localConfig)
+      ? getEncyclopediaDetailCacheKey(selectedCard.id, effectiveConfig)
       : null;
   const detailState = useKeyedAsyncResource(encyclopediaDetailCache, detailCacheKey, [
-    { cardId: selectedCard?.id ?? '', config: localConfig },
+    { cardId: selectedCard?.id ?? '', config: effectiveConfig },
   ]);
 
   useEffect(() => {
@@ -358,55 +375,66 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     }
   }, [initialCardId, catalogState.data]);
 
-  const updateConfig = useCallback((next: InterpretationConfigSnapshot) => {
-    const saved = saveEncyclopediaReviewConfig(next);
-    setLocalConfig(saved);
-    setSettingsSavedNotice(true);
-    if (typeof window !== 'undefined') {
-      if (savedNoticeTimerRef.current !== null) {
-        window.clearTimeout(savedNoticeTimerRef.current);
+  const updateConfig = useCallback(
+    (next: InterpretationConfigSnapshot) => {
+      const saved = saveEncyclopediaReviewConfig(next, { showAdditionalTraditions });
+      setLocalConfig(saved);
+      setSettingsSavedNotice(true);
+      if (typeof window !== 'undefined') {
+        if (savedNoticeTimerRef.current !== null) {
+          window.clearTimeout(savedNoticeTimerRef.current);
+        }
+        savedNoticeTimerRef.current = window.setTimeout(() => {
+          savedNoticeTimerRef.current = null;
+          setSettingsSavedNotice(false);
+        }, 2000);
       }
-      savedNoticeTimerRef.current = window.setTimeout(() => {
-        savedNoticeTimerRef.current = null;
-        setSettingsSavedNotice(false);
-      }, 2000);
-    }
-  }, []);
+    },
+    [showAdditionalTraditions]
+  );
 
   const handleSelectBaseSystem = useCallback(
     (baseId: BaseInterpretationSystem) => {
+      if (!showAdditionalTraditions) {
+        const storedRaw = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
+        updateConfig({
+          ...storedRaw,
+          baseInterpretationSystem: baseId,
+        });
+        return;
+      }
       updateConfig({
-        ...localConfig,
+        ...effectiveConfig,
         baseInterpretationSystem: baseId,
       });
     },
-    [localConfig, updateConfig]
+    [effectiveConfig, showAdditionalTraditions, updateConfig]
   );
 
   const handleSelectDisplayMode = useCallback(
     (mode: InterpretationDisplayMode) => {
       updateConfig({
-        ...localConfig,
+        ...effectiveConfig,
         interpretationDisplayMode: mode,
         standaloneTraditionId:
-          localConfig.standaloneTraditionId ?? localConfig.enabledAdditionalTraditions[0],
+          effectiveConfig.standaloneTraditionId ?? effectiveConfig.enabledAdditionalTraditions[0],
       });
     },
-    [localConfig, updateConfig]
+    [effectiveConfig, updateConfig]
   );
 
   const handleToggleAdditional = useCallback(
     (tradId: AdditionalTraditionId) => {
-      updateConfig(toggleEncyclopediaAdditionalTradition(localConfig, tradId));
+      updateConfig(toggleEncyclopediaAdditionalTradition(effectiveConfig, tradId));
     },
-    [localConfig, updateConfig]
+    [effectiveConfig, updateConfig]
   );
 
   const handleSelectStandalone = useCallback(
     (tradId: AdditionalTraditionId | undefined) => {
-      updateConfig(selectEncyclopediaStandaloneTradition(localConfig, tradId));
+      updateConfig(selectEncyclopediaStandaloneTradition(effectiveConfig, tradId));
     },
-    [localConfig, updateConfig]
+    [effectiveConfig, updateConfig]
   );
 
   useEffect(() => {
@@ -607,7 +635,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
 
           <InterpretationSettingsPanel
             locale={locale}
-            config={localConfig}
+            config={effectiveConfig}
             standaloneSelectId="encyclopedia-standalone-select"
             onSelectBaseSystem={handleSelectBaseSystem}
             onSelectDisplayMode={handleSelectDisplayMode}
@@ -630,10 +658,10 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   }
 
   if (selectedCard) {
-    const isAdditionalOnly = localConfig.interpretationDisplayMode === 'additional_only';
+    const isAdditionalOnly = effectiveConfig.interpretationDisplayMode === 'additional_only';
     const focusedTraditionId: TraditionId | undefined = isAdditionalOnly
-      ? localConfig.standaloneTraditionId
-      : localConfig.baseInterpretationSystem;
+      ? effectiveConfig.standaloneTraditionId
+      : effectiveConfig.baseInterpretationSystem;
     const activeTraditionObj = focusedTraditionId ? getTradition(focusedTraditionId) : undefined;
     const supportsReversed = activeTraditionObj ? activeTraditionObj.supportsReversed : false;
     const effectiveSphereOrientation = supportsReversed ? sphereOrientation : 'upright';
@@ -770,7 +798,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
               </h2>
               <CardInterpretationBlocks
                 locale={locale}
-                config={localConfig}
+                config={effectiveConfig}
                 orientation="upright"
                 card={selectedCard}
                 cardId={selectedCard.id}
@@ -784,7 +812,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
                 </h2>
                 <CardInterpretationBlocks
                   locale={locale}
-                  config={localConfig}
+                  config={effectiveConfig}
                   orientation="reversed"
                   card={selectedCard}
                   cardId={selectedCard.id}

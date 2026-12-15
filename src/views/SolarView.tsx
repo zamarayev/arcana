@@ -18,8 +18,10 @@ import type {
   UserSettings,
 } from '../domain/types';
 import type { TraditionId } from '../domain/types/knowledge';
+import { sanitizeInterpretationConfig } from '../domain/interpretationVisibility';
 import { getMonthsList, pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
+import { useShowAdditionalTraditions } from '../components/InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
@@ -49,14 +51,18 @@ export const SolarView: React.FC<SolarViewProps> = ({
   onBack,
 }) => {
   const t = UI_COPY[locale];
+  const showAdditionalTraditions = useShowAdditionalTraditions();
   const effectiveConfig: InterpretationConfigSnapshot = useMemo(
     () =>
-      interpretationConfig ?? {
-        baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
-        enabledAdditionalTraditions: [],
-        interpretationDisplayMode: 'primary',
-      },
-    [interpretationConfig, preferredTradition]
+      sanitizeInterpretationConfig(
+        interpretationConfig ?? {
+          baseInterpretationSystem: preferredTradition === 'rws' ? 'rws' : 'arcana_editorial',
+          enabledAdditionalTraditions: [],
+          interpretationDisplayMode: 'primary',
+        },
+        { showAdditionalTraditions }
+      ),
+    [interpretationConfig, preferredTradition, showAdditionalTraditions]
   );
   const monthsList = useMemo(() => getMonthsList(locale), [locale]);
 
@@ -624,7 +630,10 @@ export const SolarView: React.FC<SolarViewProps> = ({
                   </p>
                   <CardInterpretationBlocks
                     locale={locale}
-                    config={savedRecord?.interpretationConfig ?? effectiveConfig}
+                    config={sanitizeInterpretationConfig(
+                      savedRecord?.interpretationConfig ?? effectiveConfig,
+                      { showAdditionalTraditions }
+                    )}
                     orientation={activeDrawn.orientation}
                     card={activeCard}
                     cardId={activeDrawn.cardId}
@@ -649,7 +658,10 @@ export const SolarView: React.FC<SolarViewProps> = ({
             <ReadingSynthesisPanel
               cards={drawnCards}
               synthesis={savedRecord?.synthesisSnapshot}
-              interpretationConfig={savedRecord?.interpretationConfig ?? effectiveConfig}
+              interpretationConfig={sanitizeInterpretationConfig(
+                savedRecord?.interpretationConfig ?? effectiveConfig,
+                { showAdditionalTraditions }
+              )}
               contextKey="general"
               locale={locale}
             />
