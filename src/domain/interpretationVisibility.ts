@@ -62,9 +62,8 @@ export function sanitizeInterpretationConfig(
       interpretationSystemMode,
       baseInterpretationSystem,
       enabledAdditionalTraditions: [],
-      // Preserve the legacy value without assigning it the new public comparison meaning.
-      interpretationDisplayMode: config?.interpretationDisplayMode && DISPLAY_MODE_SET.has(config.interpretationDisplayMode)
-        ? config.interpretationDisplayMode : 'primary',
+      // Advanced legacy display is hidden in the public UI; raw persisted settings remain untouched.
+      interpretationDisplayMode: 'primary',
       standaloneTraditionId: undefined,
     };
   }
