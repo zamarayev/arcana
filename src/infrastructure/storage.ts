@@ -71,15 +71,13 @@ export function normalizeInterpretationSettings(
 
   const requestedSystemMode = raw?.interpretationSystemMode && SYSTEM_MODES.has(raw.interpretationSystemMode)
     ? raw.interpretationSystemMode : undefined;
-  let baseSystem: BaseInterpretationSystem = requestedSystemMode === 'rws'
-    ? 'rws'
-    : requestedSystemMode === 'arcana' || requestedSystemMode === 'comparison'
-      ? 'arcana_editorial'
-      : hasExplicitBase
-        ? (raw!.baseInterpretationSystem as BaseInterpretationSystem)
-        : legacyPreferred === 'rws' ? 'rws' : 'arcana_editorial';
-  const interpretationSystemMode: InterpretationSystemMode = requestedSystemMode ??
-    (baseSystem === 'rws' ? 'rws' : 'arcana');
+  const interpretationSystemMode: InterpretationSystemMode = requestedSystemMode === 'comparison'
+    ? 'comparison'
+    : hasExplicitBase
+      ? (raw!.baseInterpretationSystem as BaseInterpretationSystem) === 'rws' ? 'rws' : 'arcana'
+      : requestedSystemMode ?? (legacyPreferred === 'rws' ? 'rws' : 'arcana');
+  const baseSystem: BaseInterpretationSystem = interpretationSystemMode === 'rws'
+    ? 'rws' : 'arcana_editorial';
 
   const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
     ? raw.enabledAdditionalTraditions.filter((id): id is AdditionalTraditionId =>
