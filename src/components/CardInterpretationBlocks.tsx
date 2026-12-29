@@ -716,6 +716,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   if (effectiveConfig.interpretationSystemMode === 'arcana' || effectiveConfig.interpretationSystemMode === 'rws' || effectiveConfig.interpretationDisplayMode === 'primary') {
     return (
       <div className="rounded-xl border border-[#D2B982]/25 bg-[#303044]/60 p-4">
+        <p className="mb-2 text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">{copy.primarySectionHeading}</p>
         {renderEntryBody(primaryEntry)}
       </div>
     );
