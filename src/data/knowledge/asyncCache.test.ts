@@ -224,7 +224,7 @@ describe('ARCANA Batch 6B.3 — Async Knowledge Cache, Retry & UI States', () =>
         React.createElement(InterpretationSettingsPanel, {
           locale: loc,
           config: DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
-          onSelectBaseSystem: () => {},
+          onSelectSystemMode: () => {},
           onSelectDisplayMode: () => {},
           onToggleAdditional: () => {},
           onSelectStandalone: () => {},

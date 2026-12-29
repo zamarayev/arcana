@@ -125,14 +125,18 @@ function resolveTargetTraditions(params: {
   }
 
   let candidateIds: TraditionId[];
-  if (config.interpretationDisplayMode === 'additional_only') {
+  if (config.interpretationSystemMode === 'comparison') {
+    candidateIds = ['arcana_editorial', 'rws'];
+  } else if ((config.interpretationSystemMode === 'rws' || config.interpretationSystemMode === 'arcana') && config.interpretationDisplayMode !== 'comparison') {
+    candidateIds = [config.interpretationSystemMode === 'rws' ? 'rws' : 'arcana_editorial'];
+  } else if (config.interpretationDisplayMode === 'additional_only') {
     const standaloneId = config.standaloneTraditionId;
     if (!standaloneId || getTradition(standaloneId)?.role !== 'additional') {
       return [];
     }
     candidateIds = [standaloneId];
   } else if (config.interpretationDisplayMode === 'comparison') {
-    candidateIds = [config.baseInterpretationSystem, ...config.enabledAdditionalTraditions];
+    candidateIds = config.enabledAdditionalTraditions;
   } else {
     candidateIds = [config.baseInterpretationSystem];
   }
@@ -692,23 +696,38 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
 
   const primaryEntry = resolveEntry(effectiveConfig.baseInterpretationSystem);
 
+  // Public comparison is independent from the legacy additional-tradition comparison mode.
+  if (effectiveConfig.interpretationSystemMode === 'comparison') {
+    const publicEntries = [resolveEntry('arcana_editorial'), resolveEntry('rws')];
+    const labels = ['ARCANA', locale === 'en' ? 'Rider–Waite' : locale === 'uk' ? 'Райдер—Уейт' : 'Райдер—Уэйт'];
+    return (
+      <div className="space-y-4">
+        {publicEntries.map((entry, index) => (
+          <section key={entry.traditionId} className="space-y-2 rounded-xl border border-[#D2B982]/35 bg-[#303044]/75 p-4">
+            <p className="text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">{labels[index]}</p>
+            {renderEntryBody(entry)}
+          </section>
+        ))}
+      </div>
+    );
+  }
+
   // Mode 1: Primary Only
-  if (effectiveConfig.interpretationDisplayMode === 'primary') {
+  if (((effectiveConfig.interpretationSystemMode === 'arcana' || effectiveConfig.interpretationSystemMode === 'rws') && !(showAdditionalTraditions && effectiveConfig.interpretationDisplayMode === 'comparison')) || effectiveConfig.interpretationDisplayMode === 'primary') {
     return (
       <div className="rounded-xl border border-[#D2B982]/25 bg-[#303044]/60 p-4">
+        <p className="mb-2 text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">{copy.primarySectionHeading}</p>
         {renderEntryBody(primaryEntry)}
       </div>
     );
   }
 
   // Mode 2: Primary + Additional Traditions (Comparison)
-  const additionalEntries = effectiveConfig.enabledAdditionalTraditions.map((id) =>
-    resolveEntry(id)
-  );
+  const additionalEntries = effectiveConfig.enabledAdditionalTraditions.map((id) => resolveEntry(id));
 
   return (
     <div className="space-y-4">
-      {/* Primary Base System (visually dominant) */}
+      {/* Independent base-system comparison: never merge the two traditions. */}
       <div className="space-y-2 rounded-xl border border-[#D2B982]/35 bg-[#303044]/75 p-4">
         <p className="text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">
           {copy.primarySectionHeading}

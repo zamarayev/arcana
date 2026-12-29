@@ -16,6 +16,7 @@ import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
 } from '../domain/types/knowledge';
 import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { UI_COPY } from '../i18n/translations';
@@ -37,7 +38,9 @@ interface InterpretationSettingsPanelProps {
   scopeHint?: string;
   standaloneSelectId?: string;
   showAdditionalTraditions?: boolean;
-  onSelectBaseSystem: (baseId: BaseInterpretationSystem) => void;
+  onSelectSystemMode?: (mode: InterpretationSystemMode) => void;
+  /** Legacy callback retained for older embedded consumers. */
+  onSelectBaseSystem?: (baseId: BaseInterpretationSystem) => void;
   onSelectDisplayMode: (mode: InterpretationDisplayMode) => void;
   onToggleAdditional: (tradId: AdditionalTraditionId) => void;
   onSelectStandalone: (tradId: AdditionalTraditionId | undefined) => void;
@@ -50,6 +53,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
   scopeHint,
   standaloneSelectId = 'standalone-tradition-select',
   showAdditionalTraditions: showAdditionalProp,
+  onSelectSystemMode,
   onSelectBaseSystem,
   onSelectDisplayMode,
   onToggleAdditional,
@@ -109,7 +113,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
         <div className="space-y-3" role="radiogroup" aria-label={copy.baseSystemTitle}>
           {baseTraditions.map((tr) => {
             const baseId = tr.id as BaseInterpretationSystem;
-            const selected = effectiveConfig.baseInterpretationSystem === baseId;
+            const selected = effectiveConfig.interpretationSystemMode === (baseId === 'rws' ? 'rws' : 'arcana');
             const cov = coverageMap?.[tr.id];
             const infoOpen = Boolean(expandedInfo[tr.id]);
 
@@ -127,7 +131,11 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     type="radio"
                     name={`base-interpretation-system-${radioGroupId}`}
                     checked={selected}
-                    onChange={() => onSelectBaseSystem(baseId)}
+                    onChange={() => {
+                      const mode = baseId === 'rws' ? 'rws' : 'arcana';
+                      if (onSelectSystemMode) onSelectSystemMode(mode);
+                      else onSelectBaseSystem?.(baseId);
+                    }}
                     className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
                   />
                   <div className="min-w-0 flex-1 space-y-1.5">
@@ -183,6 +191,28 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
             );
           })}
         </div>
+
+        <label className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+          effectiveConfig.interpretationSystemMode === 'comparison'
+            ? 'border-[#D2B982] bg-[#303044]/85'
+            : 'border-[#77718D]/25 bg-[#171923]/60'
+        }`}>
+          <input
+            type="radio"
+            name={`public-interpretation-mode-${radioGroupId}`}
+            checked={effectiveConfig.interpretationSystemMode === 'comparison'}
+            onChange={() => onSelectSystemMode?.('comparison')}
+            className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-[#F5F1F5]">
+              {locale === 'en' ? 'Comparative analysis: ARCANA + Rider–Waite' : locale === 'uk' ? 'Порівняння: ARCANA + Райдера—Уейта' : 'Сравнение: ARCANA + Райдера—Уэйта'}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#C9C5D0]">
+              {locale === 'en' ? 'Show both systems independently for the same card.' : locale === 'uk' ? 'Показувати обидві системи окремо для тієї самої карти.' : 'Показывать обе системы отдельно для одной и той же карты.'}
+            </p>
+          </div>
+        </label>
       </section>
 
       {showAdditionalTraditions && (

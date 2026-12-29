@@ -27,6 +27,7 @@ import { useShowAdditionalTraditions } from '../components/InterpretationSetting
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { useShowProvenanceUi } from '../components/ProvenanceFooter';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
+import { ReadingComparisonSynthesisPanel } from '../components/ReadingComparisonSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
 import { useSwipeBack } from '../hooks/useSwipeBack';
@@ -206,7 +207,20 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
           ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
           : effectiveConfig.baseInterpretationSystem;
 
-      const synthesisSnapshot =
+      const synthesisSnapshots = effectiveConfig.interpretationSystemMode === 'comparison'
+        ? await (async () => {
+            const [arcanaSynthesis, rwsSynthesis] = await Promise.all([
+              synthesizeReading(finalCards, { traditionId: 'arcana_editorial', contextKey: mappedContext, spreadName: activeSpread.name, question: question.trim() || undefined }),
+              synthesizeReading(finalCards, { traditionId: 'rws', contextKey: mappedContext, spreadName: activeSpread.name, question: question.trim() || undefined }),
+            ]);
+            return {
+              ...(arcanaSynthesis ? { arcana_editorial: arcanaSynthesis } : {}),
+              ...(rwsSynthesis ? { rws: rwsSynthesis } : {}),
+            };
+          })()
+        : undefined;
+
+      const synthesisSnapshot = synthesisSnapshots?.arcana_editorial ?? (
         effectiveConfig.interpretationDisplayMode === 'additional_only'
           ? effectiveConfig.standaloneTraditionId
             ? await synthesizeReading(finalCards, {
@@ -218,14 +232,12 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             : undefined
           : await synthesizeReading(finalCards, {
               traditionId: effectiveConfig.baseInterpretationSystem,
-              additionalTraditions:
-                effectiveConfig.interpretationDisplayMode === 'comparison'
-                  ? effectiveConfig.enabledAdditionalTraditions
-                  : [],
+              additionalTraditions: effectiveConfig.interpretationDisplayMode === 'comparison' ? effectiveConfig.enabledAdditionalTraditions : [],
               contextKey: mappedContext,
               spreadName: activeSpread.name,
               question: question.trim() || undefined,
-            });
+            })
+      );
 
       const record: ReadingRecord = {
         id: crypto.randomUUID(),
@@ -239,6 +251,7 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
         question: question.trim() || undefined,
         cards: finalCards,
         synthesisSnapshot,
+        synthesisSnapshots,
         note: '',
         tags: [...activeSpread.categorySlugs],
         isFavorite: false,
@@ -744,16 +757,23 @@ export const SpreadsView: React.FC<SpreadsViewProps> = ({
             })}
           </div>
 
-          <ReadingSynthesisPanel
-            cards={savedReading.cards}
-            synthesis={savedReading.synthesisSnapshot}
-            interpretationConfig={sanitizeInterpretationConfig(
-              savedReading.interpretationConfig ?? effectiveConfig,
-              { showAdditionalTraditions }
-            )}
-            contextKey={resolveReadingContextKey(savedReading.tags)}
-            locale={locale}
-          />
+          {savedReading.synthesisSnapshots ? (
+            <ReadingComparisonSynthesisPanel
+              cards={savedReading.cards}
+              synthesisSnapshots={savedReading.synthesisSnapshots}
+              interpretationConfig={sanitizeInterpretationConfig(savedReading.interpretationConfig ?? effectiveConfig, { showAdditionalTraditions })}
+              contextKey={resolveReadingContextKey(savedReading.tags)}
+              locale={locale}
+            />
+          ) : (
+            <ReadingSynthesisPanel
+              cards={savedReading.cards}
+              synthesis={savedReading.synthesisSnapshot}
+              interpretationConfig={sanitizeInterpretationConfig(savedReading.interpretationConfig ?? effectiveConfig, { showAdditionalTraditions })}
+              contextKey={resolveReadingContextKey(savedReading.tags)}
+              locale={locale}
+            />
+          )}
 
           {/* Journal note & tags */}
           <div className="space-y-4 rounded-2xl border border-[#77718D]/20 bg-[#303044]/60 p-5">

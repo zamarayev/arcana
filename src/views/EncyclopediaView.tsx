@@ -26,12 +26,14 @@ import type {
   ArcanaType,
   InterpretationConfigSnapshot,
   Locale,
+  UserSettings,
   TarotCard,
   TarotSuit,
 } from '../domain/types';
 import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
+  InterpretationSystemMode,
   Claim,
   Correspondence,
   CourtRankProfile,
@@ -69,6 +71,9 @@ import {
 
 interface EncyclopediaViewProps {
   locale: Locale;
+  settings?: UserSettings;
+  interpretationConfig?: InterpretationConfigSnapshot;
+  onUpdateSettings?: (next: UserSettings) => Promise<void>;
   onBack: () => void;
   initialCardId?: string;
 }
@@ -135,7 +140,7 @@ export function getEncyclopediaDetailCacheKey(
     config.interpretationDisplayMode === 'comparison'
       ? [...config.enabledAdditionalTraditions].sort().join(',')
       : '';
-  return `${cardId}|${config.interpretationDisplayMode}|${focusedTraditionId}|${additionalKey}`;
+  return `${cardId}|${config.interpretationSystemMode ?? 'legacy'}|${config.interpretationDisplayMode}|${focusedTraditionId}|${additionalKey}`;
 }
 
 export const encyclopediaDetailCache = createKeyedAsyncCache<
@@ -313,6 +318,9 @@ export async function warmEncyclopediaCardDetail(
 
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
+  settings,
+  interpretationConfig,
+  onUpdateSettings,
   onBack,
   initialCardId,
 }) => {
@@ -322,8 +330,14 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     loadEncyclopediaReviewConfig({ showAdditionalTraditions })
   );
   const effectiveConfig = useMemo(
-    () => sanitizeInterpretationConfig(localConfig, { showAdditionalTraditions }),
-    [localConfig, showAdditionalTraditions]
+    () => sanitizeInterpretationConfig({
+      ...localConfig,
+      ...(interpretationConfig ? {
+        interpretationSystemMode: interpretationConfig.interpretationSystemMode,
+        baseInterpretationSystem: interpretationConfig.baseInterpretationSystem,
+      } : {}),
+    }, { showAdditionalTraditions }),
+    [localConfig, interpretationConfig, showAdditionalTraditions]
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSavedNotice, setSettingsSavedNotice] = useState(false);
@@ -393,22 +407,21 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     [showAdditionalTraditions]
   );
 
-  const handleSelectBaseSystem = useCallback(
-    (baseId: BaseInterpretationSystem) => {
-      if (!showAdditionalTraditions) {
-        const storedRaw = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
-        updateConfig({
-          ...storedRaw,
+  const handleSelectSystemMode = useCallback(
+    (mode: InterpretationSystemMode) => {
+      const baseId: BaseInterpretationSystem = mode === 'rws' ? 'rws' : 'arcana_editorial';
+      if (onUpdateSettings && settings) {
+        void onUpdateSettings({
+          ...settings,
+          interpretationSystemMode: mode,
           baseInterpretationSystem: baseId,
+          preferredTradition: baseId,
         });
-        return;
+      } else {
+        updateConfig({ ...effectiveConfig, interpretationSystemMode: mode, baseInterpretationSystem: baseId });
       }
-      updateConfig({
-        ...effectiveConfig,
-        baseInterpretationSystem: baseId,
-      });
     },
-    [effectiveConfig, showAdditionalTraditions, updateConfig]
+    [effectiveConfig, onUpdateSettings, settings, updateConfig]
   );
 
   const handleSelectDisplayMode = useCallback(
@@ -637,7 +650,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
             locale={locale}
             config={effectiveConfig}
             standaloneSelectId="encyclopedia-standalone-select"
-            onSelectBaseSystem={handleSelectBaseSystem}
+            onSelectSystemMode={handleSelectSystemMode}
             onSelectDisplayMode={handleSelectDisplayMode}
             onToggleAdditional={handleToggleAdditional}
             onSelectStandalone={handleSelectStandalone}

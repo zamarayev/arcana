@@ -3,6 +3,7 @@ import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
 } from './types/knowledge';
 
 export const SHOW_ADDITIONAL_TRADITIONS = false;
@@ -24,6 +25,7 @@ const ADDITIONAL_TRADITION_SET = new Set<AdditionalTraditionId>([
   'french_occult',
   'jungian_lens',
 ]);
+const SYSTEM_MODE_SET = new Set<InterpretationSystemMode>(['arcana', 'rws', 'comparison']);
 const DISPLAY_MODE_SET = new Set<InterpretationDisplayMode>([
   'primary',
   'comparison',
@@ -49,11 +51,18 @@ export function sanitizeInterpretationConfig(
   )
     ? config.baseInterpretationSystem
     : 'arcana_editorial';
+  // Missing mode identifies a historical snapshot/settings object: retain its legacy display semantics.
+  const interpretationSystemMode: InterpretationSystemMode | undefined =
+    config?.interpretationSystemMode && SYSTEM_MODE_SET.has(config.interpretationSystemMode)
+      ? config.interpretationSystemMode
+      : undefined;
 
   if (!resolveShowAdditionalTraditions(options)) {
     return {
+      ...(interpretationSystemMode ? { interpretationSystemMode } : {}),
       baseInterpretationSystem,
       enabledAdditionalTraditions: [],
+      // Advanced legacy display is hidden in the public UI; raw persisted settings remain untouched.
       interpretationDisplayMode: 'primary',
       standaloneTraditionId: undefined,
     };
@@ -86,6 +95,7 @@ export function sanitizeInterpretationConfig(
   }
 
   return {
+    ...(interpretationSystemMode ? { interpretationSystemMode } : {}),
     baseInterpretationSystem,
     enabledAdditionalTraditions,
     interpretationDisplayMode,

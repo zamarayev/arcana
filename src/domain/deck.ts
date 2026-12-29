@@ -428,10 +428,13 @@ export async function buildCardInterpretationSnapshots(
   interpretationSnapshots: Record<string, LocalizedText>;
   interpretationStatuses: Record<string, InterpretationCompleteness>;
 }> {
-  const traditionIds = new Set<TraditionId>([
-    config.baseInterpretationSystem,
-    ...config.enabledAdditionalTraditions,
-  ]);
+  const traditionIds = new Set<TraditionId>(
+    config.interpretationSystemMode === 'comparison'
+      ? ['arcana_editorial', 'rws']
+      : (config.interpretationSystemMode === 'rws' || config.interpretationSystemMode === 'arcana') && config.interpretationDisplayMode !== 'comparison'
+        ? [config.interpretationSystemMode === 'rws' ? 'rws' : 'arcana_editorial']
+        : [config.baseInterpretationSystem, ...config.enabledAdditionalTraditions]
+  );
   if (config.standaloneTraditionId) {
     traditionIds.add(config.standaloneTraditionId);
   }
@@ -459,7 +462,11 @@ export async function buildCardInterpretationSnapshots(
   const primaryKey: TraditionId =
     config.interpretationDisplayMode === 'additional_only' && config.standaloneTraditionId
       ? config.standaloneTraditionId
-      : config.baseInterpretationSystem;
+      : config.interpretationSystemMode === 'rws'
+        ? 'rws'
+        : config.interpretationSystemMode === 'arcana' || config.interpretationSystemMode === 'comparison'
+          ? 'arcana_editorial'
+          : config.baseInterpretationSystem;
 
   const interpretationSnapshot: LocalizedText =
     interpretationSnapshots[primaryKey] ??

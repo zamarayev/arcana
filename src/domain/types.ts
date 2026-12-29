@@ -3,6 +3,7 @@ import type {
   BaseInterpretationSystem,
   InterpretationCompleteness,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
   RecordProvenanceV42,
   SynthesisInteractionType,
   TraditionId,
@@ -251,6 +252,8 @@ export type ReadingKind = 'spread' | 'daily' | 'solar';
 export type SyncStatus = 'local-only' | 'pending' | 'synced' | 'error';
 
 export interface InterpretationConfigSnapshot {
+  /** Optional for compatibility with historical reading snapshots. */
+  interpretationSystemMode?: InterpretationSystemMode;
   baseInterpretationSystem: BaseInterpretationSystem;
   enabledAdditionalTraditions: AdditionalTraditionId[];
   interpretationDisplayMode: InterpretationDisplayMode;
@@ -286,6 +289,8 @@ export interface ReadingRecord {
   question?: string;
   cards: DrawnCardRecord[];
   synthesisSnapshot?: ReadingSynthesis;
+  /** Independent ARCANA and RWS synthesis snapshots for public comparison readings. */
+  synthesisSnapshots?: Partial<Record<'arcana_editorial' | 'rws', ReadingSynthesis>>;
   note: string;
   tags: string[];
   isFavorite: boolean;
@@ -316,6 +321,7 @@ export interface UserSettings {
   birthDay?: number;
   feb29Policy: Feb29Policy;
   allowReversedCards: boolean;
+  interpretationSystemMode?: InterpretationSystemMode;
   baseInterpretationSystem: BaseInterpretationSystem;
   enabledAdditionalTraditions: AdditionalTraditionId[];
   interpretationDisplayMode: InterpretationDisplayMode;

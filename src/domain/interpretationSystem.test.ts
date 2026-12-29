@@ -59,6 +59,7 @@ import {
   ReadingSynthesisPanel,
   warmReadingSynthesisPanel,
 } from '../components/ReadingSynthesisPanel';
+import { ReadingComparisonSynthesisPanel } from '../components/ReadingComparisonSynthesisPanel';
 import { DailyView } from '../views/DailyView';
 import {
   EncyclopediaView,
@@ -72,7 +73,7 @@ import {
   getCardInterpretationEntry,
 } from './deck';
 import { isSynthesisSupportedForTradition, synthesizeReading } from './synthesis';
-import type { InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './types';
+import type { DrawnCardRecord, InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './types';
 import type { AdditionalTraditionId, Interpretation, TraditionId } from './types/knowledge';
 
 function createMemoryStorage(): Storage {
@@ -119,6 +120,7 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
   it('1. Sets sane defaults for new users (ARCANA base, no additionals, primary mode)', () => {
     const normalized = normalizeInterpretationSettings(undefined);
     expect(DEFAULT_SETTINGS.baseInterpretationSystem).toBe('arcana_editorial');
+    expect(DEFAULT_SETTINGS.interpretationSystemMode).toBe('arcana');
     expect(DEFAULT_SETTINGS.enabledAdditionalTraditions).toEqual([]);
     expect(DEFAULT_SETTINGS.interpretationDisplayMode).toBe('primary');
     expect(DEFAULT_SETTINGS.standaloneTraditionId).toBeUndefined();
@@ -127,6 +129,39 @@ describe('ARCANA Interpretation System — Two-Level Architecture & Authenticity
     expect(normalized.enabledAdditionalTraditions).toEqual([]);
     expect(normalized.interpretationDisplayMode).toBe('primary');
     expect(normalized.standaloneTraditionId).toBeUndefined();
+  });
+
+  it('1a. Keeps public ARCANA/RWS mode independent from the legacy additional-tradition comparison', async () => {
+    const publicComparison = normalizeInterpretationSettings({
+      ...DEFAULT_SETTINGS,
+      interpretationSystemMode: 'comparison',
+    });
+    expect(publicComparison.interpretationSystemMode).toBe('comparison');
+    expect(publicComparison.baseInterpretationSystem).toBe('arcana_editorial');
+
+    const publicConfig = sanitizeInterpretationConfig({
+      ...publicComparison,
+      interpretationDisplayMode: 'primary',
+    });
+    expect(publicConfig.interpretationSystemMode).toBe('comparison');
+    expect(publicConfig.interpretationDisplayMode).toBe('primary');
+    expect(publicConfig.enabledAdditionalTraditions).toEqual([]);
+
+    const legacyConfig = sanitizeInterpretationConfig({
+      baseInterpretationSystem: 'rws',
+      enabledAdditionalTraditions: ['marseille'],
+      interpretationDisplayMode: 'comparison',
+    }, { showAdditionalTraditions: true });
+    expect(legacyConfig.interpretationSystemMode).toBeUndefined();
+    expect(legacyConfig.interpretationDisplayMode).toBe('comparison');
+    expect(legacyConfig.enabledAdditionalTraditions).toEqual(['marseille']);
+
+    const cards = await loadCardsById();
+    const fool = cards['major-00-fool'];
+    const snapshots = await buildCardInterpretationSnapshots(fool, 'upright', publicConfig);
+    expect(snapshots.interpretationStatuses.arcana_editorial).toBe('full');
+    expect(snapshots.interpretationStatuses.rws).toBe('full');
+    expect(snapshots.interpretationSnapshot).toEqual(snapshots.interpretationSnapshots.arcana_editorial);
   });
 
   it('2. Switching base system to RWS does not alter additionals and never falls back to ARCANA for missing cards', async () => {
@@ -1515,7 +1550,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
             config: DEFAULT_ENCYCLOPEDIA_REVIEW_CONFIG,
             standaloneSelectId: 'encyclopedia-standalone-select',
             showAdditionalTraditions: true,
-            onSelectBaseSystem: () => {},
+            onSelectSystemMode: () => {},
             onSelectDisplayMode: () => {},
             onToggleAdditional: () => {},
             onSelectStandalone: () => {},
@@ -1576,6 +1611,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     const reloadedEnc = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
 
     expect(extractInterpretationConfig(reloadedGlobal, { showAdditionalTraditions: true })).toEqual({
+      interpretationSystemMode: 'arcana',
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['golden_dawn'],
       interpretationDisplayMode: 'comparison',
@@ -2830,7 +2866,7 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
             locale: loc,
             config: rawHiddenConfig,
             standaloneSelectId: 'profile-standalone-select',
-            onSelectBaseSystem: () => {},
+            onSelectSystemMode: () => {},
             onSelectDisplayMode: () => {},
             onToggleAdditional: () => {},
             onSelectStandalone: () => {},
@@ -2943,6 +2979,7 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
     // Reads with default flag (false) expose sanitized primary-only settings
     const loadedPublic = await loadSettings();
     expect(extractInterpretationConfig(loadedPublic)).toEqual({
+      interpretationSystemMode: 'rws',
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'primary',
@@ -2951,6 +2988,7 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
 
     const exportedPublic = JSON.parse(await exportAllLocalData()) as { settings: UserSettings };
     expect(extractInterpretationConfig(exportedPublic.settings)).toEqual({
+      interpretationSystemMode: 'rws',
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'primary',
@@ -3209,4 +3247,63 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
   });
 });
 
+describe('ARCANA + Rider–Waite comparative synthesis', () => {
+  it('renders two independent system syntheses followed by a separate similarities/differences analysis', async () => {
+    const cards: DrawnCardRecord[] = [
+      {
+        positionId: 'past',
+        positionKey: 'past',
+        positionName: { ru: 'Прошлое', uk: 'Минуле', en: 'Past' },
+        positionDescription: { ru: 'Прошлое', uk: 'Минуле', en: 'Past' },
+        cardId: 'major-00-fool',
+        cardName: { ru: 'Шут', uk: 'Блазень', en: 'The Fool' },
+        orientation: 'upright',
+        revealOrder: 1,
+        interpretationSnapshot: { ru: 'Старый снимок', uk: 'Старий знімок', en: 'Saved snapshot' },
+      },
+      {
+        positionId: 'future',
+        positionKey: 'future',
+        positionName: { ru: 'Будущее', uk: 'Майбутнє', en: 'Future' },
+        positionDescription: { ru: 'Будущее', uk: 'Майбутнє', en: 'Future' },
+        cardId: 'major-11-justice',
+        cardName: { ru: 'Правосудие', uk: 'Правосуддя', en: 'Justice' },
+        orientation: 'upright',
+        revealOrder: 2,
+        interpretationSnapshot: { ru: 'Старый снимок', uk: 'Старий знімок', en: 'Saved snapshot' },
+      },
+    ];
+    const synthesisCards = cards.map(({ cardId, orientation, revealOrder }) => ({
+      cardId,
+      orientation,
+      revealOrder,
+    }));
+    const [arcana, rws] = await Promise.all([
+      synthesizeReading(synthesisCards, { traditionId: 'arcana_editorial', contextKey: 'general' }),
+      synthesizeReading(synthesisCards, { traditionId: 'rws', contextKey: 'general' }),
+    ]);
+    expect(arcana).toBeDefined();
+    expect(rws).toBeDefined();
 
+    const html = renderToStaticMarkup(
+      React.createElement(ReadingComparisonSynthesisPanel, {
+        cards,
+        synthesisSnapshots: { arcana_editorial: arcana!, rws: rws! },
+        interpretationConfig: {
+          interpretationSystemMode: 'comparison',
+          baseInterpretationSystem: 'arcana_editorial',
+          enabledAdditionalTraditions: [],
+          interpretationDisplayMode: 'primary',
+        },
+        contextKey: 'general',
+        locale: 'ru',
+        isHistoricalSnapshot: true,
+      })
+    );
+
+    expect(html).toContain('data-comparison-analysis="true"');
+    expect(html).toContain('ARCANA');
+    expect(html).toContain('Райдер—Уэйт');
+    expect(html).toContain('Сходства и различия');
+  });
+});

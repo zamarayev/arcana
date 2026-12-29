@@ -9,6 +9,7 @@ import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
 } from '../domain/types/knowledge';
 import {
   resolveShowAdditionalTraditions,
@@ -33,6 +34,7 @@ const ADDITIONAL_TRADITIONS = new Set<AdditionalTraditionId>([
   'french_occult',
   'jungian_lens',
 ]);
+const SYSTEM_MODES = new Set<InterpretationSystemMode>(['arcana', 'rws', 'comparison']);
 const DISPLAY_MODES = new Set<InterpretationDisplayMode>([
   'primary',
   'comparison',
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   birthDay: 15,
   feb29Policy: 'march-1',
   allowReversedCards: true,
+  interpretationSystemMode: 'arcana',
   baseInterpretationSystem: 'arcana_editorial',
   enabledAdditionalTraditions: [],
   interpretationDisplayMode: 'primary',
@@ -66,11 +69,15 @@ export function normalizeInterpretationSettings(
 
   const legacyPreferred = raw?.preferredTradition;
 
-  let baseSystem: BaseInterpretationSystem = hasExplicitBase
-    ? (raw!.baseInterpretationSystem as BaseInterpretationSystem)
-    : legacyPreferred === 'rws'
-      ? 'rws'
-      : 'arcana_editorial';
+  const requestedSystemMode = raw?.interpretationSystemMode && SYSTEM_MODES.has(raw.interpretationSystemMode)
+    ? raw.interpretationSystemMode : undefined;
+  const interpretationSystemMode: InterpretationSystemMode = requestedSystemMode === 'comparison'
+    ? 'comparison'
+    : hasExplicitBase
+      ? (raw!.baseInterpretationSystem as BaseInterpretationSystem) === 'rws' ? 'rws' : 'arcana'
+      : requestedSystemMode ?? (legacyPreferred === 'rws' ? 'rws' : 'arcana');
+  let baseSystem: BaseInterpretationSystem = interpretationSystemMode === 'rws'
+    ? 'rws' : 'arcana_editorial';
 
   const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
     ? raw.enabledAdditionalTraditions.filter((id): id is AdditionalTraditionId =>
@@ -121,6 +128,7 @@ export function normalizeInterpretationSettings(
 
   return {
     ...merged,
+    interpretationSystemMode,
     baseInterpretationSystem: baseSystem,
     enabledAdditionalTraditions: dedupedAdditional,
     interpretationDisplayMode: displayMode,
@@ -187,6 +195,7 @@ export function extractInterpretationConfig(
 ): InterpretationConfigSnapshot {
   return sanitizeInterpretationConfig(
     {
+      interpretationSystemMode: settings.interpretationSystemMode,
       baseInterpretationSystem: settings.baseInterpretationSystem,
       enabledAdditionalTraditions: [...settings.enabledAdditionalTraditions],
       interpretationDisplayMode: settings.interpretationDisplayMode,
