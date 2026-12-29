@@ -3,6 +3,7 @@ import type {
   BaseInterpretationSystem,
   InterpretationCompleteness,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
   RecordProvenanceV42,
   SynthesisInteractionType,
   TraditionId,
@@ -251,6 +252,8 @@ export type ReadingKind = 'spread' | 'daily' | 'solar';
 export type SyncStatus = 'local-only' | 'pending' | 'synced' | 'error';
 
 export interface InterpretationConfigSnapshot {
+  /** Optional for compatibility with historical reading snapshots. */
+  interpretationSystemMode?: InterpretationSystemMode;
   baseInterpretationSystem: BaseInterpretationSystem;
   enabledAdditionalTraditions: AdditionalTraditionId[];
   interpretationDisplayMode: InterpretationDisplayMode;
@@ -316,6 +319,7 @@ export interface UserSettings {
   birthDay?: number;
   feb29Policy: Feb29Policy;
   allowReversedCards: boolean;
+  interpretationSystemMode?: InterpretationSystemMode;
   baseInterpretationSystem: BaseInterpretationSystem;
   enabledAdditionalTraditions: AdditionalTraditionId[];
   interpretationDisplayMode: InterpretationDisplayMode;
