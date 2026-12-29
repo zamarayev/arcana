@@ -59,6 +59,7 @@ import {
   ReadingSynthesisPanel,
   warmReadingSynthesisPanel,
 } from '../components/ReadingSynthesisPanel';
+import { ReadingComparisonSynthesisPanel } from '../components/ReadingComparisonSynthesisPanel';
 import { DailyView } from '../views/DailyView';
 import {
   EncyclopediaView,
@@ -72,7 +73,7 @@ import {
   getCardInterpretationEntry,
 } from './deck';
 import { isSynthesisSupportedForTradition, synthesizeReading } from './synthesis';
-import type { InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './types';
+import type { DrawnCardRecord, InterpretationConfigSnapshot, ReadingRecord, UserSettings } from './types';
 import type { AdditionalTraditionId, Interpretation, TraditionId } from './types/knowledge';
 
 function createMemoryStorage(): Storage {
@@ -3246,4 +3247,63 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
   });
 });
 
+describe('ARCANA + Rider–Waite comparative synthesis', () => {
+  it('renders two independent system syntheses followed by a separate similarities/differences analysis', async () => {
+    const cards: DrawnCardRecord[] = [
+      {
+        positionId: 'past',
+        positionKey: 'past',
+        positionName: { ru: 'Прошлое', uk: 'Минуле', en: 'Past' },
+        positionDescription: { ru: 'Прошлое', uk: 'Минуле', en: 'Past' },
+        cardId: 'major-00-fool',
+        cardName: { ru: 'Шут', uk: 'Блазень', en: 'The Fool' },
+        orientation: 'upright',
+        revealOrder: 1,
+        interpretationSnapshot: { ru: 'Старый снимок', uk: 'Старий знімок', en: 'Saved snapshot' },
+      },
+      {
+        positionId: 'future',
+        positionKey: 'future',
+        positionName: { ru: 'Будущее', uk: 'Майбутнє', en: 'Future' },
+        positionDescription: { ru: 'Будущее', uk: 'Майбутнє', en: 'Future' },
+        cardId: 'major-11-justice',
+        cardName: { ru: 'Правосудие', uk: 'Правосуддя', en: 'Justice' },
+        orientation: 'upright',
+        revealOrder: 2,
+        interpretationSnapshot: { ru: 'Старый снимок', uk: 'Старий знімок', en: 'Saved snapshot' },
+      },
+    ];
+    const synthesisCards = cards.map(({ cardId, orientation, revealOrder }) => ({
+      cardId,
+      orientation,
+      revealOrder,
+    }));
+    const [arcana, rws] = await Promise.all([
+      synthesizeReading(synthesisCards, { traditionId: 'arcana_editorial', contextKey: 'general' }),
+      synthesizeReading(synthesisCards, { traditionId: 'rws', contextKey: 'general' }),
+    ]);
+    expect(arcana).toBeDefined();
+    expect(rws).toBeDefined();
 
+    const html = renderToStaticMarkup(
+      React.createElement(ReadingComparisonSynthesisPanel, {
+        cards,
+        synthesisSnapshots: { arcana_editorial: arcana!, rws: rws! },
+        interpretationConfig: {
+          interpretationSystemMode: 'comparison',
+          baseInterpretationSystem: 'arcana_editorial',
+          enabledAdditionalTraditions: [],
+          interpretationDisplayMode: 'primary',
+        },
+        contextKey: 'general',
+        locale: 'ru',
+        isHistoricalSnapshot: true,
+      })
+    );
+
+    expect(html).toContain('data-comparison-analysis="true"');
+    expect(html).toContain('ARCANA');
+    expect(html).toContain('Rider–Waite');
+    expect(html).toContain('Сходства и различия');
+  });
+});
