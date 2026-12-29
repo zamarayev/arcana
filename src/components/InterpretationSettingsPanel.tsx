@@ -191,7 +191,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
         }`}>
           <input
             type="radio"
-            name={`base-interpretation-system-${radioGroupId}`}
+            name={`public-interpretation-mode-${radioGroupId}`}
             checked={effectiveConfig.interpretationDisplayMode === 'comparison'}
             onChange={() => onSelectDisplayMode('comparison')}
             className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
