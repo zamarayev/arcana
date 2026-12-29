@@ -730,7 +730,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       {/* Independent base-system comparison: never merge the two traditions. */}
       <div className="space-y-2 rounded-xl border border-[#D2B982]/35 bg-[#303044]/75 p-4">
         <p className="text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">
-          {effectiveConfig.interpretationDisplayMode === 'comparison' ? (locale === 'en' ? 'ARCANA' : locale === 'uk' ? 'ARCANA' : 'ARCANA') : copy.primarySectionHeading}
+          {copy.primarySectionHeading}
         </p>
         {renderEntryBody(primaryEntry)}
       </div>
