@@ -51,10 +51,11 @@ export function sanitizeInterpretationConfig(
   )
     ? config.baseInterpretationSystem
     : 'arcana_editorial';
-  const interpretationSystemMode: InterpretationSystemMode =
+  // Missing mode identifies a historical snapshot/settings object: retain its legacy display semantics.
+  const interpretationSystemMode: InterpretationSystemMode | undefined =
     config?.interpretationSystemMode && SYSTEM_MODE_SET.has(config.interpretationSystemMode)
       ? config.interpretationSystemMode
-      : baseInterpretationSystem === 'rws' ? 'rws' : 'arcana';
+      : undefined;
 
   if (!resolveShowAdditionalTraditions(options)) {
     return {
