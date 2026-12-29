@@ -47,12 +47,14 @@ export function createDefaultEncyclopediaReviewConfig(): InterpretationConfigSna
 export function normalizeEncyclopediaReviewConfig(
   raw?: Partial<InterpretationConfigSnapshot> | null
 ): InterpretationConfigSnapshot {
-  const interpretationSystemMode = raw?.interpretationSystemMode && SYSTEM_MODES.has(raw.interpretationSystemMode)
+  const requestedSystemMode = raw?.interpretationSystemMode && SYSTEM_MODES.has(raw.interpretationSystemMode)
     ? raw.interpretationSystemMode : undefined;
   const baseInterpretationSystem: BaseInterpretationSystem =
-    interpretationSystemMode === 'rws' ? 'rws' : interpretationSystemMode ? 'arcana_editorial' :
+    requestedSystemMode === 'comparison' ? 'arcana_editorial' :
       raw?.baseInterpretationSystem && BASE_SYSTEMS.has(raw.baseInterpretationSystem)
-        ? raw.baseInterpretationSystem : 'arcana_editorial';
+        ? raw.baseInterpretationSystem : requestedSystemMode === 'rws' ? 'rws' : 'arcana_editorial';
+  const interpretationSystemMode = requestedSystemMode === 'comparison' ? 'comparison' :
+    baseInterpretationSystem === 'rws' ? 'rws' : requestedSystemMode ?? 'arcana';
 
   const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
     ? raw.enabledAdditionalTraditions.filter((id): id is AdditionalTraditionId =>
