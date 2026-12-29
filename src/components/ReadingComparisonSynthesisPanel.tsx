@@ -65,16 +65,16 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
       item,
     ])
   );
-  const sharedElements = (arcana?.elementInteractions ?? []).flatMap((item) => {
+  const sharedElements = (arcana?.elementInteractions ?? []).filter((item) => {
     const other = rwsElements.get([...item.elements].sort().join('|'));
-    return other && other.synergy === item.synergy ? [item] : [];
+    return Boolean(other && other.synergy === item.synergy);
   });
 
   const copy = {
     title: locale === 'en' ? 'Similarities and differences' : locale === 'uk' ? 'Подібності та відмінності' : 'Сходства и различия',
     similarities: locale === 'en' ? 'Shared patterns' : locale === 'uk' ? 'Спільні закономірності' : 'Общие закономерности',
     differences: locale === 'en' ? 'System-specific patterns' : locale === 'uk' ? 'Відмінності систем' : 'Различия систем',
-    none: locale === 'en' ? 'No matching card-pair combinations were found in both systems.' : locale === 'uk' ? 'Спільних комбінацій пар карт у двох системах не знайдено.' : 'Общих комбинаций пар карт в двух системах не найдено.',
+    none: locale === 'en' ? 'No matching card-pair combinations or elemental interactions were found in both systems.' : locale === 'uk' ? 'Спільних комбінацій пар карт або взаємодій стихій у двох системах не знайдено.' : 'Общих комбинаций пар карт или взаимодействий стихий в двух системах не найдено.',
     arcanaOnly: locale === 'en' ? 'ARCANA only' : 'Только ARCANA',
     rwsOnly: locale === 'en' ? 'Rider–Waite only' : locale === 'uk' ? 'Лише Райдер—Уейт' : 'Только Райдер—Уэйт',
     sharedElements: locale === 'en' ? 'Shared elemental interactions' : locale === 'uk' ? 'Спільні взаємодії стихій' : 'Общие взаимодействия стихий',
@@ -91,6 +91,23 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
       <p className="mt-1 text-xs leading-relaxed text-[#C9C5D0]">{pickLocalized(combo.meaning, locale)}</p>
     </li>
   );
+
+  const commonItems = common.map(({ arcana: a, rws: b }) => (
+    <li key={combinationKey(a)} className="rounded-lg border border-[#77718D]/20 bg-[#171923]/55 p-3">
+      <p className="text-xs font-semibold text-[#F5F1F5]">
+        {pickLocalized(a.cardNames[0], locale)} + {pickLocalized(a.cardNames[1], locale)}
+      </p>
+      <p className="mt-1 text-xs text-[#C9C5D0]">{copy.arcana}: {pickLocalized(a.theme, locale)}</p>
+      <p className="mt-1 text-xs text-[#C9C5D0]">{copy.rws}: {pickLocalized(b.theme, locale)}</p>
+    </li>
+  ));
+  const sharedElementItems = sharedElements.map((item) => (
+    <li key={item.elements.join('|')} className="text-xs text-[#C9C5D0]">
+      {item.elementsLocalized.map((element) => pickLocalized(element, locale)).join(' + ')} · {item.synergy}
+    </li>
+  ));
+  const arcanaOnlyItems = arcanaOnly.map((combo) => renderCombo(combo, 'arcana'));
+  const rwsOnlyItems = rwsOnly.map((combo) => renderCombo(combo, 'rws'));
 
   return (
     <section className="mt-5 space-y-5 rounded-2xl border border-[#D2B982]/30 bg-[#222438] p-5 sm:p-6" data-comparison-analysis="true">
@@ -122,37 +139,16 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
       <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">{copy.title}</h2>
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-[#D2B982]">{copy.similarities}</h3>
-        {common.length === 0 && sharedElements.length === 0 ? (
+        {!commonItems.length && !sharedElementItems.length ? (
           <p className="text-xs leading-relaxed text-[#C9C5D0]">{copy.none}</p>
-        ) : (
-          <>
-            {common.length > 0 && (
-              <ul className="space-y-2">
-                {common.map(({ arcana: a, rws: b }) => (
-                  <li key={combinationKey(a)} className="rounded-lg border border-[#77718D]/20 bg-[#171923]/55 p-3">
-                    <p className="text-xs font-semibold text-[#F5F1F5]">
-                      {pickLocalized(a.cardNames[0], locale)} + {pickLocalized(a.cardNames[1], locale)}
-                    </p>
-                    <p className="mt-1 text-xs text-[#C9C5D0]">{copy.arcana}: {pickLocalized(a.theme, locale)}</p>
-                    <p className="mt-1 text-xs text-[#C9C5D0]">{copy.rws}: {pickLocalized(b.theme, locale)}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {sharedElements.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-xs font-medium text-[#C9C5D0]">{copy.sharedElements}</p>
-                <ul className="space-y-1">
-                  {sharedElements.map((item) => (
-                    <li key={item.elements.join('|')} className="text-xs text-[#C9C5D0]">
-                      {item.elementsLocalized.map((element) => pickLocalized(element, locale)).join(' + ')} · {item.synergy}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </>
-        )}
+        ) : null}
+        {commonItems.length ? <ul className="space-y-2">{commonItems}</ul> : null}
+        {sharedElementItems.length ? (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-[#C9C5D0]">{copy.sharedElements}</p>
+            <ul className="space-y-1">{sharedElementItems}</ul>
+          </div>
+        ) : null}
       </div>
 
       <div className="space-y-3 border-t border-[#77718D]/20 pt-4">
@@ -160,11 +156,11 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-2">
             <p className="text-xs font-semibold text-[#F5F1F5]">{copy.arcanaOnly}</p>
-            {arcanaOnly.length ? <ul className="space-y-2">{arcanaOnly.map((combo) => renderCombo(combo, 'arcana'))}</ul> : <p className="text-xs text-[#AAA5B8]">—</p>}
+            {arcanaOnlyItems.length ? <ul className="space-y-2">{arcanaOnlyItems}</ul> : <p className="text-xs text-[#AAA5B8]">—</p>}
           </div>
           <div className="space-y-2">
             <p className="text-xs font-semibold text-[#F5F1F5]">{copy.rwsOnly}</p>
-            {rwsOnly.length ? <ul className="space-y-2">{rwsOnly.map((combo) => renderCombo(combo, 'rws'))}</ul> : <p className="text-xs text-[#AAA5B8]">—</p>}
+            {rwsOnlyItems.length ? <ul className="space-y-2">{rwsOnlyItems}</ul> : <p className="text-xs text-[#AAA5B8]">—</p>}
           </div>
         </div>
       </div>
