@@ -132,7 +132,7 @@ function resolveTargetTraditions(params: {
     }
     candidateIds = [standaloneId];
   } else if (config.interpretationDisplayMode === 'comparison') {
-    candidateIds = [config.baseInterpretationSystem, ...config.enabledAdditionalTraditions];
+    candidateIds = ['arcana_editorial', 'rws'];
   } else {
     candidateIds = [config.baseInterpretationSystem];
   }
