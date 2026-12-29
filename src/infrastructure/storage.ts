@@ -76,7 +76,7 @@ export function normalizeInterpretationSettings(
     : hasExplicitBase
       ? (raw!.baseInterpretationSystem as BaseInterpretationSystem) === 'rws' ? 'rws' : 'arcana'
       : requestedSystemMode ?? (legacyPreferred === 'rws' ? 'rws' : 'arcana');
-  const baseSystem: BaseInterpretationSystem = interpretationSystemMode === 'rws'
+  let baseSystem: BaseInterpretationSystem = interpretationSystemMode === 'rws'
     ? 'rws' : 'arcana_editorial';
 
   const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
