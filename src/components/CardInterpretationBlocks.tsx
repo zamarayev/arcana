@@ -702,16 +702,19 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   }
 
   // Mode 2: Primary + Additional Traditions (Comparison)
-  const additionalEntries = effectiveConfig.enabledAdditionalTraditions.map((id) =>
-    resolveEntry(id)
-  );
+  const additionalEntries =
+    effectiveConfig.enabledAdditionalTraditions.length > 0
+      ? effectiveConfig.enabledAdditionalTraditions.map((id) => resolveEntry(id))
+      : [resolveEntry(
+          effectiveConfig.baseInterpretationSystem === 'arcana_editorial' ? 'rws' : 'arcana_editorial'
+        )];
 
   return (
     <div className="space-y-4">
-      {/* Primary Base System (visually dominant) */}
+      {/* Independent base-system comparison: never merge the two traditions. */}
       <div className="space-y-2 rounded-xl border border-[#D2B982]/35 bg-[#303044]/75 p-4">
         <p className="text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">
-          {copy.primarySectionHeading}
+          {effectiveConfig.interpretationDisplayMode === 'comparison' ? (locale === 'en' ? 'ARCANA' : locale === 'uk' ? 'ARCANA' : 'ARCANA') : copy.primarySectionHeading}
         </p>
         {renderEntryBody(primaryEntry)}
       </div>
@@ -722,7 +725,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       ) : (
         <div className="space-y-2.5">
           <p className="text-[11px] font-semibold tracking-wide text-[#C9C5D0] uppercase">
-            {copy.additionalSectionHeading}
+            {effectiveConfig.interpretationDisplayMode === 'comparison' && effectiveConfig.enabledAdditionalTraditions.length === 0 ? (locale === 'en' ? 'Rider–Waite' : locale === 'uk' ? 'Райдер—Уейт' : 'Райдер—Уэйт') : copy.additionalSectionHeading}
           </p>
 
           <div className="space-y-2">
