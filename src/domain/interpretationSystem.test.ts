@@ -1610,6 +1610,7 @@ describe('ARCANA Independent Encyclopedia Review Mode vs Global Settings', () =>
     const reloadedEnc = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
 
     expect(extractInterpretationConfig(reloadedGlobal, { showAdditionalTraditions: true })).toEqual({
+      interpretationSystemMode: 'arcana',
       baseInterpretationSystem: 'arcana_editorial',
       enabledAdditionalTraditions: ['golden_dawn'],
       interpretationDisplayMode: 'comparison',
@@ -2977,6 +2978,7 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
     // Reads with default flag (false) expose sanitized primary-only settings
     const loadedPublic = await loadSettings();
     expect(extractInterpretationConfig(loadedPublic)).toEqual({
+      interpretationSystemMode: 'rws',
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'primary',
@@ -2985,6 +2987,7 @@ describe('ARCANA BATCH 11.2 — Additional Traditions Preparation Pool Gating (S
 
     const exportedPublic = JSON.parse(await exportAllLocalData()) as { settings: UserSettings };
     expect(extractInterpretationConfig(exportedPublic.settings)).toEqual({
+      interpretationSystemMode: 'rws',
       baseInterpretationSystem: 'rws',
       enabledAdditionalTraditions: [],
       interpretationDisplayMode: 'primary',
