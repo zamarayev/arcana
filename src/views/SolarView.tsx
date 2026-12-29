@@ -668,7 +668,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
           )}
 
           {stage === 'result' && (
-            {savedRecord?.synthesisSnapshots ? (
+            savedRecord?.synthesisSnapshots ? (
               <ReadingComparisonSynthesisPanel
                 cards={drawnCards}
                 synthesisSnapshots={savedRecord.synthesisSnapshots}
@@ -684,7 +684,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
                 contextKey="general"
                 locale={locale}
               />
-            )}
+            )
           )}
 
           {stage === 'result' && (
