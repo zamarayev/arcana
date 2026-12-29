@@ -84,7 +84,7 @@ export function normalizeEncyclopediaReviewConfig(
   }
 
   return {
-    interpretationSystemMode,
+    ...(interpretationSystemMode ? { interpretationSystemMode } : {}),
     baseInterpretationSystem,
     enabledAdditionalTraditions,
     interpretationDisplayMode,
