@@ -93,9 +93,33 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
   );
 
   return (
-    <section className="mt-5 space-y-4 rounded-2xl border border-[#D2B982]/30 bg-[#222438] p-5 sm:p-6" data-comparison-analysis="true">
-      <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">{copy.title}</h2>
+    <section className="mt-5 space-y-5 rounded-2xl border border-[#D2B982]/30 bg-[#222438] p-5 sm:p-6" data-comparison-analysis="true">
+      <div className="grid gap-5 border-b border-[#77718D]/20 pb-5 md:grid-cols-2">
+        <div>
+          <p className="mb-2 text-xs font-semibold text-[#D2B982]">{copy.arcana}</p>
+          <ReadingSynthesisPanel
+            cards={cards}
+            synthesis={arcana}
+            interpretationConfig={systemConfig(interpretationConfig, 'arcana_editorial')}
+            contextKey={contextKey}
+            locale={locale}
+            isHistoricalSnapshot={isHistoricalSnapshot}
+          />
+        </div>
+        <div>
+          <p className="mb-2 text-xs font-semibold text-[#D2B982]">{copy.rws}</p>
+          <ReadingSynthesisPanel
+            cards={cards}
+            synthesis={rws}
+            interpretationConfig={systemConfig(interpretationConfig, 'rws')}
+            contextKey={contextKey}
+            locale={locale}
+            isHistoricalSnapshot={isHistoricalSnapshot}
+          />
+        </div>
+      </div>
 
+      <h2 className="font-display text-xl font-semibold text-[#F5F1F5]">{copy.title}</h2>
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-[#D2B982]">{copy.similarities}</h3>
         {common.length === 0 && sharedElements.length === 0 ? (
@@ -144,31 +168,5 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
           </div>
         </div>
       </div>
-
-      <div className="grid gap-4 border-t border-[#77718D]/20 pt-4 md:grid-cols-2">
-        <div>
-          <p className="mb-2 text-xs font-semibold text-[#D2B982]">{copy.arcana}</p>
-          <ReadingSynthesisPanel
-            cards={cards}
-            synthesis={arcana}
-            interpretationConfig={systemConfig(interpretationConfig, 'arcana_editorial')}
-            contextKey={contextKey}
-            locale={locale}
-            isHistoricalSnapshot={isHistoricalSnapshot}
-          />
-        </div>
-        <div>
-          <p className="mb-2 text-xs font-semibold text-[#D2B982]">{copy.rws}</p>
-          <ReadingSynthesisPanel
-            cards={cards}
-            synthesis={rws}
-            interpretationConfig={systemConfig(interpretationConfig, 'rws')}
-            contextKey={contextKey}
-            locale={locale}
-            isHistoricalSnapshot={isHistoricalSnapshot}
-          />
-        </div>
-      </div>
     </section>
-  );
 };
