@@ -75,11 +75,17 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
     similarities: locale === 'en' ? 'Shared patterns' : locale === 'uk' ? 'Спільні закономірності' : 'Общие закономерности',
     differences: locale === 'en' ? 'System-specific patterns' : locale === 'uk' ? 'Відмінності систем' : 'Различия систем',
     none: locale === 'en' ? 'No matching card-pair combinations or elemental interactions were found in both systems.' : locale === 'uk' ? 'Спільних комбінацій пар карт або взаємодій стихій у двох системах не знайдено.' : 'Общих комбинаций пар карт или взаимодействий стихий в двух системах не найдено.',
-    arcanaOnly: locale === 'en' ? 'ARCANA only' : 'Только ARCANA',
+    arcanaOnly: locale === 'en' ? 'ARCANA only' : locale === 'uk' ? 'Лише ARCANA' : 'Только ARCANA',
     rwsOnly: locale === 'en' ? 'Rider–Waite only' : locale === 'uk' ? 'Лише Райдер—Уейт' : 'Только Райдер—Уэйт',
     sharedElements: locale === 'en' ? 'Shared elemental interactions' : locale === 'uk' ? 'Спільні взаємодії стихій' : 'Общие взаимодействия стихий',
     arcana: 'ARCANA',
-    rws: 'Rider–Waite',
+    rws: locale === 'en' ? 'Rider–Waite' : locale === 'uk' ? 'Райдер—Уейт' : 'Райдер—Уэйт',
+  };
+
+  const synergyLabel = (synergy: 'high' | 'tension' | 'moderate') => {
+    if (synergy === 'high') return locale === 'en' ? 'high synergy' : locale === 'uk' ? 'сильна взаємодія' : 'сильная связь';
+    if (synergy === 'tension') return locale === 'en' ? 'tension' : locale === 'uk' ? 'напруження' : 'напряжение';
+    return locale === 'en' ? 'moderate' : locale === 'uk' ? 'помірна взаємодія' : 'умеренная связь';
   };
 
   const renderCombo = (combo: MatchedCardCombination, system: string) => (
@@ -103,7 +109,7 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
   ));
   const sharedElementItems = sharedElements.map((item) => (
     <li key={item.elements.join('|')} className="text-xs text-[#C9C5D0]">
-      {item.elementsLocalized.map((element) => pickLocalized(element, locale)).join(' + ')} · {item.synergy}
+      {item.elementsLocalized.map((element) => pickLocalized(element, locale)).join(' + ')} · {synergyLabel(item.synergy)}
     </li>
   ));
   const arcanaOnlyItems = arcanaOnly.map((combo) => renderCombo(combo, 'arcana'));
