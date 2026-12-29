@@ -24,6 +24,7 @@ import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks
 import { useShowAdditionalTraditions } from '../components/InterpretationSettingsPanel';
 import { KnowledgeErrorNotice, KnowledgeLoadingNotice } from '../components/KnowledgeStateNotice';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
+import { ReadingComparisonSynthesisPanel } from '../components/ReadingComparisonSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { MEDIA_ASSETS } from '../data/media';
 import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
@@ -191,7 +192,20 @@ export const SolarView: React.FC<SolarViewProps> = ({
           ? effectiveConfig.standaloneTraditionId ?? 'jungian_lens'
           : effectiveConfig.baseInterpretationSystem;
 
-      const synthesisSnapshot =
+      const synthesisSnapshots = effectiveConfig.interpretationSystemMode === 'comparison'
+        ? await (async () => {
+            const [arcanaSynthesis, rwsSynthesis] = await Promise.all([
+              synthesizeReading(cardsList, { traditionId: 'arcana_editorial', contextKey: 'general', spreadName: SOLAR_METHOD_CONFIG.name }),
+              synthesizeReading(cardsList, { traditionId: 'rws', contextKey: 'general', spreadName: SOLAR_METHOD_CONFIG.name }),
+            ]);
+            return {
+              ...(arcanaSynthesis ? { arcana_editorial: arcanaSynthesis } : {}),
+              ...(rwsSynthesis ? { rws: rwsSynthesis } : {}),
+            };
+          })()
+        : undefined;
+
+      const synthesisSnapshot = synthesisSnapshots?.arcana_editorial ?? (
         effectiveConfig.interpretationDisplayMode === 'additional_only'
           ? effectiveConfig.standaloneTraditionId
             ? await synthesizeReading(cardsList, {
@@ -202,13 +216,11 @@ export const SolarView: React.FC<SolarViewProps> = ({
             : undefined
           : await synthesizeReading(cardsList, {
               traditionId: effectiveConfig.baseInterpretationSystem,
-              additionalTraditions:
-                effectiveConfig.interpretationDisplayMode === 'comparison'
-                  ? effectiveConfig.enabledAdditionalTraditions
-                  : [],
+              additionalTraditions: effectiveConfig.interpretationDisplayMode === 'comparison' ? effectiveConfig.enabledAdditionalTraditions : [],
               contextKey: 'general',
               spreadName: SOLAR_METHOD_CONFIG.name,
-            });
+            })
+      );
 
       const record: ReadingRecord = {
         id: crypto.randomUUID(),
@@ -221,6 +233,7 @@ export const SolarView: React.FC<SolarViewProps> = ({
         interpretationConfig: effectiveConfig,
         cards: cardsList,
         synthesisSnapshot,
+        synthesisSnapshots,
         note: '',
         tags: ['solar'],
         isFavorite: false,
@@ -655,16 +668,23 @@ export const SolarView: React.FC<SolarViewProps> = ({
           )}
 
           {stage === 'result' && (
-            <ReadingSynthesisPanel
-              cards={drawnCards}
-              synthesis={savedRecord?.synthesisSnapshot}
-              interpretationConfig={sanitizeInterpretationConfig(
-                savedRecord?.interpretationConfig ?? effectiveConfig,
-                { showAdditionalTraditions }
-              )}
-              contextKey="general"
-              locale={locale}
-            />
+            {savedRecord?.synthesisSnapshots ? (
+              <ReadingComparisonSynthesisPanel
+                cards={drawnCards}
+                synthesisSnapshots={savedRecord.synthesisSnapshots}
+                interpretationConfig={sanitizeInterpretationConfig(savedRecord.interpretationConfig ?? effectiveConfig, { showAdditionalTraditions })}
+                contextKey="general"
+                locale={locale}
+              />
+            ) : (
+              <ReadingSynthesisPanel
+                cards={drawnCards}
+                synthesis={savedRecord?.synthesisSnapshot}
+                interpretationConfig={sanitizeInterpretationConfig(savedRecord?.interpretationConfig ?? effectiveConfig, { showAdditionalTraditions })}
+                contextKey="general"
+                locale={locale}
+              />
+            )}
           )}
 
           {stage === 'result' && (
