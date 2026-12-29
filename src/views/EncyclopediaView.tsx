@@ -140,7 +140,7 @@ export function getEncyclopediaDetailCacheKey(
     config.interpretationDisplayMode === 'comparison'
       ? [...config.enabledAdditionalTraditions].sort().join(',')
       : '';
-  return `${cardId}|${config.interpretationDisplayMode}|${focusedTraditionId}|${additionalKey}`;
+  return `${cardId}|${config.interpretationSystemMode ?? 'legacy'}|${config.interpretationDisplayMode}|${focusedTraditionId}|${additionalKey}`;
 }
 
 export const encyclopediaDetailCache = createKeyedAsyncCache<
