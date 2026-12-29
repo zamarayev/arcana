@@ -3303,7 +3303,7 @@ describe('ARCANA + Rider–Waite comparative synthesis', () => {
 
     expect(html).toContain('data-comparison-analysis="true"');
     expect(html).toContain('ARCANA');
-    expect(html).toContain('Rider–Waite');
+    expect(html).toContain('Райдер—Уэйт');
     expect(html).toContain('Сходства и различия');
   });
 });
