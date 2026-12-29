@@ -136,7 +136,7 @@ function resolveTargetTraditions(params: {
     }
     candidateIds = [standaloneId];
   } else if (config.interpretationDisplayMode === 'comparison') {
-    candidateIds = ['arcana_editorial', 'rws'];
+    candidateIds = config.enabledAdditionalTraditions;
   } else {
     candidateIds = [config.baseInterpretationSystem];
   }
@@ -722,12 +722,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   }
 
   // Mode 2: Primary + Additional Traditions (Comparison)
-  const additionalEntries =
-    effectiveConfig.enabledAdditionalTraditions.length > 0
-      ? effectiveConfig.enabledAdditionalTraditions.map((id) => resolveEntry(id))
-      : [resolveEntry(
-          effectiveConfig.baseInterpretationSystem === 'arcana_editorial' ? 'rws' : 'arcana_editorial'
-        )];
+  const additionalEntries = effectiveConfig.enabledAdditionalTraditions.map((id) => resolveEntry(id));
 
   return (
     <div className="space-y-4">
@@ -745,7 +740,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
       ) : (
         <div className="space-y-2.5">
           <p className="text-[11px] font-semibold tracking-wide text-[#C9C5D0] uppercase">
-            {effectiveConfig.interpretationDisplayMode === 'comparison' && effectiveConfig.enabledAdditionalTraditions.length === 0 ? (locale === 'en' ? 'Rider–Waite' : locale === 'uk' ? 'Райдер—Уейт' : 'Райдер—Уэйт') : copy.additionalSectionHeading}
+            {copy.additionalSectionHeading}
           </p>
 
           <div className="space-y-2">
