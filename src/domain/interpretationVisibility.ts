@@ -50,11 +50,14 @@ export function sanitizeInterpretationConfig(
     ? config.baseInterpretationSystem
     : 'arcana_editorial';
 
+  // The public ARCANA + RWS comparison is independent from the optional
+  // advanced-traditions UI. Keep it available even while that UI is hidden.
   if (!resolveShowAdditionalTraditions(options)) {
     return {
       baseInterpretationSystem,
       enabledAdditionalTraditions: [],
-      interpretationDisplayMode: 'primary',
+      interpretationDisplayMode:
+        config?.interpretationDisplayMode === 'comparison' ? 'comparison' : 'primary',
       standaloneTraditionId: undefined,
     };
   }
