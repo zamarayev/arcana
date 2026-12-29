@@ -713,7 +713,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   }
 
   // Mode 1: Primary Only
-  if (effectiveConfig.interpretationDisplayMode === 'primary') {
+  if (effectiveConfig.interpretationSystemMode === 'arcana' || effectiveConfig.interpretationSystemMode === 'rws' || effectiveConfig.interpretationDisplayMode === 'primary') {
     return (
       <div className="rounded-xl border border-[#D2B982]/25 bg-[#303044]/60 p-4">
         {renderEntryBody(primaryEntry)}
