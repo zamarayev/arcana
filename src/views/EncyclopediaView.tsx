@@ -71,9 +71,9 @@ import {
 
 interface EncyclopediaViewProps {
   locale: Locale;
-  settings: UserSettings;
-  interpretationConfig: InterpretationConfigSnapshot;
-  onUpdateSettings: (next: UserSettings) => Promise<void>;
+  settings?: UserSettings;
+  interpretationConfig?: InterpretationConfigSnapshot;
+  onUpdateSettings?: (next: UserSettings) => Promise<void>;
   onBack: () => void;
   initialCardId?: string;
 }
@@ -332,8 +332,10 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const effectiveConfig = useMemo(
     () => sanitizeInterpretationConfig({
       ...localConfig,
-      interpretationSystemMode: interpretationConfig.interpretationSystemMode,
-      baseInterpretationSystem: interpretationConfig.baseInterpretationSystem,
+      ...(interpretationConfig ? {
+        interpretationSystemMode: interpretationConfig.interpretationSystemMode,
+        baseInterpretationSystem: interpretationConfig.baseInterpretationSystem,
+      } : {}),
     }, { showAdditionalTraditions }),
     [localConfig, interpretationConfig, showAdditionalTraditions]
   );
@@ -408,14 +410,18 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const handleSelectSystemMode = useCallback(
     (mode: InterpretationSystemMode) => {
       const baseId: BaseInterpretationSystem = mode === 'rws' ? 'rws' : 'arcana_editorial';
-      void onUpdateSettings({
-        ...settings,
-        interpretationSystemMode: mode,
-        baseInterpretationSystem: baseId,
-        preferredTradition: baseId,
-      });
+      if (onUpdateSettings && settings) {
+        void onUpdateSettings({
+          ...settings,
+          interpretationSystemMode: mode,
+          baseInterpretationSystem: baseId,
+          preferredTradition: baseId,
+        });
+      } else {
+        updateConfig({ ...effectiveConfig, interpretationSystemMode: mode, baseInterpretationSystem: baseId });
+      }
     },
-    [onUpdateSettings, settings]
+    [effectiveConfig, onUpdateSettings, settings, updateConfig]
   );
 
   const handleSelectDisplayMode = useCallback(
