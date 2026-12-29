@@ -169,4 +169,5 @@ export const ReadingComparisonSynthesisPanel: React.FC<ReadingComparisonSynthesi
         </div>
       </div>
     </section>
+  );
 };
