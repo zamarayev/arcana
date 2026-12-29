@@ -464,7 +464,11 @@ export async function buildCardInterpretationSnapshots(
   const primaryKey: TraditionId =
     config.interpretationDisplayMode === 'additional_only' && config.standaloneTraditionId
       ? config.standaloneTraditionId
-      : config.interpretationSystemMode === 'rws' ? 'rws' : 'arcana_editorial';
+      : config.interpretationSystemMode === 'rws'
+        ? 'rws'
+        : config.interpretationSystemMode === 'arcana' || config.interpretationSystemMode === 'comparison'
+          ? 'arcana_editorial'
+          : config.baseInterpretationSystem;
 
   const interpretationSnapshot: LocalizedText =
     interpretationSnapshots[primaryKey] ??
