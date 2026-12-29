@@ -431,11 +431,9 @@ export async function buildCardInterpretationSnapshots(
   const traditionIds = new Set<TraditionId>(
     config.interpretationSystemMode === 'comparison'
       ? ['arcana_editorial', 'rws']
-      : config.interpretationSystemMode === 'rws'
-        ? ['rws']
-        : config.interpretationSystemMode === 'arcana'
-          ? ['arcana_editorial']
-          : [config.baseInterpretationSystem, ...config.enabledAdditionalTraditions]
+      : (config.interpretationSystemMode === 'rws' || config.interpretationSystemMode === 'arcana') && config.interpretationDisplayMode !== 'comparison'
+        ? [config.interpretationSystemMode === 'rws' ? 'rws' : 'arcana_editorial']
+        : [config.baseInterpretationSystem, ...config.enabledAdditionalTraditions]
   );
   if (config.standaloneTraditionId) {
     traditionIds.add(config.standaloneTraditionId);
