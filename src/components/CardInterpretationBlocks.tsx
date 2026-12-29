@@ -127,7 +127,7 @@ function resolveTargetTraditions(params: {
   let candidateIds: TraditionId[];
   if (config.interpretationSystemMode === 'comparison') {
     candidateIds = ['arcana_editorial', 'rws'];
-  } else if (config.interpretationSystemMode === 'rws' || config.interpretationSystemMode === 'arcana') {
+  } else if ((config.interpretationSystemMode === 'rws' || config.interpretationSystemMode === 'arcana') && config.interpretationDisplayMode !== 'comparison') {
     candidateIds = [config.interpretationSystemMode === 'rws' ? 'rws' : 'arcana_editorial'];
   } else if (config.interpretationDisplayMode === 'additional_only') {
     const standaloneId = config.standaloneTraditionId;
@@ -713,7 +713,7 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   }
 
   // Mode 1: Primary Only
-  if (effectiveConfig.interpretationSystemMode === 'arcana' || effectiveConfig.interpretationSystemMode === 'rws' || effectiveConfig.interpretationDisplayMode === 'primary') {
+  if (((effectiveConfig.interpretationSystemMode === 'arcana' || effectiveConfig.interpretationSystemMode === 'rws') && !(showAdditionalTraditions && effectiveConfig.interpretationDisplayMode === 'comparison')) || effectiveConfig.interpretationDisplayMode === 'primary') {
     return (
       <div className="rounded-xl border border-[#D2B982]/25 bg-[#303044]/60 p-4">
         <p className="mb-2 text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">{copy.primarySectionHeading}</p>
