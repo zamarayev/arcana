@@ -52,13 +52,10 @@ export function sanitizeInterpretationConfig(
     ? config.baseInterpretationSystem
     : 'arcana_editorial';
   // Missing mode identifies a historical snapshot/settings object: retain its legacy display semantics.
-  const requestedSystemMode = config?.interpretationSystemMode && SYSTEM_MODE_SET.has(config.interpretationSystemMode)
-    ? config.interpretationSystemMode : undefined;
-  const interpretationSystemMode: InterpretationSystemMode | undefined = requestedSystemMode === 'comparison'
-    ? 'comparison'
-    : isPublicTraditionId(config?.baseInterpretationSystem)
-      ? config.baseInterpretationSystem === 'rws' ? 'rws' : 'arcana'
-      : requestedSystemMode;
+  const interpretationSystemMode: InterpretationSystemMode | undefined =
+    config?.interpretationSystemMode && SYSTEM_MODE_SET.has(config.interpretationSystemMode)
+      ? config.interpretationSystemMode
+      : undefined;
 
   if (!resolveShowAdditionalTraditions(options)) {
     return {
