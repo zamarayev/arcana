@@ -3,6 +3,7 @@ import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
 } from '../domain/types/knowledge';
 import {
   sanitizeInterpretationConfig,
@@ -20,6 +21,7 @@ const ADDITIONAL_TRADITIONS = new Set<AdditionalTraditionId>([
   'french_occult',
   'jungian_lens',
 ]);
+const SYSTEM_MODES = new Set<InterpretationSystemMode>(['arcana', 'rws', 'comparison']);
 const DISPLAY_MODES = new Set<InterpretationDisplayMode>([
   'primary',
   'comparison',
@@ -45,10 +47,12 @@ export function createDefaultEncyclopediaReviewConfig(): InterpretationConfigSna
 export function normalizeEncyclopediaReviewConfig(
   raw?: Partial<InterpretationConfigSnapshot> | null
 ): InterpretationConfigSnapshot {
+  const interpretationSystemMode = raw?.interpretationSystemMode && SYSTEM_MODES.has(raw.interpretationSystemMode)
+    ? raw.interpretationSystemMode : undefined;
   const baseInterpretationSystem: BaseInterpretationSystem =
-    raw?.baseInterpretationSystem && BASE_SYSTEMS.has(raw.baseInterpretationSystem)
-      ? raw.baseInterpretationSystem
-      : 'arcana_editorial';
+    interpretationSystemMode === 'rws' ? 'rws' : interpretationSystemMode ? 'arcana_editorial' :
+      raw?.baseInterpretationSystem && BASE_SYSTEMS.has(raw.baseInterpretationSystem)
+        ? raw.baseInterpretationSystem : 'arcana_editorial';
 
   const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
     ? raw.enabledAdditionalTraditions.filter((id): id is AdditionalTraditionId =>
@@ -76,6 +80,7 @@ export function normalizeEncyclopediaReviewConfig(
   }
 
   return {
+    interpretationSystemMode,
     baseInterpretationSystem,
     enabledAdditionalTraditions,
     interpretationDisplayMode,
