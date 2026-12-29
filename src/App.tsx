@@ -659,6 +659,9 @@ export function App() {
                 ) : subRoute === 'encyclopedia' ? (
                   <EncyclopediaView
                     locale={settings.locale}
+                    settings={settings}
+                    interpretationConfig={interpretationConfig}
+                    onUpdateSettings={handleUpdateSettings}
                     onBack={closeSubRoute}
                   />
                 ) : activeTab === 'spreads' ? (
