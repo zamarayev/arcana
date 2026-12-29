@@ -26,6 +26,7 @@ import type {
   ArcanaType,
   InterpretationConfigSnapshot,
   Locale,
+  UserSettings,
   TarotCard,
   TarotSuit,
 } from '../domain/types';
@@ -70,6 +71,9 @@ import {
 
 interface EncyclopediaViewProps {
   locale: Locale;
+  settings: UserSettings;
+  interpretationConfig: InterpretationConfigSnapshot;
+  onUpdateSettings: (next: UserSettings) => Promise<void>;
   onBack: () => void;
   initialCardId?: string;
 }
@@ -314,6 +318,9 @@ export async function warmEncyclopediaCardDetail(
 
 export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   locale,
+  settings,
+  interpretationConfig,
+  onUpdateSettings,
   onBack,
   initialCardId,
 }) => {
@@ -323,8 +330,12 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     loadEncyclopediaReviewConfig({ showAdditionalTraditions })
   );
   const effectiveConfig = useMemo(
-    () => sanitizeInterpretationConfig(localConfig, { showAdditionalTraditions }),
-    [localConfig, showAdditionalTraditions]
+    () => sanitizeInterpretationConfig({
+      ...localConfig,
+      interpretationSystemMode: interpretationConfig.interpretationSystemMode,
+      baseInterpretationSystem: interpretationConfig.baseInterpretationSystem,
+    }, { showAdditionalTraditions }),
+    [localConfig, interpretationConfig, showAdditionalTraditions]
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSavedNotice, setSettingsSavedNotice] = useState(false);
@@ -397,16 +408,14 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
   const handleSelectSystemMode = useCallback(
     (mode: InterpretationSystemMode) => {
       const baseId: BaseInterpretationSystem = mode === 'rws' ? 'rws' : 'arcana_editorial';
-      const source = !showAdditionalTraditions
-        ? loadEncyclopediaReviewConfig({ showAdditionalTraditions: true })
-        : effectiveConfig;
-      updateConfig({
-        ...source,
+      void onUpdateSettings({
+        ...settings,
         interpretationSystemMode: mode,
         baseInterpretationSystem: baseId,
+        preferredTradition: baseId,
       });
     },
-    [effectiveConfig, showAdditionalTraditions, updateConfig]
+    [onUpdateSettings, settings]
   );
 
   const handleSelectDisplayMode = useCallback(
