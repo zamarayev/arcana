@@ -53,10 +53,7 @@ export function normalizeEncyclopediaReviewConfig(
     requestedSystemMode === 'comparison' ? 'arcana_editorial' :
       raw?.baseInterpretationSystem && BASE_SYSTEMS.has(raw.baseInterpretationSystem)
         ? raw.baseInterpretationSystem : requestedSystemMode === 'rws' ? 'rws' : 'arcana_editorial';
-  const interpretationSystemMode = requestedSystemMode === 'comparison' ? 'comparison' :
-    raw?.baseInterpretationSystem && BASE_SYSTEMS.has(raw.baseInterpretationSystem)
-      ? baseInterpretationSystem === 'rws' ? 'rws' : 'arcana'
-      : requestedSystemMode;
+  const interpretationSystemMode = requestedSystemMode;
 
   const rawAdditional = Array.isArray(raw?.enabledAdditionalTraditions)
     ? raw.enabledAdditionalTraditions.filter((id): id is AdditionalTraditionId =>
