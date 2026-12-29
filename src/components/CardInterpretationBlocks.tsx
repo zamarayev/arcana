@@ -125,7 +125,11 @@ function resolveTargetTraditions(params: {
   }
 
   let candidateIds: TraditionId[];
-  if (config.interpretationDisplayMode === 'additional_only') {
+  if (config.interpretationSystemMode === 'comparison') {
+    candidateIds = ['arcana_editorial', 'rws'];
+  } else if (config.interpretationSystemMode === 'rws' || config.interpretationSystemMode === 'arcana') {
+    candidateIds = [config.interpretationSystemMode === 'rws' ? 'rws' : 'arcana_editorial'];
+  } else if (config.interpretationDisplayMode === 'additional_only') {
     const standaloneId = config.standaloneTraditionId;
     if (!standaloneId || getTradition(standaloneId)?.role !== 'additional') {
       return [];
@@ -691,6 +695,22 @@ export const CardInterpretationBlocks: React.FC<CardInterpretationBlocksProps> =
   }
 
   const primaryEntry = resolveEntry(effectiveConfig.baseInterpretationSystem);
+
+  // Public comparison is independent from the legacy additional-tradition comparison mode.
+  if (effectiveConfig.interpretationSystemMode === 'comparison') {
+    const publicEntries = [resolveEntry('arcana_editorial'), resolveEntry('rws')];
+    const labels = ['ARCANA', locale === 'en' ? 'Rider–Waite' : locale === 'uk' ? 'Райдер—Уейт' : 'Райдер—Уэйт'];
+    return (
+      <div className="space-y-4">
+        {publicEntries.map((entry, index) => (
+          <section key={entry.traditionId} className="space-y-2 rounded-xl border border-[#D2B982]/35 bg-[#303044]/75 p-4">
+            <p className="text-[11px] font-semibold tracking-wide text-[#D2B982] uppercase">{labels[index]}</p>
+            {renderEntryBody(entry)}
+          </section>
+        ))}
+      </div>
+    );
+  }
 
   // Mode 1: Primary Only
   if (effectiveConfig.interpretationDisplayMode === 'primary') {
