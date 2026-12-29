@@ -3,6 +3,7 @@ import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
   InterpretationDisplayMode,
+  InterpretationSystemMode,
 } from './types/knowledge';
 
 export const SHOW_ADDITIONAL_TRADITIONS = false;
@@ -24,6 +25,7 @@ const ADDITIONAL_TRADITION_SET = new Set<AdditionalTraditionId>([
   'french_occult',
   'jungian_lens',
 ]);
+const SYSTEM_MODE_SET = new Set<InterpretationSystemMode>(['arcana', 'rws', 'comparison']);
 const DISPLAY_MODE_SET = new Set<InterpretationDisplayMode>([
   'primary',
   'comparison',
@@ -49,15 +51,19 @@ export function sanitizeInterpretationConfig(
   )
     ? config.baseInterpretationSystem
     : 'arcana_editorial';
+  const interpretationSystemMode: InterpretationSystemMode =
+    config?.interpretationSystemMode && SYSTEM_MODE_SET.has(config.interpretationSystemMode)
+      ? config.interpretationSystemMode
+      : baseInterpretationSystem === 'rws' ? 'rws' : 'arcana';
 
-  // The public ARCANA + RWS comparison is independent from the optional
-  // advanced-traditions UI. Keep it available even while that UI is hidden.
   if (!resolveShowAdditionalTraditions(options)) {
     return {
+      interpretationSystemMode,
       baseInterpretationSystem,
       enabledAdditionalTraditions: [],
-      interpretationDisplayMode:
-        config?.interpretationDisplayMode === 'comparison' ? 'comparison' : 'primary',
+      // Preserve the legacy value without assigning it the new public comparison meaning.
+      interpretationDisplayMode: config?.interpretationDisplayMode && DISPLAY_MODE_SET.has(config.interpretationDisplayMode)
+        ? config.interpretationDisplayMode : 'primary',
       standaloneTraditionId: undefined,
     };
   }
@@ -89,6 +95,7 @@ export function sanitizeInterpretationConfig(
   }
 
   return {
+    interpretationSystemMode,
     baseInterpretationSystem,
     enabledAdditionalTraditions,
     interpretationDisplayMode,
