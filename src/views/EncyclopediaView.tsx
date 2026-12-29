@@ -32,6 +32,7 @@ import type {
 import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
+  InterpretationSystemMode,
   Claim,
   Correspondence,
   CourtRankProfile,
@@ -393,18 +394,15 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
     [showAdditionalTraditions]
   );
 
-  const handleSelectBaseSystem = useCallback(
-    (baseId: BaseInterpretationSystem) => {
-      if (!showAdditionalTraditions) {
-        const storedRaw = loadEncyclopediaReviewConfig({ showAdditionalTraditions: true });
-        updateConfig({
-          ...storedRaw,
-          baseInterpretationSystem: baseId,
-        });
-        return;
-      }
+  const handleSelectSystemMode = useCallback(
+    (mode: InterpretationSystemMode) => {
+      const baseId: BaseInterpretationSystem = mode === 'rws' ? 'rws' : 'arcana_editorial';
+      const source = !showAdditionalTraditions
+        ? loadEncyclopediaReviewConfig({ showAdditionalTraditions: true })
+        : effectiveConfig;
       updateConfig({
-        ...effectiveConfig,
+        ...source,
+        interpretationSystemMode: mode,
         baseInterpretationSystem: baseId,
       });
     },
@@ -637,7 +635,7 @@ export const EncyclopediaView: React.FC<EncyclopediaViewProps> = ({
             locale={locale}
             config={effectiveConfig}
             standaloneSelectId="encyclopedia-standalone-select"
-            onSelectBaseSystem={handleSelectBaseSystem}
+            onSelectSystemMode={handleSelectSystemMode}
             onSelectDisplayMode={handleSelectDisplayMode}
             onToggleAdditional={handleToggleAdditional}
             onSelectStandalone={handleSelectStandalone}
