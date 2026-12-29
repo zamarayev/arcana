@@ -35,6 +35,9 @@ export type AdditionalTraditionId =
 
 export type InterpretationDisplayMode = 'primary' | 'comparison' | 'additional_only';
 
+/** Global public interpretation system selection; independent from legacy additional-tradition display. */
+export type InterpretationSystemMode = 'arcana' | 'rws' | 'comparison';
+
 export type InterpretationCompleteness =
   | 'full'
   | 'partial'
