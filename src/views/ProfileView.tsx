@@ -4,6 +4,7 @@ import type { Locale, UserSettings } from '../domain/types';
 import type {
   AdditionalTraditionId,
   BaseInterpretationSystem,
+  InterpretationSystemMode,
   InterpretationDisplayMode,
 } from '../domain/types/knowledge';
 import { sanitizeUserSettings } from '../domain/interpretationVisibility';
@@ -58,9 +59,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     onUpdateSettings(toggleAdditionalTraditionSetting(settings, tradId));
   };
 
-  const handleSelectBaseSystem = (baseId: BaseInterpretationSystem) => {
+  const handleSelectSystemMode = (mode: InterpretationSystemMode) => {
+    const baseId: BaseInterpretationSystem = mode === 'rws' ? 'rws' : 'arcana_editorial';
     onUpdateSettings({
       ...settings,
+      interpretationSystemMode: mode,
       baseInterpretationSystem: baseId,
       preferredTradition: baseId,
     });
@@ -175,7 +178,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         scopeTitle={copy.appScopeTitle}
         scopeHint={copy.appScopeHint}
         standaloneSelectId="profile-standalone-select"
-        onSelectBaseSystem={handleSelectBaseSystem}
+        onSelectSystemMode={handleSelectSystemMode}
         onSelectDisplayMode={handleSelectDisplayMode}
         onToggleAdditional={handleToggleAdditional}
         onSelectStandalone={handleSelectStandalone}
