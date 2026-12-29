@@ -62,7 +62,7 @@ export function sanitizeInterpretationConfig(
 
   if (!resolveShowAdditionalTraditions(options)) {
     return {
-      interpretationSystemMode,
+      ...(interpretationSystemMode ? { interpretationSystemMode } : {}),
       baseInterpretationSystem,
       enabledAdditionalTraditions: [],
       // Advanced legacy display is hidden in the public UI; raw persisted settings remain untouched.
@@ -98,7 +98,7 @@ export function sanitizeInterpretationConfig(
   }
 
   return {
-    interpretationSystemMode,
+    ...(interpretationSystemMode ? { interpretationSystemMode } : {}),
     baseInterpretationSystem,
     enabledAdditionalTraditions,
     interpretationDisplayMode,
