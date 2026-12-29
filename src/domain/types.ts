@@ -289,6 +289,8 @@ export interface ReadingRecord {
   question?: string;
   cards: DrawnCardRecord[];
   synthesisSnapshot?: ReadingSynthesis;
+  /** Independent ARCANA and RWS synthesis snapshots for public comparison readings. */
+  synthesisSnapshots?: Partial<Record<'arcana_editorial' | 'rws', ReadingSynthesis>>;
   note: string;
   tags: string[];
   isFavorite: boolean;
