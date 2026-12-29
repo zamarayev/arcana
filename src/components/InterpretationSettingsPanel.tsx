@@ -183,6 +183,28 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
             );
           })}
         </div>
+
+        <label className={`flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border p-4 transition-colors ${
+          effectiveConfig.interpretationDisplayMode === 'comparison'
+            ? 'border-[#D2B982] bg-[#303044]/85'
+            : 'border-[#77718D]/25 bg-[#171923]/60'
+        }`}>
+          <input
+            type="radio"
+            name={`base-interpretation-system-${radioGroupId}`}
+            checked={effectiveConfig.interpretationDisplayMode === 'comparison'}
+            onChange={() => onSelectDisplayMode('comparison')}
+            className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
+          />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-[#F5F1F5]">
+              {locale === 'en' ? 'Comparative analysis: ARCANA + Rider–Waite' : locale === 'uk' ? 'Порівняння: ARCANA + Райдера—Уейта' : 'Сравнение: ARCANA + Райдера—Уэйта'}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[#C9C5D0]">
+              {locale === 'en' ? 'Show both systems independently for the same card.' : locale === 'uk' ? 'Показувати обидві системи окремо для тієї самої карти.' : 'Показывать обе системы отдельно для одной и той же карты.'}
+            </p>
+          </div>
+        </label>
       </section>
 
       {showAdditionalTraditions && (
