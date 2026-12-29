@@ -9,6 +9,7 @@ import { getIntlLocale, pickLocalized, UI_COPY } from '../i18n/translations';
 import { CardInterpretationBlocks } from '../components/CardInterpretationBlocks';
 import { KnowledgeErrorNotice } from '../components/KnowledgeStateNotice';
 import { ReadingSynthesisPanel } from '../components/ReadingSynthesisPanel';
+import { ReadingComparisonSynthesisPanel } from '../components/ReadingComparisonSynthesisPanel';
 import { TarotCardArt } from '../components/TarotCardArt';
 import { Modal } from '../components/Modal';
 import { useAsyncCachedResource } from '../hooks/useAsyncCachedResource';
@@ -351,14 +352,25 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
             })}
           </div>
 
-          <ReadingSynthesisPanel
-            cards={selectedReading.cards}
-            synthesis={selectedReading.synthesisSnapshot}
-            interpretationConfig={selectedReading.interpretationConfig}
-            contextKey={resolveReadingContextKey(selectedReading.tags)}
-            locale={locale}
-            isHistoricalSnapshot
-          />
+          {selectedReading.synthesisSnapshots ? (
+            <ReadingComparisonSynthesisPanel
+              cards={selectedReading.cards}
+              synthesisSnapshots={selectedReading.synthesisSnapshots}
+              interpretationConfig={selectedReading.interpretationConfig}
+              contextKey={resolveReadingContextKey(selectedReading.tags)}
+              locale={locale}
+              isHistoricalSnapshot
+            />
+          ) : (
+            <ReadingSynthesisPanel
+              cards={selectedReading.cards}
+              synthesis={selectedReading.synthesisSnapshot}
+              interpretationConfig={selectedReading.interpretationConfig}
+              contextKey={resolveReadingContextKey(selectedReading.tags)}
+              locale={locale}
+              isHistoricalSnapshot
+            />
+          )}
 
           {/* Edit note and tags */}
           <div className="space-y-4 rounded-2xl border border-[#77718D]/20 bg-[#303044]/60 p-5">
