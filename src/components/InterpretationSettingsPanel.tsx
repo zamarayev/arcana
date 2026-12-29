@@ -38,7 +38,9 @@ interface InterpretationSettingsPanelProps {
   scopeHint?: string;
   standaloneSelectId?: string;
   showAdditionalTraditions?: boolean;
-  onSelectSystemMode: (mode: InterpretationSystemMode) => void;
+  onSelectSystemMode?: (mode: InterpretationSystemMode) => void;
+  /** Legacy callback retained for older embedded consumers. */
+  onSelectBaseSystem?: (baseId: BaseInterpretationSystem) => void;
   onSelectDisplayMode: (mode: InterpretationDisplayMode) => void;
   onToggleAdditional: (tradId: AdditionalTraditionId) => void;
   onSelectStandalone: (tradId: AdditionalTraditionId | undefined) => void;
@@ -52,6 +54,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
   standaloneSelectId = 'standalone-tradition-select',
   showAdditionalTraditions: showAdditionalProp,
   onSelectSystemMode,
+  onSelectBaseSystem,
   onSelectDisplayMode,
   onToggleAdditional,
   onSelectStandalone,
@@ -128,7 +131,11 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
                     type="radio"
                     name={`base-interpretation-system-${radioGroupId}`}
                     checked={selected}
-                    onChange={() => onSelectSystemMode(baseId === 'rws' ? 'rws' : 'arcana')}
+                    onChange={() => {
+                      const mode = baseId === 'rws' ? 'rws' : 'arcana';
+                      if (onSelectSystemMode) onSelectSystemMode(mode);
+                      else onSelectBaseSystem?.(baseId);
+                    }}
                     className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
                   />
                   <div className="min-w-0 flex-1 space-y-1.5">
@@ -194,7 +201,7 @@ export const InterpretationSettingsPanel: React.FC<InterpretationSettingsPanelPr
             type="radio"
             name={`public-interpretation-mode-${radioGroupId}`}
             checked={effectiveConfig.interpretationSystemMode === 'comparison'}
-            onChange={() => onSelectSystemMode('comparison')}
+            onChange={() => onSelectSystemMode?.('comparison')}
             className="mt-1 h-4 w-4 shrink-0 accent-[#D2B982]"
           />
           <div className="min-w-0 flex-1">
